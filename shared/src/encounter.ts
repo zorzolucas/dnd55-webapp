@@ -1,0 +1,430 @@
+import { z } from 'zod';
+import type { CharacterSheet } from './character';
+import { CONDITIONS, CONDITION_KEYS, type Condition } from './data';
+
+// Encontro (combate) como documento JSON versionado, guardado por campanha.
+// A ordem do array `combatants` é a ordem de iniciativa: rolar ou mudar a
+// iniciativa reordena, e o mestre pode desempatar movendo para cima/baixo.
+// Personagens apontam para a ficha: PV, CA e condições vêm dela e o dano
+// sofrido no combate é gravado na ficha.
+
+const hpSchema = z.object({
+  current: z.number().int().min(-10000).max(10000),
+  max: z.number().int().min(0).max(10000),
+  temp: z.number().int().min(0).max(10000).default(0),
+});
+export type CombatHp = z.infer<typeof hpSchema>;
+
+export const combatantSchema = z.object({
+  id: z.string(),
+  kind: z.enum(['character', 'monster', 'custom']),
+  refId: z.string().nullable().default(null), // id da ficha ou do monstro
+  name: z.string().min(1).max(120),
+  initiative: z.number().int().min(-20).max(99).nullable().default(null),
+  initiativeBonus: z.number().int().min(-20).max(50).default(0),
+  // Para personagens é uma cópia da ficha, atualizada sempre que o combate a lê.
+  ac: z.number().int().min(0).max(50).default(10),
+  hp: hpSchema,
+  conditions: z.array(z.enum(CONDITION_KEYS as [Condition, ...Condition[]])).default([]),
+  hidden: z.boolean().default(false), // só o mestre vê (emboscadas, reforços)
+  cr: z.string().max(10).default(''),
+  notes: z.string().max(1000).default(''),
+});
+export type Combatant = z.infer<typeof combatantSchema>;
+
+export const encounterStateSchema = z.object({
+  schemaVersion: z.literal(1),
+  status: z.enum(['preparing', 'active', 'ended']).default('preparing'),
+  round: z.number().int().min(0).default(0),
+  turnId: z.string().nullable().default(null),
+  combatants: z.array(combatantSchema).max(100).default([]),
+  // Últimos acontecimentos. `secret`: envolve combatente oculto, só o mestre vê.
+  log: z
+    .array(z.object({ round: z.number().int(), text: z.string().max(300), secret: z.boolean().default(false) }))
+    .default([]),
+});
+export type EncounterState = z.infer<typeof encounterStateSchema>;
+export type EncounterStatus = EncounterState['status'];
+
+export const newEncounterState = (): EncounterState => encounterStateSchema.parse({ schemaVersion: 1 });
+
+const LOG_LIMIT = 40;
+
+// ---- Ações ----
+
+// Pedido para incluir combatentes; o servidor busca ficha/monstro e monta o combatente.
+export const addSpecSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('character'), characterId: z.string() }),
+  z.object({
+    kind: z.literal('monster'),
+    monsterId: z.string(),
+    count: z.number().int().min(1).max(20).default(1),
+    hpMode: z.enum(['average', 'roll']).default('average'),
+    hidden: z.boolean().default(false),
+  }),
+  z.object({
+    kind: z.literal('custom'),
+    name: z.string().min(1).max(120),
+    ac: z.number().int().min(0).max(50).default(10),
+    hp: z.number().int().min(0).max(10000).default(1),
+    initiativeBonus: z.number().int().min(-20).max(50).default(0),
+    hidden: z.boolean().default(false),
+  }),
+]);
+export type AddSpec = z.infer<typeof addSpecSchema>;
+
+const conditionEnum = z.enum(CONDITION_KEYS as [Condition, ...Condition[]]);
+
+export const encounterActionSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('add'), combatants: z.array(addSpecSchema).min(1).max(20) }),
+  z.object({ type: z.literal('remove'), id: z.string() }),
+  z.object({
+    type: z.literal('update'),
+    id: z.string(),
+    name: z.string().min(1).max(120).optional(),
+    initiative: z.number().int().min(-20).max(99).nullable().optional(),
+    ac: z.number().int().min(0).max(50).optional(),
+    hpMax: z.number().int().min(0).max(10000).optional(),
+    hidden: z.boolean().optional(),
+    notes: z.string().max(1000).optional(),
+  }),
+  z.object({ type: z.literal('move'), id: z.string(), dir: z.union([z.literal(-1), z.literal(1)]) }),
+  // all: todos; monsters: monstros e avulsos; missing: quem ainda não tem; ids: só estes.
+  z.object({
+    type: z.literal('rollInitiative'),
+    scope: z.enum(['all', 'monsters', 'missing', 'ids']),
+    ids: z.array(z.string()).max(100).default([]),
+  }),
+  z.object({
+    type: z.literal('hp'),
+    id: z.string(),
+    mode: z.enum(['damage', 'heal', 'temp']),
+    amount: z.number().int().min(0).max(10000),
+  }),
+  z.object({ type: z.literal('condition'), id: z.string(), condition: conditionEnum, on: z.boolean() }),
+  z.object({ type: z.literal('rename'), name: z.string().min(1).max(80) }),
+  z.object({ type: z.literal('start') }),
+  z.object({ type: z.literal('next') }),
+  z.object({ type: z.literal('prev') }),
+  z.object({ type: z.literal('end') }),
+  z.object({ type: z.literal('reopen') }),
+]);
+export type EncounterAction = z.infer<typeof encounterActionSchema>;
+
+// Acesso às fichas dos personagens envolvidos (o servidor lê do banco e grava
+// as que mudaram junto com o encontro, na mesma transação).
+export interface SheetAccess {
+  get(characterId: string): CharacterSheet | undefined;
+  set(characterId: string, sheet: CharacterSheet): void;
+}
+
+export class EncounterError extends Error {}
+
+// ---- Regras de PV ----
+
+// Dano consome PV temporários primeiro; cura não passa do máximo e parte de 0.
+export function applyHpChange(hp: CombatHp, mode: 'damage' | 'heal' | 'temp', amount: number): CombatHp {
+  const next = { ...hp };
+  if (mode === 'damage') {
+    const fromTemp = Math.min(next.temp, amount);
+    next.temp -= fromTemp;
+    next.current = Math.max(0, next.current - (amount - fromTemp));
+  } else if (mode === 'heal') {
+    next.current = Math.min(next.max, Math.max(0, next.current) + amount);
+  } else {
+    // PV temporários não acumulam: fica o maior valor.
+    next.temp = Math.max(next.temp, amount);
+  }
+  return next;
+}
+
+export type Health = 'unhurt' | 'hurt' | 'bloodied' | 'down';
+export const HEALTH_LABEL: Record<Health, string> = {
+  unhurt: 'Ileso',
+  hurt: 'Ferido',
+  bloodied: 'Sangrando',
+  down: 'Abatido',
+};
+
+// O que os jogadores veem dos monstros, em vez dos números.
+export function healthOf(hp: Pick<CombatHp, 'current' | 'max'>): Health {
+  if (hp.current <= 0) return 'down';
+  if (hp.current >= hp.max) return 'unhurt';
+  return hp.current * 2 <= hp.max ? 'bloodied' : 'hurt';
+}
+
+// ---- Ordem e turnos ----
+
+// Maior iniciativa primeiro; quem não tem iniciativa vai para o fim. Estável,
+// para não desfazer desempates manuais.
+export function sortByInitiative(list: Combatant[]): Combatant[] {
+  return [...list].sort((a, b) => (b.initiative ?? -Infinity) - (a.initiative ?? -Infinity));
+}
+
+// Monstros e avulsos a 0 PV estão fora do combate e perdem a vez; personagens
+// a 0 PV continuam na ordem (testes de resistência contra a morte).
+export const takesTurn = (c: Combatant) => c.kind === 'character' || c.hp.current > 0;
+
+function step(state: EncounterState, dir: 1 | -1): Pick<EncounterState, 'round' | 'turnId'> {
+  const list = state.combatants;
+  if (!list.length) return { round: state.round, turnId: null };
+  let i = list.findIndex((c) => c.id === state.turnId);
+  if (i < 0) i = dir === 1 ? -1 : 0;
+  let round = state.round;
+  for (let n = 0; n < list.length; n++) {
+    i += dir;
+    if (i >= list.length) {
+      i = 0;
+      round++;
+    } else if (i < 0) {
+      i = list.length - 1;
+      round--;
+    }
+    if (takesTurn(list[i])) break;
+  }
+  if (round < 1) return { round: 1, turnId: list.find(takesTurn)?.id ?? list[0].id };
+  return { round, turnId: list[i].id };
+}
+
+export function rollD20(rng: () => number = Math.random) {
+  return 1 + Math.floor(rng() * 20);
+}
+
+// ---- Aplicar ações ----
+
+function log(state: EncounterState, text: string, secret = false) {
+  state.log = [...state.log, { round: state.round, text, secret }].slice(-LOG_LIMIT);
+}
+
+// Junta o que vem da ficha (PV, CA, condições, iniciativa) no combatente.
+export function syncFromSheet(c: Combatant, sheet: CharacterSheet, initiativeBonus: number): Combatant {
+  return {
+    ...c,
+    name: sheet.name,
+    ac: sheet.armorClass,
+    hp: { ...sheet.hp },
+    conditions: [...(sheet.conditions as Condition[])],
+    initiativeBonus,
+  };
+}
+
+// Inclui combatentes já montados pelo servidor, na posição da iniciativa.
+export function addCombatants(state: EncounterState, added: Combatant[]): EncounterState {
+  const next = structuredClone(state);
+  next.combatants = sortByInitiative([...next.combatants, ...added]);
+  for (const c of added) log(next, `${c.name} entrou no combate.`, c.hidden);
+  return next;
+}
+
+// "Goblin" → "Goblin 3" se já existem Goblin 1 e 2. Com um só, fica sem número.
+export function numberedNames(existing: string[], base: string, count: number): string[] {
+  const re = new RegExp(`^${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?: (\\d+))?$`);
+  const taken = existing.map((n) => re.exec(n)).filter((m): m is RegExpExecArray => !!m);
+  if (!taken.length && count === 1) return [base];
+  const start = taken.reduce((max, m) => Math.max(max, Number(m[1] ?? 1)), 0) + 1;
+  return Array.from({ length: count }, (_, i) => `${base} ${start + i}`);
+}
+
+export function applyEncounterAction(
+  state: EncounterState,
+  action: Exclude<EncounterAction, { type: 'add' }>,
+  sheets: SheetAccess,
+  rng: () => number = Math.random,
+): EncounterState {
+  const next = structuredClone(state);
+  const find = (id: string) => {
+    const c = next.combatants.find((x) => x.id === id);
+    if (!c) throw new EncounterError('Combatente não encontrado.');
+    return c;
+  };
+  // Muda PV/condições na ficha (personagem) ou no próprio combatente.
+  const edit = (c: Combatant, fn: (hp: CombatHp, conditions: Condition[]) => [CombatHp, Condition[]]) => {
+    const sheet = c.kind === 'character' && c.refId ? sheets.get(c.refId) : undefined;
+    const [hp, conditions] = fn(sheet ? { ...sheet.hp } : c.hp, sheet ? [...(sheet.conditions as Condition[])] : c.conditions);
+    if (sheet) {
+      sheets.set(c.refId!, { ...sheet, hp: { ...sheet.hp, ...hp }, conditions });
+    }
+    c.hp = hp;
+    c.conditions = conditions;
+  };
+
+  switch (action.type) {
+    case 'remove': {
+      const c = find(action.id);
+      if (next.turnId === c.id) {
+        const others = next.combatants.filter((x) => x.id !== c.id);
+        const after = next.combatants.slice(next.combatants.indexOf(c) + 1).find(takesTurn);
+        next.turnId = (after ?? others.find(takesTurn) ?? others[0])?.id ?? null;
+      }
+      next.combatants = next.combatants.filter((x) => x.id !== c.id);
+      log(next, `${c.name} saiu do combate.`, c.hidden);
+      break;
+    }
+    case 'update': {
+      const c = find(action.id);
+      if (action.name !== undefined && c.kind !== 'character') c.name = action.name;
+      if (action.ac !== undefined && c.kind !== 'character') c.ac = action.ac;
+      if (action.hpMax !== undefined && c.kind !== 'character') {
+        c.hp = { ...c.hp, max: action.hpMax, current: Math.min(c.hp.current, action.hpMax) };
+      }
+      if (action.notes !== undefined) c.notes = action.notes;
+      if (action.hidden !== undefined && action.hidden !== c.hidden) {
+        c.hidden = action.hidden;
+        if (!c.hidden) log(next, `${c.name} apareceu.`);
+      }
+      if (action.initiative !== undefined && action.initiative !== c.initiative) {
+        c.initiative = action.initiative;
+        next.combatants = sortByInitiative(next.combatants);
+        if (c.initiative !== null) log(next, `${c.name}: iniciativa ${c.initiative}.`, c.hidden);
+      }
+      break;
+    }
+    case 'move': {
+      const i = next.combatants.findIndex((x) => x.id === action.id);
+      const j = i + action.dir;
+      if (i < 0) throw new EncounterError('Combatente não encontrado.');
+      if (j >= 0 && j < next.combatants.length) {
+        [next.combatants[i], next.combatants[j]] = [next.combatants[j], next.combatants[i]];
+      }
+      break;
+    }
+    case 'rollInitiative': {
+      const pick = (c: Combatant) =>
+        action.scope === 'all' ||
+        (action.scope === 'monsters' && c.kind !== 'character') ||
+        (action.scope === 'missing' && c.initiative === null) ||
+        (action.scope === 'ids' && action.ids.includes(c.id));
+      const rolled: string[] = [];
+      for (const c of next.combatants.filter(pick)) {
+        const die = rollD20(rng);
+        c.initiative = die + c.initiativeBonus;
+        rolled.push(`${c.name} ${c.initiative}`);
+        if (c.hidden) log(next, `Iniciativa: ${c.name} ${c.initiative} (d20: ${die}).`, true);
+      }
+      // Empate: maior bônus primeiro (o mestre ainda pode reordenar).
+      next.combatants = sortByInitiative(
+        [...next.combatants].sort((a, b) => b.initiativeBonus - a.initiativeBonus),
+      );
+      const visible = next.combatants.filter((c) => pick(c) && !c.hidden).map((c) => `${c.name} ${c.initiative}`);
+      if (visible.length) log(next, `Iniciativa: ${visible.join(', ')}.`);
+      break;
+    }
+    case 'hp': {
+      const c = find(action.id);
+      if (action.amount === 0) break;
+      edit(c, (hp, conditions) => {
+        const after = applyHpChange(hp, action.mode, action.amount);
+        let conds = conditions;
+        // 2024: personagem a 0 PV fica Inconsciente; curado, recupera a consciência.
+        if (c.kind === 'character') {
+          if (after.current <= 0 && hp.current > 0 && !conds.includes('unconscious')) conds = [...conds, 'unconscious'];
+          if (after.current > 0 && hp.current <= 0) conds = conds.filter((k) => k !== 'unconscious');
+        }
+        return [after, conds];
+      });
+      if (c.kind === 'character' && c.refId && action.mode === 'heal' && c.hp.current > 0) {
+        const sheet = sheets.get(c.refId);
+        if (sheet && (sheet.deathSaves.successes || sheet.deathSaves.failures)) {
+          sheets.set(c.refId, { ...sheet, deathSaves: { successes: 0, failures: 0 } });
+        }
+      }
+      const verb =
+        action.mode === 'damage'
+          ? `sofreu ${action.amount} de dano`
+          : action.mode === 'heal'
+            ? `recuperou ${action.amount} PV`
+            : `recebeu ${action.amount} PV temporários`;
+      const down = c.hp.current <= 0 && action.mode === 'damage' ? ' e caiu!' : '.';
+      log(next, `${c.name} ${verb}${down}`, c.hidden);
+      break;
+    }
+    case 'condition': {
+      const c = find(action.id);
+      edit(c, (hp, conditions) => [
+        hp,
+        action.on
+          ? conditions.includes(action.condition)
+            ? conditions
+            : [...conditions, action.condition]
+          : conditions.filter((k) => k !== action.condition),
+      ]);
+      const label = CONDITIONS[action.condition];
+      log(next, action.on ? `${c.name}: ${label}.` : `${c.name} não está mais ${label}.`, c.hidden);
+      break;
+    }
+    case 'rename':
+      break; // o nome fica na tabela, não no documento
+    case 'start': {
+      if (!next.combatants.length) throw new EncounterError('Adicione combatentes antes de começar.');
+      next.combatants = sortByInitiative(next.combatants);
+      next.status = 'active';
+      next.round = 1;
+      next.turnId = (next.combatants.find(takesTurn) ?? next.combatants[0]).id;
+      log(next, 'O combate começou.');
+      break;
+    }
+    case 'next':
+    case 'prev': {
+      if (next.status !== 'active') throw new EncounterError('O combate não está em andamento.');
+      const before = next.round;
+      Object.assign(next, step(next, action.type === 'next' ? 1 : -1));
+      if (next.round > before) log(next, `Rodada ${next.round}.`);
+      break;
+    }
+    case 'end':
+      next.status = 'ended';
+      log(next, 'O combate terminou.');
+      break;
+    case 'reopen':
+      next.status = next.round > 0 ? 'active' : 'preparing';
+      break;
+  }
+  return next;
+}
+
+// ---- Dificuldade (orçamento de XP do Dungeon Master's Guide 2024) ----
+
+const XP_BUDGET: [number, number, number][] = [
+  [50, 75, 100], [100, 150, 200], [150, 225, 400], [250, 375, 500], [500, 750, 1100],
+  [600, 1000, 1400], [750, 1300, 1700], [1000, 1700, 2100], [1300, 2000, 2600], [1600, 2300, 3100],
+  [1900, 2900, 4100], [2200, 3700, 4700], [2600, 4200, 5400], [2900, 4900, 6200], [3300, 5400, 7800],
+  [3800, 6100, 9800], [4500, 7200, 11700], [5000, 8700, 14200], [5500, 10700, 17200], [6400, 13200, 22000],
+];
+
+export type Difficulty = 'trivial' | 'low' | 'moderate' | 'high' | 'deadly';
+export const DIFFICULTY_LABEL: Record<Difficulty, string> = {
+  trivial: 'Trivial',
+  low: 'Baixa',
+  moderate: 'Moderada',
+  high: 'Alta',
+  deadly: 'Acima de alta',
+};
+
+export interface EncounterDifficulty {
+  xp: number;
+  budget: { low: number; moderate: number; high: number };
+  difficulty: Difficulty;
+}
+
+// Soma o XP dos monstros e compara com o orçamento do grupo.
+export function encounterDifficulty(levels: number[], monsterXp: number[]): EncounterDifficulty {
+  const budget = { low: 0, moderate: 0, high: 0 };
+  for (const lvl of levels) {
+    const [l, m, h] = XP_BUDGET[Math.min(20, Math.max(1, lvl)) - 1];
+    budget.low += l;
+    budget.moderate += m;
+    budget.high += h;
+  }
+  const xp = monsterXp.reduce((a, b) => a + b, 0);
+  const difficulty: Difficulty =
+    xp > budget.high
+      ? 'deadly'
+      : xp > budget.moderate
+        ? 'high'
+        : xp > budget.low
+          ? 'moderate'
+          : xp >= budget.low / 2
+            ? 'low'
+            : 'trivial';
+  return { xp, budget, difficulty };
+}

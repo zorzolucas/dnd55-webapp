@@ -31,6 +31,7 @@ permissões ficam em tabelas normais.
 | `characters` | ficha: dono, documento JSON, `version`, token de link público |
 | `campaign_characters` | em quais campanhas cada ficha aparece |
 | `monsters` | statblock 5.5e: dono, campanha opcional, origem (`custom` ou `import`), documento JSON, `version` |
+| `encounters` | combate de uma campanha: nome, `status`, documento JSON (rodada, turno, combatentes, registro), `version` |
 
 ### Permissões
 
@@ -54,6 +55,27 @@ permissões ficam em tabelas normais.
 - Textos das ações aceitam bônus de ataque e dados ("Jogada de Ataque: +4", "1d6 + 2"),
   que a ficha torna roláveis.
 
+### Combate (iniciativa e batalha)
+
+- Regras em `shared/src/encounter.ts`: o documento do encontro, as ações
+  (`encounterActionSchema`) e `applyEncounterAction`, uma função pura que o servidor
+  usa e os testes cobrem. A ordem do array de combatentes é a ordem de iniciativa;
+  rolar ou mudar a iniciativa reordena, e o mestre desempata movendo para cima/baixo.
+- Combatentes: personagem (aponta para a ficha), monstro (aponta para o bestiário,
+  com PV próprios por cópia, "Goblin 1", "Goblin 2"...) ou avulso. PV, CA, condições
+  e bônus de iniciativa dos personagens vêm sempre da ficha, e o dano/cura no combate
+  é gravado na ficha (0 PV deixa Inconsciente, como em 2024).
+- Ações em vez de documento inteiro: `POST /api/encounters/:id/actions` aplica a
+  ação sobre a versão mais recente e grava encontro e fichas na mesma transação,
+  com `UPDATE ... WHERE version = ?`. Se outra instância gravou antes, o servidor lê
+  de novo e reaplica (até 6 vezes); o cliente nunca vê conflito.
+- Permissões: o mestre faz tudo. Jogadores veem o combate só depois de iniciado,
+  não veem combatentes ocultos nem números de monstros (só Ileso/Ferido/Sangrando/
+  Abatido) e só mexem no próprio personagem (iniciativa, PV, condições).
+- Atualização: a tela consulta `GET /api/encounters/:id?etag=...` a cada 3 s; o etag
+  junta a versão do encontro e das fichas envolvidas, e sem mudança a resposta é 204.
+- Dificuldade pelo orçamento de XP do DMG 2024 (`encounterDifficulty`), só para o mestre.
+
 ### Concorrência
 
 Cada `PUT` envia a `version` que o cliente tem. Se alguém salvou antes, a API
@@ -62,10 +84,7 @@ alterações. Sem alterações locais, a ficha aberta busca atualizações a cad
 
 ## Próximas etapas (já previstas no modelo)
 
-- `encounters` (campanha, rodada, turno atual) e `combatants` (referência a
-  personagem ou monstro, iniciativa, PV de combate, condições). PV de
-  personagens continuam na ficha, para que dano no combate apareça na ficha.
-- Tempo real (WebSocket/SSE) para iniciativa, substituindo o polling da ficha.
+- Tempo real (WebSocket/SSE) no combate e na ficha, substituindo o polling.
 - Trocar SQLite por Postgres quando houver deploy com vários usuários: só
   `server/src/db.ts` e as queries mudam.
 

@@ -128,3 +128,81 @@ describe('monstros', () => {
     expect(typeof res.body.available).toBe('boolean');
   });
 });
+
+describe('combates', () => {
+  it('mestre monta e conduz; jogador vê só o permitido e mexe no próprio personagem; dano vai para a ficha', async () => {
+    const gm = await register('mestre-c');
+    const player = await register('jogador-c');
+    const other = await register('outro-c');
+
+    const camp = (await call('POST', '/campaigns', gm, { name: 'Ponte' })).body;
+    await call('POST', '/campaigns/join', player, { inviteCode: camp.inviteCode });
+    await call('POST', '/campaigns/join', other, { inviteCode: camp.inviteCode });
+    const sheet = { ...newCharacterSheet('Lia', 'rogue'), hp: { max: 12, current: 12, temp: 0 } };
+    const pc = (await call('POST', '/characters', player, { data: sheet })).body;
+    await call('PUT', `/characters/${pc.id}/campaigns`, player, { campaignIds: [camp.id] });
+    const ogre = (await call('POST', '/monsters', gm, { data: { ...newMonster('Ogro'), hp: { average: 59, formula: '7d10 + 21' } }, campaignId: camp.id })).body;
+
+    expect((await call('POST', `/campaigns/${camp.id}/encounters`, player, { name: 'X' })).status).toBe(403);
+    const created = await call('POST', `/campaigns/${camp.id}/encounters`, gm, { name: 'Emboscada' });
+    expect(created.status).toBe(201);
+    const id = created.body.id;
+    expect(created.body.combatants.map((c: { name: string }) => c.name)).toEqual(['Lia']);
+
+    const act = (token: string, action: unknown) => call('POST', `/encounters/${id}/actions`, token, action);
+
+    // Em preparação, jogadores não veem o combate.
+    expect((await call('GET', `/encounters/${id}`, player)).status).toBe(404);
+    expect((await call('GET', `/campaigns/${camp.id}/encounters`, player)).body).toHaveLength(0);
+
+    const added = await act(gm, { type: 'add', combatants: [{ kind: 'monster', monsterId: ogre.id, count: 2 }, { kind: 'custom', name: 'Batedor', hp: 7, hidden: true }] });
+    expect(added.status).toBe(200);
+    expect(added.body.combatants.map((c: { name: string }) => c.name)).toEqual(['Lia', 'Ogro 1', 'Ogro 2', 'Batedor']);
+    const [lia, ogre1] = added.body.combatants;
+    expect(ogre1.hp).toEqual({ current: 59, max: 59, temp: 0 });
+
+    await act(gm, { type: 'rollInitiative', scope: 'monsters' });
+    expect((await act(gm, { type: 'start' })).body.status).toBe('active');
+
+    const asPlayer = (await call('GET', `/encounters/${id}`, player)).body;
+    expect(asPlayer.combatants).toHaveLength(3); // o Batedor está oculto
+    const pOgre = asPlayer.combatants.find((c: { name: string }) => c.name === 'Ogro 1');
+    expect(pOgre.hp).toBeUndefined();
+    expect(pOgre.health).toBe('unhurt');
+    expect(asPlayer.combatants.find((c: { id: string }) => c.id === lia.id).canEdit).toBe(true);
+    expect(asPlayer.log.some((l: { text: string }) => l.text.includes('Batedor'))).toBe(false);
+
+    // Polling: sem mudanças responde 204.
+    expect((await call('GET', `/encounters/${id}?etag=${asPlayer.etag}`, player)).status).toBe(204);
+
+    // Jogador rola a própria iniciativa, mas não mexe em monstros nem passa o turno.
+    expect((await act(player, { type: 'rollInitiative', scope: 'ids', ids: [lia.id] })).status).toBe(200);
+    expect((await act(player, { type: 'hp', id: ogre1.id, mode: 'damage', amount: 5 })).status).toBe(403);
+    expect((await act(other, { type: 'hp', id: lia.id, mode: 'damage', amount: 5 })).status).toBe(403);
+    expect((await act(player, { type: 'next' })).status).toBe(403);
+    expect((await act(player, { type: 'update', id: lia.id, initiative: 14, hidden: true })).status).toBe(403);
+
+    // Dano do mestre no personagem vai para a ficha (e muda o etag).
+    const hit = await act(gm, { type: 'hp', id: lia.id, mode: 'damage', amount: 5 });
+    expect(hit.body.combatants.find((c: { id: string }) => c.id === lia.id).hp.current).toBe(7);
+    expect((await call('GET', `/characters/${pc.id}`, player)).body.data.hp.current).toBe(7);
+    expect((await call('GET', `/encounters/${id}?etag=${asPlayer.etag}`, player)).status).toBe(200);
+
+    // Mudança na ficha aparece no combate.
+    const ch = (await call('GET', `/characters/${pc.id}`, player)).body;
+    await call('PUT', `/characters/${pc.id}`, player, { version: ch.version, data: { ...ch.data, hp: { ...ch.data.hp, current: 10 } } });
+    const after = (await call('GET', `/encounters/${id}`, gm)).body;
+    expect(after.combatants.find((c: { id: string }) => c.id === lia.id).hp.current).toBe(10);
+
+    // Ações simultâneas não se perdem nem dão conflito.
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () => act(gm, { type: 'hp', id: ogre1.id, mode: 'damage', amount: 1 })),
+    );
+    expect(results.map((r) => r.status)).toEqual([200, 200, 200, 200, 200]);
+    const final = (await call('GET', `/encounters/${id}`, gm)).body;
+    expect(final.combatants.find((c: { id: string }) => c.id === ogre1.id).hp.current).toBe(54);
+
+    expect((await call('DELETE', `/encounters/${id}`, player)).status).toBe(403);
+    expect((await call('DELETE', `/encounters/${id}`, gm)).status).toBe(204);
+  });
+});

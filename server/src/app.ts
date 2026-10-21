@@ -6,6 +6,7 @@ import { authRoutes } from './routes/auth';
 import { campaignRoutes } from './routes/campaigns';
 import { catalogRoutes } from './routes/catalog';
 import { characterRoutes } from './routes/characters';
+import { encounterRoutes } from './routes/encounters';
 import { monsterRoutes } from './routes/monsters';
 
 export function createApp(db: Db) {
@@ -13,6 +14,7 @@ export function createApp(db: Db) {
   app.use(express.json({ limit: '1mb' }));
   app.use('/api', authenticate(db));
   app.use('/api/auth', authRoutes(db));
+  app.use('/api', encounterRoutes(db));
   app.use('/api/campaigns', campaignRoutes(db));
   app.use('/api/monsters', monsterRoutes(db));
   app.use('/api/catalog', catalogRoutes());
