@@ -60,3 +60,9 @@ alterações. Sem alterações locais, a ficha aberta busca atualizações a cad
 
 Nomes e números vêm das regras 2024 (SRD 5.2, CC-BY-4.0). Textos descritivos de
 classes, talentos e magias não são copiados; o jogador escreve os seus.
+
+## Referências
+
+- 5etools (https://5e.tools), sugerido pelo Lucas: consulta de regras e inspiração
+  para o formato de importação de monstros (JSON de statblock). Não embarcamos
+  dados de lá, por causa da licença.
