@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { CampaignDto, CharacterSummary } from '@dnd55/shared';
+import { Avatar } from '../components/ui';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 
@@ -11,22 +12,25 @@ const ACCESS_LABEL = {
 };
 
 export function CharacterList({ items }: { items: CharacterSummary[] }) {
-  if (!items.length) return <p className="muted">Nenhuma ficha ainda.</p>;
+  if (!items.length) return <div className="empty-state">Nenhuma ficha ainda.</div>;
   return (
-    <ul className="list">
+    <ul className="char-grid">
       {items.map((c) => (
         <li key={c.id}>
-          <Link to={`/personagens/${c.id}`}>
-            <strong>{c.name}</strong>
-            <span className="muted">
-              {c.species && `${c.species} · `}
-              {c.classLabel}
+          <Link to={`/personagens/${c.id}`} className="char-card">
+            <Avatar name={c.name} />
+            <span className="grow">
+              <strong>{c.name}</strong>
+              <span className="muted small">
+                {c.species && `${c.species} · `}
+                {c.classLabel}
+              </span>
+              <span className="tags">
+                {c.access !== 'owner' && <span className="tag">{c.ownerName}</span>}
+                {ACCESS_LABEL[c.access] && <span className="tag gold">{ACCESS_LABEL[c.access]}</span>}
+              </span>
             </span>
           </Link>
-          <span className="muted small">
-            {c.ownerName}
-            {ACCESS_LABEL[c.access] && ` · ${ACCESS_LABEL[c.access]}`}
-          </span>
         </li>
       ))}
     </ul>
@@ -49,9 +53,7 @@ export function HomePage() {
 
   async function createCampaign(e: FormEvent) {
     e.preventDefault();
-    const c = await api<CampaignDto>('POST', '/campaigns', {
-      name: campaignName,
-    });
+    const c = await api<CampaignDto>('POST', '/campaigns', { name: campaignName });
     navigate(`/campanhas/${c.id}`);
   }
 
@@ -59,9 +61,7 @@ export function HomePage() {
     e.preventDefault();
     setError('');
     try {
-      const c = await api<CampaignDto>('POST', '/campaigns/join', {
-        inviteCode: invite,
-      });
+      const c = await api<CampaignDto>('POST', '/campaigns/join', { inviteCode: invite });
       navigate(`/campanhas/${c.id}`);
     } catch (err) {
       setError((err as Error).message);

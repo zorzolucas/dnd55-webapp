@@ -1,4 +1,5 @@
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { DiceProvider } from './components/ui';
 import { useAuth } from './lib/auth';
 import { CampaignPage } from './pages/CampaignPage';
 import { CharacterPage } from './pages/CharacterPage';
@@ -22,7 +23,7 @@ export function App() {
   const here = crumb(pathname);
 
   return (
-    <>
+    <DiceProvider>
       <header className="topbar">
         <div className="crumbs">
           <Link to="/" className="brand">
@@ -61,7 +62,7 @@ export function App() {
           )}
         </Routes>
       </main>
-    </>
+    </DiceProvider>
   );
 }
 

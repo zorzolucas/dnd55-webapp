@@ -119,7 +119,7 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; margin: 0 14p
   display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
   transition: border-color 0.15s, transform 0.15s;
 }
-.list li:hover { border-color: var(--accent); }
+.list li:has(a):hover { border-color: var(--accent); }
 .list li a { display: flex; flex-direction: column; color: inherit; gap: 2px; }
 .list li a strong { font-family: var(--serif); font-size: 1.05rem; }
 .invite { font-size: 1.1rem; padding: 3px 10px; background: var(--accent-soft); color: var(--gold); border-radius: 6px; letter-spacing: 0.1em; }
@@ -261,6 +261,7 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; margin: 0 14p
 .banner { background: var(--warn-bg); border: 1px solid rgba(230, 200, 122, 0.35); padding: 12px; border-radius: 10px; margin-bottom: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
 .sheet-header { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; background: linear-gradient(135deg, rgba(229, 100, 28, 0.14), transparent 55%), var(--card); }
+.sheet-header p { margin: 2px 0 0 4px; }
 .title-input { font-family: var(--serif); font-size: 2rem; font-weight: 700; border-color: transparent; background: transparent; padding: 0 4px; width: 100%; }
 .title-input:hover, .title-input:focus { border-color: var(--line-strong); }
 .stat { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 92px; padding: 10px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--card-2); }
@@ -327,3 +328,46 @@ input:disabled[type='checkbox'] { opacity: 0.7; }
   .title-input { font-size: 1.5rem; }
   .stat { min-width: 0; flex: 1 1 70px; }
 }
+
+/* Faixa de estatísticas da ficha */
+.avatar.large { width: 64px; height: 64px; font-size: 1.8rem; border-radius: 14px; }
+.stat-strip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 6px; }
+.stat-strip .stat-tile { padding: 12px 6px; }
+.stat-strip .stat-tile .v { font-size: 1.45rem; }
+@media (max-width: 900px) { .stat-strip { grid-template-columns: repeat(3, 1fr); } }
+.temp-hp { color: var(--gold); font-size: 0.85rem; }
+.roll-hint { margin: 0 0 16px; text-align: right; }
+
+/* Rolagem de dados */
+button.roll {
+  background: none; border: 1px solid transparent; padding: 0 4px; border-radius: 6px; font-weight: 700; color: inherit;
+}
+button.roll:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+button.roll.v { font-family: var(--serif); font-size: 1.45rem; display: block; margin: 0 auto; }
+button.roll.mod { grid-area: mod; justify-self: start; font-family: var(--serif); font-size: 1.7rem; padding: 0 4px; margin-left: -4px; }
+button.roll.bonus { width: 40px; text-align: right; }
+.ability .save button.roll { font-size: 0.78rem; color: inherit; margin-left: 2px; }
+.roll-stack { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 50; pointer-events: none; }
+.roll-toast {
+  min-width: 220px; background: var(--card-2); border: 1px solid var(--line-strong); border-left: 3px solid var(--accent);
+  border-radius: 10px; padding: 10px 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); animation: roll-in 0.25s ease-out;
+}
+.roll-toast.crit { border-left-color: var(--gold); }
+.roll-toast.crit strong { color: var(--gold); }
+.roll-toast.fumble { border-left-color: var(--danger); }
+.roll-line { display: flex; align-items: baseline; gap: 10px; }
+.roll-line strong { font-family: var(--serif); font-size: 1.8rem; }
+@keyframes roll-in { from { transform: translateY(12px) scale(0.96); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .roll-toast { animation: none; } }
+
+/* Cartões de personagem */
+.char-grid { list-style: none; padding: 0; margin: 0 0 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.char-card { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card-2); color: inherit; height: 100%; transition: border-color 0.15s, transform 0.15s; }
+.char-card:hover { border-color: var(--accent); color: inherit; transform: translateY(-1px); }
+.char-card .grow { display: flex; flex-direction: column; gap: 2px; }
+.char-card strong { font-family: var(--serif); font-size: 1.1rem; }
+.home .card > form.row input { flex: 1; min-width: 0; }
+.invite-box { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.invite-box .invite { font-size: 1.4rem; }
+.list .avatar { width: 34px; height: 34px; font-size: 1rem; border-radius: 8px; }
+@media (max-width: 640px) { .invite-box { align-items: flex-start; } }

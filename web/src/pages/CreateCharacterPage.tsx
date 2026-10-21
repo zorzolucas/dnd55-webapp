@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ABILITIES,
@@ -27,6 +27,7 @@ import {
   type CharacterSheet,
   type ClassId,
 } from '@dnd55/shared';
+import { SectionHead, Tile } from '../components/ui';
 import { api } from '../lib/api';
 
 // Assistente que segue o fluxo de criação do PHB 2024 (docs/criacao-de-ficha.md).
@@ -816,28 +817,6 @@ export function CreateCharacterPage() {
           </div>
         </aside>
       </div>
-    </div>
-  );
-}
-
-function SectionHead({ icon, title, hint }: { icon: string; title: string; hint?: string }) {
-  return (
-    <div className="section-head">
-      <span className="icon-tile">{icon}</span>
-      <div>
-        <h2>{title}</h2>
-        {hint && <p>{hint}</p>}
-      </div>
-    </div>
-  );
-}
-
-function Tile({ label, value, icon }: { label: string; value: ReactNode; icon?: string }) {
-  return (
-    <div className="stat-tile">
-      {icon && <span className="i">{icon}</span>}
-      <span className="v">{value}</span>
-      <span className="l">{label}</span>
     </div>
   );
 }

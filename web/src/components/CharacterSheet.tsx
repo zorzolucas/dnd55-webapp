@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import {
   ABILITIES,
   ABILITY_ABBR,
@@ -18,6 +18,7 @@ import {
   type CharacterSheet as Sheet,
   type ProficiencyLevel,
 } from '@dnd55/shared';
+import { Avatar, RollButton, Tile } from './ui';
 
 interface Props {
   sheet: Sheet;
@@ -70,6 +71,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
   return (
     <div className="sheet">
       <header className="sheet-header card">
+        <Avatar name={sheet.name} large />
         <div className="grow">
           {readOnly ? (
             <h1>{sheet.name}</h1>
@@ -80,10 +82,6 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
             {[sheet.species, sheet.background, classLabel(sheet)].filter(Boolean).join(' · ')} · nível {d.level}
           </p>
         </div>
-        <Stat label="Proficiência" value={formatModifier(d.proficiencyBonus)} />
-        <Stat label="Iniciativa" value={formatModifier(d.initiative)} />
-        <Stat label="Deslocamento" value={`${d.speed} pés`} />
-        <Stat label="Percepção passiva" value={d.passivePerception} />
         <label className={`inspiration ${sheet.heroicInspiration ? 'on' : ''}`}>
           <input
             type="checkbox"
@@ -94,6 +92,30 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
           Inspiração heroica
         </label>
       </header>
+
+      <div className="stat-strip">
+        <Tile icon="⛨" label="Classe de armadura" value={sheet.armorClass} />
+        <Tile
+          icon="♥"
+          label="Pontos de vida"
+          value={
+            <>
+              {sheet.hp.current}
+              <span className="muted small"> / {sheet.hp.max}</span>
+              {sheet.hp.temp > 0 && <span className="temp-hp"> +{sheet.hp.temp}</span>}
+            </>
+          }
+        />
+        <div className="stat-tile">
+          <span className="i">⚡</span>
+          <RollButton label="Iniciativa" bonus={d.initiative} className="v" />
+          <span className="l">Iniciativa</span>
+        </div>
+        <Tile icon="➜" label="Deslocamento" value={`${d.speed} pés`} />
+        <Tile icon="★" label="Proficiência" value={formatModifier(d.proficiencyBonus)} />
+        <Tile icon="👁" label="Percepção passiva" value={d.passivePerception} />
+      </div>
+      <p className="muted small roll-hint">Clique em qualquer bônus para rolar um d20.</p>
 
       <nav className="tabs">
         {TABS.map((t) => (
@@ -111,10 +133,18 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                 <span className="abbr" title={ABILITY_NAMES[a]}>
                   {ABILITY_ABBR[a]}
                 </span>
-                <span className="mod">{formatModifier(d.modifiers[a])}</span>
-                {num(sheet.abilities[a], (n) => set({ abilities: { ...sheet.abilities, [a]: n } }), { min: 1, max: 30 })}
-                <span className={`save ${d.saves[a].proficient ? 'prof' : ''}`} title="Salvaguarda">
-                  {d.saves[a].proficient ? '●' : '○'} Salv. {formatModifier(d.saves[a].bonus)}
+                <RollButton
+                  label={`Teste de ${ABILITY_NAMES[a]}`}
+                  bonus={d.modifiers[a] + d.d20Penalty}
+                  className="mod"
+                />
+                {num(sheet.abilities[a], (n) => set({ abilities: { ...sheet.abilities, [a]: n } }), {
+                  min: 1,
+                  max: 30,
+                })}
+                <span className={`save ${d.saves[a].proficient ? 'prof' : ''}`}>
+                  {d.saves[a].proficient ? '●' : '○'} Salv.
+                  <RollButton label={`Salvaguarda de ${ABILITY_NAMES[a]}`} bonus={d.saves[a].bonus} />
                 </span>
               </div>
             ))}
@@ -137,7 +167,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                     >
                       {PROF_MARK[lvl]}
                     </button>
-                    <span className="bonus">{formatModifier(d.skills[s].bonus)}</span>
+                    <RollButton label={SKILLS[s].name} bonus={d.skills[s].bonus} className="bonus" />
                     {SKILLS[s].name} <span className="muted small">({ABILITY_ABBR[SKILLS[s].ability]})</span>
                   </li>
                 );
@@ -183,7 +213,10 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                   Máximo
                   {num(sheet.hp.max, (n) => set({ hp: { ...sheet.hp, max: Math.max(1, n) } }), { min: 1 })}
                   {!readOnly && (
-                    <button className="link small" onClick={() => set({ hp: { ...sheet.hp, max: suggestedMaxHp(sheet) } })}>
+                    <button
+                      className="link small"
+                      onClick={() => set({ hp: { ...sheet.hp, max: suggestedMaxHp(sheet) } })}
+                    >
                       sugerido: {suggestedMaxHp(sheet)}
                     </button>
                   )}
@@ -222,16 +255,27 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
               </span>
               <label className="inline">
                 usados
-                {num(sheet.hitDiceUsed, (n) => set({ hitDiceUsed: Math.max(0, Math.min(d.level, n)) }), { min: 0, max: d.level })}
+                {num(sheet.hitDiceUsed, (n) => set({ hitDiceUsed: Math.max(0, Math.min(d.level, n)) }), {
+                  min: 0,
+                  max: d.level,
+                })}
               </label>
             </div>
 
             {sheet.hp.current <= 0 && (
               <div className="row">
-                <Pips label="Sucessos" value={sheet.deathSaves.successes} readOnly={readOnly}
-                  onChange={(v) => set({ deathSaves: { ...sheet.deathSaves, successes: v } })} />
-                <Pips label="Falhas" value={sheet.deathSaves.failures} readOnly={readOnly}
-                  onChange={(v) => set({ deathSaves: { ...sheet.deathSaves, failures: v } })} />
+                <Pips
+                  label="Sucessos"
+                  value={sheet.deathSaves.successes}
+                  readOnly={readOnly}
+                  onChange={(v) => set({ deathSaves: { ...sheet.deathSaves, successes: v } })}
+                />
+                <Pips
+                  label="Falhas"
+                  value={sheet.deathSaves.failures}
+                  readOnly={readOnly}
+                  onChange={(v) => set({ deathSaves: { ...sheet.deathSaves, failures: v } })}
+                />
               </div>
             )}
 
@@ -282,7 +326,11 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                     </option>
                   ))}
                 </select>
-                {text(k.subclass, (s) => set({ classes: sheet.classes.map((c, j) => (j === i ? { ...c, subclass: s } : c)) }), 'Subclasse')}
+                {text(
+                  k.subclass,
+                  (s) => set({ classes: sheet.classes.map((c, j) => (j === i ? { ...c, subclass: s } : c)) }),
+                  'Subclasse',
+                )}
                 {num(
                   k.level,
                   (n) =>
@@ -365,7 +413,11 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                     <tr key={atk.id}>
                       <td>{text(atk.name, (s) => upd({ name: s }))}</td>
                       <td>
-                        <select value={atk.ability} disabled={readOnly} onChange={(e) => upd({ ability: e.target.value as typeof atk.ability })}>
+                        <select
+                          value={atk.ability}
+                          disabled={readOnly}
+                          onChange={(e) => upd({ ability: e.target.value as typeof atk.ability })}
+                        >
                           {ABILITIES.map((a) => (
                             <option key={a} value={a}>
                               {ABILITY_ABBR[a]}
@@ -374,11 +426,16 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                         </select>
                       </td>
                       <td>
-                        <input type="checkbox" checked={atk.proficient} disabled={readOnly} onChange={(e) => upd({ proficient: e.target.checked })} />
+                        <input
+                          type="checkbox"
+                          checked={atk.proficient}
+                          disabled={readOnly}
+                          onChange={(e) => upd({ proficient: e.target.checked })}
+                        />
                       </td>
                       <td className="narrow">{num(atk.bonus, (n) => upd({ bonus: n }))}</td>
                       <td>
-                        <strong>{formatModifier(derived.toHit)}</strong>
+                        <RollButton label={`Ataque: ${atk.name || 'arma'}`} bonus={derived.toHit} className="strong" />
                       </td>
                       <td>
                         {text(atk.damage, (s) => upd({ damage: s }), '1d8')}
@@ -388,7 +445,10 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                       <td>{text(atk.mastery, (s) => upd({ mastery: s }))}</td>
                       <td>
                         {!readOnly && (
-                          <button className="link" onClick={() => set({ attacks: sheet.attacks.filter((_, j) => j !== i) })}>
+                          <button
+                            className="link"
+                            onClick={() => set({ attacks: sheet.attacks.filter((_, j) => j !== i) })}
+                          >
                             ✕
                           </button>
                         )}
@@ -405,7 +465,17 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                   set({
                     attacks: [
                       ...sheet.attacks,
-                      { id: uid(), name: '', ability: 'str', proficient: true, bonus: 0, damage: '', damageType: '', mastery: '', notes: '' },
+                      {
+                        id: uid(),
+                        name: '',
+                        ability: 'str',
+                        proficient: true,
+                        bonus: 0,
+                        damage: '',
+                        damageType: '',
+                        mastery: '',
+                        notes: '',
+                      },
                     ],
                   })
                 }
@@ -425,7 +495,10 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                   disabled={readOnly}
                   onChange={(e) =>
                     set({
-                      spellcasting: { ...sheet.spellcasting, ability: (e.target.value || undefined) as typeof sheet.spellcasting.ability },
+                      spellcasting: {
+                        ...sheet.spellcasting,
+                        ability: (e.target.value || undefined) as typeof sheet.spellcasting.ability,
+                      },
                     })
                   }
                 >
@@ -439,8 +512,11 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
               </label>
               {d.spellSaveDc !== undefined ? (
                 <>
-                  <Stat label="CD de magia" value={d.spellSaveDc} />
-                  <Stat label="Ataque de magia" value={formatModifier(d.spellAttack!)} />
+                  <Tile label="CD de magia" value={d.spellSaveDc} />
+                  <div className="stat-tile">
+                    <RollButton label="Ataque de magia" bonus={d.spellAttack!} className="v" />
+                    <span className="l">Ataque de magia</span>
+                  </div>
                 </>
               ) : (
                 <span className="muted">Classe sem conjuração. Escolha um atributo se precisar.</span>
@@ -479,10 +555,17 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                       });
                     return (
                       <tr key={sp.id}>
-                        <td className="narrow">{num(sp.level, (n) => upd({ level: Math.max(0, Math.min(9, n)) }), { min: 0, max: 9 })}</td>
+                        <td className="narrow">
+                          {num(sp.level, (n) => upd({ level: Math.max(0, Math.min(9, n)) }), { min: 0, max: 9 })}
+                        </td>
                         <td>{text(sp.name, (s) => upd({ name: s }))}</td>
                         <td>
-                          <input type="checkbox" checked={sp.prepared} disabled={readOnly} onChange={(e) => upd({ prepared: e.target.checked })} />
+                          <input
+                            type="checkbox"
+                            checked={sp.prepared}
+                            disabled={readOnly}
+                            onChange={(e) => upd({ prepared: e.target.checked })}
+                          />
                         </td>
                         <td>{text(sp.notes, (s) => upd({ notes: s }))}</td>
                         <td>
@@ -514,7 +597,10 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                   set({
                     spellcasting: {
                       ...sheet.spellcasting,
-                      spells: [...sheet.spellcasting.spells, { id: uid(), name: '', level: 0, prepared: false, notes: '' }],
+                      spells: [
+                        ...sheet.spellcasting.spells,
+                        { id: uid(), name: '', level: 0, prepared: false, notes: '' },
+                      ],
                     },
                   })
                 }
@@ -533,7 +619,9 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
               {(['cp', 'sp', 'ep', 'gp', 'pp'] as const).map((c) => (
                 <label key={c} className="boxed">
                   {{ cp: 'PC', sp: 'PP', ep: 'PE', gp: 'PO', pp: 'PL' }[c]}
-                  {num(sheet.currency[c], (n) => set({ currency: { ...sheet.currency, [c]: Math.max(0, n) } }), { min: 0 })}
+                  {num(sheet.currency[c], (n) => set({ currency: { ...sheet.currency, [c]: Math.max(0, n) } }), {
+                    min: 0,
+                  })}
                 </label>
               ))}
             </div>
@@ -556,7 +644,9 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                   return (
                     <tr key={it.id}>
                       <td>{text(it.name, (s) => upd({ name: s }))}</td>
-                      <td className="narrow">{num(it.quantity, (n) => upd({ quantity: Math.max(0, n) }), { min: 0 })}</td>
+                      <td className="narrow">
+                        {num(it.quantity, (n) => upd({ quantity: Math.max(0, n) }), { min: 0 })}
+                      </td>
                       <td className="narrow">
                         <input
                           type="number"
@@ -568,15 +658,28 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                         />
                       </td>
                       <td>
-                        <input type="checkbox" checked={it.equipped} disabled={readOnly} onChange={(e) => upd({ equipped: e.target.checked })} />
+                        <input
+                          type="checkbox"
+                          checked={it.equipped}
+                          disabled={readOnly}
+                          onChange={(e) => upd({ equipped: e.target.checked })}
+                        />
                       </td>
                       <td>
-                        <input type="checkbox" checked={it.attuned} disabled={readOnly} onChange={(e) => upd({ attuned: e.target.checked })} />
+                        <input
+                          type="checkbox"
+                          checked={it.attuned}
+                          disabled={readOnly}
+                          onChange={(e) => upd({ attuned: e.target.checked })}
+                        />
                       </td>
                       <td>{text(it.notes, (s) => upd({ notes: s }))}</td>
                       <td>
                         {!readOnly && (
-                          <button className="link" onClick={() => set({ inventory: sheet.inventory.filter((_, j) => j !== i) })}>
+                          <button
+                            className="link"
+                            onClick={() => set({ inventory: sheet.inventory.filter((_, j) => j !== i) })}
+                          >
                             ✕
                           </button>
                         )}
@@ -625,7 +728,10 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                     {text(f.name, (s) => upd({ name: s }), 'Nome')}
                     {text(f.source, (s) => upd({ source: s }), 'Origem (classe, espécie, talento…)')}
                     {!readOnly && (
-                      <button className="link" onClick={() => set({ features: sheet.features.filter((_, j) => j !== i) })}>
+                      <button
+                        className="link"
+                        onClick={() => set({ features: sheet.features.filter((_, j) => j !== i) })}
+                      >
                         ✕
                       </button>
                     )}
@@ -637,7 +743,9 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
             {!readOnly && (
               <button
                 className="link"
-                onClick={() => set({ features: [...sheet.features, { id: uid(), name: '', source: '', description: '' }] })}
+                onClick={() =>
+                  set({ features: [...sheet.features, { id: uid(), name: '', source: '', description: '' }] })
+                }
               >
                 + traço ou característica
               </button>
@@ -675,21 +783,27 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
   }
 }
 
-function Stat({ label, value }: { label: string; value: ReactNode }) {
-  return (
-    <div className="stat">
-      <span className="value">{value}</span>
-      <span className="label">{label}</span>
-    </div>
-  );
-}
-
-function Pips({ label, value, readOnly, onChange }: { label: string; value: number; readOnly: boolean; onChange(v: number): void }) {
+function Pips({
+  label,
+  value,
+  readOnly,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  readOnly: boolean;
+  onChange(v: number): void;
+}) {
   return (
     <span className="pips">
       {label}
       {[1, 2, 3].map((n) => (
-        <button key={n} disabled={readOnly} className={n <= value ? 'on' : ''} onClick={() => onChange(n === value ? n - 1 : n)}>
+        <button
+          key={n}
+          disabled={readOnly}
+          className={n <= value ? 'on' : ''}
+          onClick={() => onChange(n === value ? n - 1 : n)}
+        >
           {n <= value ? '●' : '○'}
         </button>
       ))}
