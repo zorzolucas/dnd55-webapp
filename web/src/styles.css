@@ -371,3 +371,46 @@ button.roll.bonus { width: 40px; text-align: right; }
 .invite-box .invite { font-size: 1.4rem; }
 .list .avatar { width: 34px; height: 34px; font-size: 1rem; border-radius: 8px; }
 @media (max-width: 640px) { .invite-box { align-items: flex-start; } }
+
+/* Aba principal: atributos com perícias em duas colunas, como na ficha oficial */
+.sheet-main { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.sheet-side > .card:last-child { margin-bottom: 0; }
+@media (max-width: 1000px) { .sheet-main { grid-template-columns: 1fr; } }
+.attr-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.attr-col { display: flex; flex-direction: column; gap: 12px; }
+.passives { grid-column: 1 / -1; margin: 0; }
+@media (max-width: 560px) { .attr-columns { grid-template-columns: 1fr; } }
+.ability-block { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.ability-head { padding: 12px 14px 10px; background: linear-gradient(180deg, var(--card-2), var(--card)); border-bottom: 1px solid var(--line); }
+.ability-name { display: block; font-family: var(--serif); font-weight: 700; font-size: 1rem; margin-bottom: 8px; }
+.ability-values { display: flex; align-items: flex-end; gap: 12px; }
+.ability-mod, .ability-score { display: flex; flex-direction: column; gap: 2px; }
+.ability-mod { flex: 1; }
+.ability-values .field-label { font-size: 0.58rem; }
+.ability-mod button.roll.mod { font-size: 2rem; line-height: 1.1; margin-left: -4px; align-self: flex-start; }
+.ability-score input { width: 64px; text-align: center; font-weight: 600; }
+.ability-rows { list-style: none; margin: 0; padding: 6px 0; }
+.ability-rows li { display: flex; align-items: center; gap: 6px; padding: 3px 12px; font-size: 0.88rem; color: var(--muted); }
+.ability-rows li.prof { color: var(--ink); }
+.ability-rows .save-row { border-bottom: 1px solid var(--line); padding-bottom: 7px; margin-bottom: 4px; }
+.ability-rows .save-row strong { font-weight: 600; }
+.ability-rows .prof-mark { width: 20px; text-align: center; color: var(--accent); }
+.ability-rows button.roll.bonus { width: 38px; text-align: right; flex: none; }
+
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; align-items: start; margin-bottom: 14px; }
+label.field { margin: 0; gap: 6px; min-width: 0; }
+label.field .field-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+label.field input, label.field select { width: 100%; }
+.field-hint { font-size: 0.75rem; color: var(--muted); }
+.field-hint button.link { padding: 0; font-size: 0.75rem; }
+.field-value { display: flex; align-items: center; min-height: 38px; font-weight: 600; }
+.combat h3:first-child { margin-top: 0; }
+.hp-display { display: flex; align-items: baseline; gap: 8px; }
+.hp-display strong { font-family: var(--serif); font-size: 2.2rem; line-height: 1; }
+.hp-actions { display: flex; gap: 8px; margin-bottom: 14px; }
+.hp-actions input { width: 110px; }
+.fields.stack { grid-template-columns: 1fr; }
+.ability-rows .prof-toggle, .ability-rows .prof-mark { width: 20px; flex: none; padding: 0; text-align: center; font-size: 0.9rem; line-height: 1.4; }
+.pill:disabled { opacity: 1; cursor: default; }
+.sheet-side .card h3:first-child { margin-top: 0; }
+button.roll { font-variant-numeric: tabular-nums; }
