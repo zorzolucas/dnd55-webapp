@@ -1,0 +1,325 @@
+import { describe, expect, it } from 'vitest';
+import {
+  applyCatalogChoices,
+  buildCharacterCatalog,
+  buildSpellCatalog,
+  catalogSpellcasting,
+  contentVisible,
+  newCharacterSheet,
+  resolveCopies,
+  type CharacterCatalogFiles,
+} from './index';
+
+// Amostras mínimas no formato do 5etools (textos inventados para o teste).
+const books = {
+  book: [
+    { id: 'PHB', name: "Player's Handbook (2014)", published: '2014-08-19' },
+    { id: 'XPHB', name: "Player's Handbook (2024)", published: '2024-09-17' },
+    { id: 'TCE', name: "Tasha's Cauldron of Everything", published: '2020-11-17' },
+  ],
+};
+
+const fighterFile = {
+  class: [
+    {
+      name: 'Fighter',
+      source: 'XPHB',
+      edition: 'one',
+      hd: { number: 1, faces: 10 },
+      proficiency: ['str', 'con'],
+      primaryAbility: [{ str: true }, { dex: true }],
+      startingProficiencies: {
+        skills: [{ choose: { from: ['athletics', 'animal handling', 'perception'], count: 2 } }],
+        weapons: ['simple', 'martial'],
+        armor: ['light', 'medium', 'heavy', 'shield'],
+      },
+      itemMasteriesProgression: { '1': 3, '4': 4 },
+      featProgression: [{ name: 'Fighting Style', category: ['FS'], progression: { '1': 1 } }],
+      startingEquipment: {
+        defaultData: [{ A: [{ item: 'chain mail|xphb' }, { item: 'greatsword|xphb' }, { value: 400 }], B: [{ value: 15500 }] }],
+      },
+      classFeatures: [
+        'Second Wind|Fighter|XPHB|1',
+        { classFeature: 'Fighter Subclass|Fighter|XPHB|3', gainSubclassFeature: true },
+        'Ability Score Improvement|Fighter|XPHB|4',
+      ],
+      subclassTitle: 'Fighter Subclass',
+    },
+  ],
+  subclass: [
+    {
+      name: 'Rune Knight',
+      shortName: 'Rune Knight',
+      source: 'TCE',
+      className: 'Fighter',
+      classSource: 'PHB',
+      subclassFeatures: ['Rune Knight|Fighter||Rune Knight|TCE|3'],
+    },
+    {
+      name: 'Rune Knight',
+      shortName: 'Rune Knight',
+      source: 'TCE',
+      className: 'Fighter',
+      classSource: 'XPHB',
+      _copy: { name: 'Rune Knight', source: 'TCE', shortName: 'Rune Knight', className: 'Fighter', classSource: 'PHB' },
+    },
+  ],
+  classFeature: [
+    { name: 'Second Wind', source: 'XPHB', className: 'Fighter', classSource: 'XPHB', level: 1, entries: ['Heal a bit.'] },
+    { name: 'Fighter Subclass', source: 'XPHB', className: 'Fighter', classSource: 'XPHB', level: 3, entries: ['Pick one.'] },
+    { name: 'Ability Score Improvement', source: 'XPHB', className: 'Fighter', classSource: 'XPHB', level: 4, entries: ['Take a feat.'] },
+  ],
+  subclassFeature: [
+    {
+      name: 'Rune Knight',
+      source: 'TCE',
+      className: 'Fighter',
+      classSource: 'PHB',
+      subclassShortName: 'Rune Knight',
+      subclassSource: 'TCE',
+      level: 3,
+      entries: ['Runes!', { type: 'refSubclassFeature', subclassFeature: 'Rune Carver|Fighter||Rune Knight|TCE|3' }],
+    },
+    {
+      name: 'Rune Carver',
+      source: 'TCE',
+      className: 'Fighter',
+      classSource: 'PHB',
+      subclassShortName: 'Rune Knight',
+      subclassSource: 'TCE',
+      level: 3,
+      entries: ['Carve {@b two} runes.'],
+    },
+  ],
+};
+
+const files: CharacterCatalogFiles = {
+  classFiles: [fighterFile],
+  races: {
+    race: [
+      { name: 'Elf', source: 'PHB', reprintedAs: ['Elf|XPHB'], size: ['M'], speed: 30, ability: [{ dex: 2 }], entries: [] },
+      {
+        name: 'Elf',
+        source: 'XPHB',
+        edition: 'one',
+        size: ['M'],
+        speed: 30,
+        darkvision: 60,
+        skillProficiencies: [{ choose: { from: ['insight', 'perception'] } }],
+        entries: [{ type: 'entries', name: 'Keen Senses', entries: ['You notice things.'] }],
+      },
+    ],
+    subrace: [{ name: 'Drow', source: 'PHB', raceName: 'Elf', raceSource: 'PHB', ability: [{ cha: 1 }], darkvision: 120 }],
+  },
+  backgrounds: {
+    background: [
+      {
+        name: 'Sage',
+        source: 'XPHB',
+        edition: 'one',
+        ability: [{ choose: { weighted: { from: ['con', 'int', 'wis'], weights: [2, 1] } } }],
+        feats: [{ 'magic initiate; wizard|xphb': true }],
+        skillProficiencies: [{ arcana: true, history: true }],
+        toolProficiencies: [{ "calligrapher's supplies": true }],
+        startingEquipment: [{ A: [{ item: 'quarterstaff|xphb' }, { value: 800 }], B: [{ value: 5000 }] }],
+      },
+    ],
+  },
+  feats: {
+    feat: [
+      { name: 'Magic Initiate', source: 'XPHB', category: 'O', repeatable: true, entries: ['Learn spells.'] },
+      { name: 'Defense', source: 'XPHB', category: 'FS', entries: ['+1 AC in armor.'] },
+      { name: 'Great Weapon Master', source: 'XPHB', category: 'G', prerequisite: [{ level: 4, ability: [{ str: 13 }] }], entries: ['Hit hard.'] },
+    ],
+  },
+  optionalFeatures: { optionalfeature: [] },
+  items: { item: [] },
+  itemsBase: {
+    baseitem: [
+      { name: 'Chain Mail', source: 'XPHB', type: 'HA|XPHB', weight: 55, value: 7500, ac: 16, armor: true },
+      {
+        name: 'Greatsword',
+        source: 'XPHB',
+        type: 'M|XPHB',
+        weight: 6,
+        value: 5000,
+        weaponCategory: 'martial',
+        property: ['H|XPHB', '2H|XPHB'],
+        mastery: ['Graze|XPHB'],
+        dmg1: '2d6',
+        dmgType: 'S',
+        weapon: true,
+      },
+      { name: 'Quarterstaff', source: 'XPHB', type: 'M|XPHB', weight: 4, value: 20, weaponCategory: 'simple', dmg1: '1d6', dmgType: 'B', weapon: true },
+    ],
+  },
+  books,
+  adventures: { adventure: [] },
+};
+
+describe('catálogo de criação do 5etools', () => {
+  const { catalog, details } = buildCharacterCatalog(files);
+  const fighter = catalog.classes[0];
+
+  it('resolve _copy com _mod', () => {
+    const out = resolveCopies([
+      { name: 'A', source: 'X', entries: ['um'] },
+      { name: 'B', source: 'Y', _copy: { name: 'A', source: 'X', _mod: { entries: { mode: 'appendArr', items: 'dois' } } } },
+    ]);
+    expect(out[1]).toMatchObject({ name: 'B', source: 'Y', entries: ['um', 'dois'] });
+    expect(out[1]._copy).toBeUndefined();
+  });
+
+  it('monta a classe com perícias, armaduras, maestria, escolhas e equipamento', () => {
+    expect(fighter).toMatchObject({ classId: 'fighter', hitDie: 10, saves: ['str', 'con'], legacy: false, subclassLevel: 3 });
+    expect(fighter.skillChoices).toEqual({ from: ['athletics', 'animalHandling', 'perception'], count: 2 });
+    expect(fighter.armor).toEqual({ light: true, medium: true, heavy: true, shields: true });
+    expect(fighter.masteries?.slice(0, 5)).toEqual([3, 3, 3, 4, 4]);
+    expect(fighter.picks.map((p) => [p.name, p.counts[3]])).toEqual([
+      ['Fighting Style', 1],
+      ['Aumento de Atributo ou talento', 1],
+    ]);
+    const [a, b] = fighter.equipment[0];
+    expect(a.items.map((i) => i.name)).toEqual(['Chain Mail', 'Greatsword']);
+    expect(a.gp).toBe(4);
+    expect(a.items[0].armor).toEqual({ kind: 'heavy', ac: 16 });
+    expect(a.items[1].weapon).toMatchObject({ damage: '2d6', damageType: 'Cortante', mastery: 'Graze' });
+    expect(b.gp).toBe(155);
+  });
+
+  it('liga subclasses antigas à classe 2024 como adaptadas, com referências viradas características', () => {
+    expect(fighter.subclasses).toHaveLength(1);
+    expect(fighter.subclasses[0]).toMatchObject({ name: 'Rune Knight', source: 'TCE', legacy: true, adapted: true });
+    const d = details.get('Fighter|XPHB')!;
+    expect(d.features.map((f) => f.name)).toEqual(['Second Wind', 'Ability Score Improvement']);
+    expect(d.subclasses['Rune Knight|TCE'].features).toEqual([
+      { name: 'Rune Knight', level: 3, text: 'Runes!' },
+      { name: 'Rune Carver', level: 3, text: 'Carve two runes.' },
+    ]);
+  });
+
+  it('espécies: subraça mesclada, bônus antigo só informativo e filtro 2014', () => {
+    const drow = catalog.species.find((s) => s.name === 'Elf (Drow)')!;
+    expect(drow).toMatchObject({ legacy: true, darkvision: 120, abilityText: 'CAR +1' });
+    const old = catalog.species.find((s) => s.name === 'Elf' && s.source === 'PHB')!;
+    const novo = catalog.species.find((s) => s.name === 'Elf' && s.source === 'XPHB')!;
+    expect(contentVisible(old, 'compat')).toBe(false);
+    expect(contentVisible(old, 'all')).toBe(true);
+    expect(contentVisible(novo, '2024')).toBe(true);
+    expect(contentVisible(fighter.subclasses[0], '2024')).toBe(true);
+    expect(novo.traits).toEqual([{ name: 'Keen Senses', text: 'You notice things.' }]);
+  });
+
+  it('antecedente 2024 com atributos, talento e perícias', () => {
+    expect(catalog.backgrounds[0]).toMatchObject({
+      abilities: ['con', 'int', 'wis'],
+      feat: 'Magic Initiate (Wizard)',
+      featRef: { name: 'magic initiate', source: 'XPHB' },
+      skills: ['arcana', 'history'],
+      tools: "Calligrapher's Supplies",
+    });
+    expect(catalog.feats.find((f) => f.name === 'Great Weapon Master')!.prerequisite).toBe('Nível 4+, FOR 13+');
+    expect(catalog.books.TCE).toBe("Tasha's Cauldron of Everything");
+  });
+
+  it('aplica as escolhas na ficha: características, talentos, equipamento, ataques e CA', () => {
+    const sheet = newCharacterSheet('Bruna', 'fighter');
+    sheet.abilities = { str: 16, dex: 12, con: 14, int: 10, wis: 10, cha: 8 };
+    sheet.armorTraining = fighter.armor;
+    const out = applyCatalogChoices(sheet, {
+      cls: fighter,
+      detail: details.get('Fighter|XPHB'),
+      subclass: fighter.subclasses[0],
+      level: 3,
+      species: catalog.species.find((s) => s.name === 'Elf' && s.source === 'XPHB'),
+      background: catalog.backgrounds[0],
+      originFeat: catalog.feats[0],
+      originFeatName: 'Magic Initiate (Wizard)',
+      feats: [{ pick: 'Fighting Style', feat: catalog.feats.find((f) => f.name === 'Defense')! }],
+      optional: [],
+      spells: [],
+      alwaysPrepared: [],
+      equipment: fighter.equipment[0][0].items,
+      gp: 4,
+      masteries: ['Greatsword'],
+    });
+    expect(out.features.map((f) => `${f.name} (${f.source})`)).toEqual([
+      'Keen Senses (Espécie: Elf)',
+      'Magic Initiate (Wizard) (Talento de origem)',
+      'Second Wind (Guerreiro 1)',
+      'Rune Knight (Rune Knight 3)',
+      'Rune Carver (Rune Knight 3)',
+      'Defense (Fighting Style)',
+    ]);
+    expect(out.originFeat).toBe('Magic Initiate (Wizard)');
+    expect(out.armorClass).toBe(16);
+    expect(out.currency.gp).toBe(4);
+    expect(out.weaponMasteries).toEqual(['Greatsword']);
+    expect(out.attacks).toMatchObject([{ name: 'Greatsword', ability: 'str', damage: '2d6', damageType: 'Cortante', mastery: 'Graze' }]);
+    expect(out.inventory.map((i) => [i.name, i.equipped])).toEqual([
+      ['Chain Mail', true],
+      ['Greatsword', true],
+    ]);
+  });
+});
+
+describe('magias do 5etools', () => {
+  const spells = buildSpellCatalog({
+    spellFiles: [
+      {
+        spell: [
+          {
+            name: 'Fireball',
+            source: 'XPHB',
+            level: 3,
+            school: 'V',
+            time: [{ number: 1, unit: 'action' }],
+            range: { type: 'point', distance: { type: 'feet', amount: 150 } },
+            components: { v: true, s: true, m: 'a ball of guano' },
+            duration: [{ type: 'instant' }],
+            entries: ['Boom for {@damage 8d6}.'],
+          },
+          {
+            name: 'Hex',
+            source: 'XPHB',
+            level: 1,
+            school: 'E',
+            time: [{ number: 1, unit: 'bonus' }],
+            range: { type: 'point', distance: { type: 'feet', amount: 90 } },
+            components: { v: true },
+            duration: [{ type: 'timed', duration: { type: 'hour', amount: 1 }, concentration: true }],
+            entries: ['Curse.'],
+          },
+        ],
+      },
+    ],
+    sources: { XPHB: { Fireball: { class: [{ name: 'Wizard', source: 'XPHB' }] }, Hex: { class: [{ name: 'Warlock', source: 'XPHB' }] } } },
+    books,
+    adventures: {},
+  });
+
+  it('converte tempo, alcance, componentes, duração e listas de classe', () => {
+    expect(spells[0]).toMatchObject({ name: 'Hex', castingTime: '1 ação bônus', duration: 'Concentração, até 1 hora', concentration: true, classes: ['Warlock|XPHB'] });
+    expect(spells[1]).toMatchObject({
+      name: 'Fireball',
+      school: 'Evocação',
+      castingTime: '1 ação',
+      range: '150 pés',
+      components: 'V, S, M (a ball of guano)',
+      duration: 'Instantânea',
+      text: 'Boom for 8d6.',
+    });
+  });
+
+  it('espaços de magia por nível, inclusive de subclasse conjuradora e pacto', () => {
+    const { catalog } = buildCharacterCatalog(files);
+    expect(catalogSpellcasting(catalog.classes[0], undefined, 3)).toBeUndefined();
+    const warlock = {
+      ...catalog.classes[0],
+      spellcasting: { ability: 'cha' as const, progression: 'pact', cantrips: [2], spells: [2], pact: [{ slots: 1, level: 1 }] },
+    };
+    expect(catalogSpellcasting(warlock, undefined, 1)).toMatchObject({ cantrips: 2, spells: 2, maxLevel: 1, listClass: 'Fighter|XPHB' });
+    const ek = { ...catalog.classes[0].subclasses[0], spellcasting: { ability: 'int' as const, progression: '1/3', slots: Array(20).fill([2, 0, 0, 0, 0, 0, 0, 0, 0]) } };
+    expect(catalogSpellcasting(catalog.classes[0], ek, 3)).toMatchObject({ ability: 'int', maxLevel: 1, listClass: 'Wizard|XPHB' });
+  });
+});

@@ -49,7 +49,7 @@ export const featureSchema = z.object({
   id: z.string(),
   name: z.string().max(80),
   source: z.string().max(60).default(''), // classe, espécie, talento de origem...
-  description: z.string().max(4000).default(''),
+  description: z.string().max(20000).default(''),
 });
 
 export const spellSchema = z.object({
@@ -58,6 +58,14 @@ export const spellSchema = z.object({
   level: z.number().int().min(0).max(9),
   prepared: z.boolean().default(false),
   notes: z.string().max(500).default(''),
+  // Detalhes opcionais, preenchidos quando a magia vem do catálogo do 5etools.
+  source: z.string().max(20).optional(),
+  school: z.string().max(30).optional(),
+  castingTime: z.string().max(300).optional(),
+  range: z.string().max(120).optional(),
+  components: z.string().max(300).optional(),
+  duration: z.string().max(120).optional(),
+  description: z.string().max(12000).optional(),
 });
 
 const slot = z.object({ max: z.number().int().min(0), used: z.number().int().min(0) });

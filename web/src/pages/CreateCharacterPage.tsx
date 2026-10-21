@@ -14,8 +14,13 @@ import {
   STANDARD_ARRAY,
   abilityModifier,
   applyBonus,
+  applyCatalogChoices,
+  catalogKey,
+  catalogSpellcasting,
+  contentVisible,
   deriveStats,
   formatModifier,
+  itemToEquipment,
   newCharacterSheet,
   pointBuyCost,
   roll4d6DropLowest,
@@ -23,20 +28,43 @@ import {
   unarmoredAc,
   validateBackgroundBonus,
   type Ability,
+  type CatalogBackground,
+  type CatalogClass,
+  type CatalogFeat,
+  type CatalogOptionalFeature,
+  type CatalogPick,
+  type CatalogSpecies,
+  type CatalogSpell,
   type CharacterDto,
   type CharacterSheet,
   type ClassId,
+  type ContentMode,
+  type EquipmentItem,
+  type EquipmentOption,
 } from '@dnd55/shared';
+import { CatalogList, ContentModePills, RulesText, SourceTag } from '../components/CatalogList';
 import { SectionHead, Tile } from '../components/ui';
 import { api } from '../lib/api';
+import { useCharacterCatalog, useClassDetail, useItemCatalog, useSpellCatalog } from '../lib/catalog';
 
 // Assistente que segue o fluxo de criação do PHB 2024 (docs/criacao-de-ficha.md).
 // Etapas navegáveis em qualquer ordem, com prévia da ficha e pendências ao lado.
+// Com o catálogo do 5etools no servidor, as listas vêm de todos os livros
+// (classes, subclasses, espécies, antecedentes, talentos, magias e itens) e o
+// texto das regras vai para a ficha; sem ele, valem as listas do SRD.
 
 type Method = 'standardArray' | 'pointBuy' | 'roll' | 'manual';
 type Scores = Record<Ability, number>;
-type Step = 0 | 1 | 2 | 3 | 4;
-const STEPS = ['Identidade', 'Classe', 'Atributos + Antecedente', 'Proficiências', 'Revisão'] as const;
+type Step = 'identity' | 'class' | 'abilities' | 'prof' | 'magic' | 'equip' | 'review';
+const STEP_LABELS: Record<Step, string> = {
+  identity: 'Identidade',
+  class: 'Classe',
+  abilities: 'Atributos + Antecedente',
+  prof: 'Proficiências',
+  magic: 'Talentos e magias',
+  equip: 'Equipamento',
+  review: 'Revisão',
+};
 const filled = (v: number): Scores => Object.fromEntries(ABILITIES.map((a) => [a, v])) as Scores;
 
 const ALIGNMENTS = [
@@ -64,7 +92,10 @@ const CLASS_BLURB: Record<ClassId, [string, string]> = {
   sorcerer: ['🔥', 'Magia inata moldada com Metamagia.'],
   warlock: ['👁️', 'Pacto com um patrono e Invocações Místicas.'],
   wizard: ['📖', 'Grimório vasto e o maior repertório de magias.'],
+  artificer: ['⚙️', 'Inventor que infunde itens com magia.'],
 };
+
+const SIZE_NAMES: Record<string, string> = { Tiny: 'Minúsculo', Small: 'Pequeno', Medium: 'Médio', Large: 'Grande' };
 
 interface Pending {
   text: string;
@@ -72,11 +103,28 @@ interface Pending {
   blocking: boolean;
 }
 
+const joinText = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(', ');
+const atLevel = (counts: number[] | undefined, level: number) => counts?.[Math.min(20, level) - 1] ?? 0;
+
+// Talentos com categoria "FS:P" (estilos só do paladino) entram na escolha "FS".
+const featMatches = (f: CatalogFeat, cats: string[]) =>
+  cats.some((c) => f.category === c || (c !== '' && f.category.startsWith(`${c}:`)));
+
+function toggle(list: string[], key: string, max = Infinity): string[] {
+  if (list.includes(key)) return list.filter((k) => k !== key);
+  return list.length >= max ? list : [...list, key];
+}
+
 export function CreateCharacterPage() {
   const navigate = useNavigate();
-  const [step, setStep] = useState<Step>(0);
-  const [visited, setVisited] = useState<Set<Step>>(new Set([0]));
+  const [step, setStep] = useState<Step>('identity');
+  const [visited, setVisited] = useState<Set<Step>>(new Set(['identity']));
   const [error, setError] = useState('');
+
+  const { data: catalog } = useCharacterCatalog();
+  const cat = catalog?.available ? catalog : null;
+  const [mode, setMode] = useState<ContentMode>('compat');
+  const visible = <T extends Parameters<typeof contentVisible>[0]>(xs: T[]) => xs.filter((x) => contentVisible(x, mode));
 
   const [concept, setConcept] = useState({
     name: '',
@@ -89,6 +137,15 @@ export function CreateCharacterPage() {
     level: 1,
     trinket: '',
   });
+
+  // Escolhas do catálogo (chaves "Nome|LIVRO").
+  const [pick, setPick] = useState({ cls: '', sub: '', species: '', background: '', originFeat: '', size: '' });
+  const [picks, setPicks] = useState<Record<string, string[]>>({});
+  const [masteries, setMasteries] = useState<string[]>([]);
+  const [spellSel, setSpellSel] = useState<string[]>([]);
+  const [allSpells, setAllSpells] = useState(false);
+  const [equipSel, setEquipSel] = useState<Record<string, string>>({});
+  const [extraItems, setExtraItems] = useState<string[]>([]);
 
   // Atributos
   const [method, setMethod] = useState<Method>('standardArray');
@@ -111,6 +168,82 @@ export function CreateCharacterPage() {
     armor: { light: false, medium: false, heavy: false, shields: false },
   });
 
+  // ---- Catálogo: o que está escolhido ----
+  const find = <T extends { name: string; source: string }>(xs: T[] | undefined, key: string) =>
+    key ? xs?.find((x) => catalogKey(x) === key) : undefined;
+  const cls = find(cat?.classes, pick.cls);
+  const subclass = find(cls?.subclasses, pick.sub);
+  const species = find(cat?.species, pick.species);
+  const background = find(cat?.backgrounds, pick.background);
+  const originFeat = find(cat?.feats, pick.originFeat);
+  const { data: detail } = useClassDetail(cls);
+  const sc = cls ? catalogSpellcasting(cls, subclass, concept.level) : undefined;
+  const { data: spellCatalog } = useSpellCatalog(!!cat && (visited.has('magic') || visited.has('review')));
+  const { data: itemCatalog } = useItemCatalog(!!cat && (visited.has('equip') || visited.has('magic')));
+
+  const STEPS: Step[] = cat
+    ? ['identity', 'class', 'abilities', 'prof', 'magic', 'equip', 'review']
+    : ['identity', 'class', 'abilities', 'prof', 'review'];
+  const stepIndex = STEPS.indexOf(step);
+
+  const activePicks: CatalogPick[] = cls
+    ? [...cls.picks, ...(subclass?.picks ?? [])].filter((p) => atLevel(p.counts, concept.level) > 0)
+    : [];
+  const pickOptions = (p: CatalogPick): (CatalogFeat | CatalogOptionalFeature)[] =>
+    p.kind === 'feat'
+      ? visible(cat?.feats ?? []).filter((f) => featMatches(f, p.categories))
+      : visible(cat?.optionalFeatures ?? []).filter((o) => o.types.some((t) => p.categories.includes(t)));
+  const masteryCount = atLevel(cls?.masteries, concept.level);
+  const masteryWeapons = useMemo(
+    () =>
+      unique(
+        (itemCatalog ?? [])
+          // Armas do PHB 2024; as de outros livros (armas de fogo futuristas do DMG) só com "Incluir 2014".
+          .filter((i) => i.weapon?.mastery && !i.rarity && (mode === 'all' || i.source === 'XPHB'))
+          .map((i) => i.name),
+      ).sort(),
+    [itemCatalog, mode],
+  );
+
+  const spellList = useMemo(() => {
+    if (!spellCatalog || !sc) return [];
+    return spellCatalog.filter(
+      (s) =>
+        contentVisible(s, mode) &&
+        (allSpells || (s.classes.includes(sc.listClass ?? '') && s.level <= Math.max(sc.maxLevel, 0))),
+    );
+  }, [spellCatalog, sc, mode, allSpells]);
+  const chosenSpells = (spellCatalog ?? []).filter((s) => spellSel.includes(catalogKey(s)));
+  const subDetail = subclass && detail?.subclasses[catalogKey(subclass)];
+  const alwaysPrepared: CatalogSpell[] = useMemo(() => {
+    if (!subDetail || !spellCatalog) return [];
+    const names = subDetail.spells.filter((s) => s.level <= concept.level).flatMap((s) => s.spells.map((n) => n.toLowerCase()));
+    return names
+      .map((n) => {
+        const all = spellCatalog.filter((s) => s.name.toLowerCase() === n);
+        return all.find((s) => !s.legacy) ?? all[0];
+      })
+      .filter((s): s is CatalogSpell => !!s);
+  }, [subDetail, spellCatalog, concept.level]);
+
+  const equipGroups: { id: string; label: string; options: EquipmentOption[] }[] = [
+    ...(cls?.equipment ?? []).map((options, i) => ({ id: `c${i}`, label: `Classe: ${cls!.name}`, options })),
+    ...(background?.equipment ?? []).map((options, i) => ({ id: `b${i}`, label: `Antecedente: ${background!.name}`, options })),
+  ].filter((g) => g.options.length);
+  const chosenEquipment = useMemo(() => {
+    const items: EquipmentItem[] = [];
+    let gp = 0;
+    for (const g of equipGroups) {
+      const opt = g.options.find((o) => o.key === equipSel[g.id]) ?? g.options[0];
+      items.push(...opt.items);
+      gp += opt.gp;
+    }
+    for (const it of itemCatalog ?? []) if (extraItems.includes(catalogKey(it))) items.push(itemToEquipment(it));
+    return { items, gp };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cls, background, equipSel, extraItems, itemCatalog]);
+
+  // ---- Atributos ----
   const base: Scores | null = useMemo(() => {
     if (method === 'pointBuy') return pointBuy;
     if (method === 'manual') return manual;
@@ -133,11 +266,19 @@ export function CreateCharacterPage() {
     });
     return out;
   }, [bonusMode, bonusPicks]);
+  // Antecedente 2024 diz quais três atributos podem subir; antigo deixa livre.
+  const bonusAbilities: readonly Ability[] = background?.abilities.length ? background.abilities : ABILITIES;
 
   const bonusError = base ? validateBackgroundBonus(base, bonus) : null;
   const pbCost = pointBuyCost(pointBuy);
-  const classId: ClassId = concept.classId || 'fighter';
+  const classId: ClassId = cls?.classId ?? (concept.classId || 'fighter');
   const classInfo = CLASSES[classId];
+  const hasClass = !!(cls || concept.classId);
+  const className = cls ? `${classInfo.name}` : classInfo.name;
+  const subclassName = subclass?.name ?? concept.subclass;
+  const speciesName = species?.name ?? concept.species;
+  const backgroundName = background?.name ?? concept.background;
+  const originFeatName = originFeat ? (background?.featRef && background.feat ? background.feat : originFeat.name) : prof.originFeat;
 
   function chooseMethod(m: Method) {
     setMethod(m);
@@ -154,14 +295,60 @@ export function CreateCharacterPage() {
     setAssign(next);
   }
 
+  // ---- Escolhas do catálogo que preenchem outras etapas ----
+  function chooseClass(c: CatalogClass) {
+    setPick({ ...pick, cls: catalogKey(c), sub: '' });
+    setPicks({});
+    setSpellSel([]);
+    setMasteries([]);
+    setEquipSel({});
+    setConcept({ ...concept, classId: c.classId, subclass: '' });
+    setProf({
+      ...prof,
+      weaponProficiencies: c.weapons,
+      toolProficiencies: joinText(c.tools, background?.tools),
+      armor: c.armor,
+    });
+  }
+
+  function swapSkills(prev: string[], next: string[]) {
+    const n = new Set(skills);
+    prev.forEach((s) => n.delete(s));
+    next.forEach((s) => n.add(s));
+    setSkills(n);
+  }
+
+  function chooseSpecies(s: CatalogSpecies) {
+    setPick({ ...pick, species: catalogKey(s), size: '' });
+    setConcept({ ...concept, species: s.name });
+    swapSkills(species?.skills ?? [], s.skills);
+    if (s.languages) setProf({ ...prof, languages: s.languages });
+  }
+
+  function chooseBackground(b: CatalogBackground) {
+    const feat = b.featRef
+      ? cat?.feats.find((f) => f.name.toLowerCase() === b.featRef!.name.toLowerCase() && f.source === b.featRef!.source)
+      : undefined;
+    setPick({ ...pick, background: catalogKey(b), originFeat: feat ? catalogKey(feat) : '' });
+    setConcept({ ...concept, background: b.name });
+    swapSkills(background?.skills ?? [], b.skills);
+    setBonusPicks(['', '', '']);
+    setProf({
+      ...prof,
+      toolProficiencies: joinText(cls?.tools, b.tools),
+      languages: b.languages ? joinText(species?.languages || 'Comum', b.languages) : prof.languages,
+    });
+    setEquipSel(Object.fromEntries(Object.entries(equipSel).filter(([k]) => !k.startsWith('b'))));
+  }
+
   function buildSheet(scores: Scores): CharacterSheet {
     const sheet = newCharacterSheet(concept.name.trim() || 'Personagem sem nome', classId);
     sheet.playerName = concept.playerName;
-    sheet.species = concept.species;
-    sheet.background = concept.background;
+    sheet.species = speciesName.slice(0, 60);
+    sheet.background = backgroundName.slice(0, 60);
     sheet.alignment = concept.alignment;
     sheet.trinket = concept.trinket;
-    sheet.classes = [{ classId, subclass: concept.subclass, level: concept.level }];
+    sheet.classes = [{ classId, subclass: subclassName.slice(0, 80), level: concept.level }];
     sheet.abilities = applyBonus(scores, bonus);
     sheet.abilityCreation = { method, base: scores, backgroundBonus: bonus };
     sheet.skills = Object.fromEntries([...skills].map((s) => [s, 'proficient' as const]));
@@ -170,38 +357,80 @@ export function CreateCharacterPage() {
     sheet.toolProficiencies = prof.toolProficiencies;
     sheet.originFeat = prof.originFeat;
     sheet.armorTraining = prof.armor;
-    if (prof.originFeat) {
+    if (prof.originFeat && !originFeat) {
       sheet.features = [
         {
           id: crypto.randomUUID(),
           name: prof.originFeat,
-          source: `Antecedente: ${concept.background}`,
+          source: `Antecedente: ${backgroundName}`,
           description: '',
         },
       ];
     }
     sheet.armorClass = unarmoredAc(sheet);
+    if (pick.size) sheet.size = pick.size as CharacterSheet['size'];
     const hp = suggestedMaxHp(sheet);
     sheet.hp = { max: hp, current: hp, temp: 0 };
-    return sheet;
+    if (!cls) return sheet;
+    const optionalOf = (p: CatalogPick) =>
+      (picks[p.name] ?? []).map((k) => pickOptions(p).find((o) => catalogKey(o) === k)).filter(Boolean);
+    return applyCatalogChoices(sheet, {
+      cls,
+      detail: detail ?? undefined,
+      subclass,
+      level: concept.level,
+      species,
+      background,
+      originFeat,
+      originFeatName,
+      feats: activePicks
+        .filter((p) => p.kind === 'feat')
+        .flatMap((p) => optionalOf(p).map((feat) => ({ pick: p.name, feat: feat as CatalogFeat }))),
+      optional: activePicks
+        .filter((p) => p.kind === 'optional')
+        .flatMap((p) => optionalOf(p).map((feature) => ({ pick: p.name, feature: feature as CatalogOptionalFeature }))),
+      spells: chosenSpells,
+      alwaysPrepared,
+      equipment: chosenEquipment.items,
+      gp: chosenEquipment.gp,
+      masteries,
+    });
   }
 
   const preview = buildSheet(partialBase);
   const stats = deriveStats(preview);
 
   const pending: Pending[] = [];
-  if (!concept.name.trim()) pending.push({ text: 'Dê um nome ao personagem.', step: 0, blocking: true });
-  if (!concept.species) pending.push({ text: 'Escolha uma espécie.', step: 0, blocking: false });
-  if (!concept.classId) pending.push({ text: 'Escolha uma classe.', step: 1, blocking: true });
-  if (!base) pending.push({ text: 'Distribua todos os valores de atributo.', step: 2, blocking: true });
+  if (!concept.name.trim()) pending.push({ text: 'Dê um nome ao personagem.', step: 'identity', blocking: true });
+  if (!speciesName) pending.push({ text: 'Escolha uma espécie.', step: 'identity', blocking: false });
+  if (!hasClass) pending.push({ text: 'Escolha uma classe.', step: 'class', blocking: true });
+  if (cls && concept.level >= cls.subclassLevel && cls.subclasses.length && !subclass)
+    pending.push({ text: `Escolha a subclasse (${cls.subclassTitle}).`, step: 'class', blocking: false });
+  if (!base) pending.push({ text: 'Distribua todos os valores de atributo.', step: 'abilities', blocking: true });
   if (method === 'pointBuy' && (pbCost ?? 99) > POINT_BUY_BUDGET)
-    pending.push({ text: `Pontos acima de ${POINT_BUY_BUDGET}.`, step: 2, blocking: true });
-  if (!concept.background) pending.push({ text: 'Escolha um antecedente.', step: 2, blocking: false });
-  if (bonusError) pending.push({ text: bonusError, step: 2, blocking: true });
+    pending.push({ text: `Pontos acima de ${POINT_BUY_BUDGET}.`, step: 'abilities', blocking: true });
+  if (!backgroundName) pending.push({ text: 'Escolha um antecedente.', step: 'abilities', blocking: false });
+  if (bonusError) pending.push({ text: bonusError, step: 'abilities', blocking: true });
   else if (!bonusPicks.slice(0, bonusMode === '2-1' ? 2 : 3).every(Boolean))
-    pending.push({ text: 'Aplique o bônus de atributo do antecedente.', step: 2, blocking: false });
+    pending.push({ text: 'Aplique o bônus de atributo do antecedente.', step: 'abilities', blocking: false });
   if (skills.size === 0)
-    pending.push({ text: 'Marque as perícias da classe e do antecedente.', step: 3, blocking: false });
+    pending.push({ text: 'Marque as perícias da classe e do antecedente.', step: 'prof', blocking: false });
+  if (cat && backgroundName && !originFeatName)
+    pending.push({ text: 'Escolha o talento de origem.', step: 'prof', blocking: false });
+  for (const p of activePicks) {
+    const n = atLevel(p.counts, concept.level);
+    if ((picks[p.name]?.length ?? 0) < n) pending.push({ text: `${p.name}: escolha ${n}.`, step: 'magic', blocking: false });
+  }
+  if (masteryCount && masteries.length < masteryCount)
+    pending.push({ text: `Maestria em armas: escolha ${masteryCount}.`, step: 'magic', blocking: false });
+  if (sc && spellCatalog) {
+    const cantrips = chosenSpells.filter((s) => s.level === 0).length;
+    const leveled = chosenSpells.length - cantrips;
+    if (sc.cantrips && cantrips < sc.cantrips)
+      pending.push({ text: `Truques: ${cantrips} de ${sc.cantrips}.`, step: 'magic', blocking: false });
+    if (sc.spells && leveled < sc.spells)
+      pending.push({ text: `Magias: ${leveled} de ${sc.spells}.`, step: 'magic', blocking: false });
+  }
   const blocking = pending.filter((p) => p.blocking);
 
   function go(s: Step) {
@@ -225,15 +454,16 @@ export function CreateCharacterPage() {
   }
 
   const stepDone = (s: Step) => s !== step && visited.has(s) && !pending.some((p) => p.step === s);
+  const books = cat?.books ?? {};
 
   return (
     <div>
       <ol className="stepbar">
-        {STEPS.map((label, i) => (
-          <li key={label} className={i === step ? 'active' : stepDone(i as Step) ? 'done' : ''}>
-            <button onClick={() => go(i as Step)}>
-              <span className="num">{stepDone(i as Step) ? '✓' : i + 1}</span>
-              {label}
+        {STEPS.map((s, i) => (
+          <li key={s} className={s === step ? 'active' : stepDone(s) ? 'done' : ''}>
+            <button onClick={() => go(s)}>
+              <span className="num">{stepDone(s) ? '✓' : i + 1}</span>
+              {STEP_LABELS[s]}
             </button>
           </li>
         ))}
@@ -244,13 +474,19 @@ export function CreateCharacterPage() {
           <div className="builder-title">
             <div>
               <span className="eyebrow accent">
-                Etapa {step + 1} de {STEPS.length}
+                Etapa {stepIndex + 1} de {STEPS.length}
               </span>
-              <h1>{STEPS[step]}</h1>
+              <h1>{STEP_LABELS[step]}</h1>
             </div>
+            {cat && step !== 'review' && (
+              <div className="content-filter">
+                <span className="field-label">Conteúdo do 5etools</span>
+                <ContentModePills mode={mode} onChange={setMode} />
+              </div>
+            )}
           </div>
 
-          {step === 0 && (
+          {step === 'identity' && (
             <>
               <SectionHead
                 icon="📜"
@@ -290,29 +526,77 @@ export function CreateCharacterPage() {
                 ))}
               </div>
               <SectionHead icon="🧝" title="Espécie" hint="Define tamanho, deslocamento e traços inatos." />
-              <div className="choice-grid compact">
-                {SPECIES.map((s) => (
-                  <button
-                    key={s}
-                    className={`choice ${concept.species === s ? 'on' : ''}`}
-                    onClick={() => setConcept({ ...concept, species: s })}
-                  >
-                    <strong>{s}</strong>
-                  </button>
-                ))}
-              </div>
-              <label style={{ marginTop: 12 }}>
-                <span className="field-label">Outra espécie</span>
-                <input
-                  placeholder="Digite se não estiver na lista"
-                  value={SPECIES.includes(concept.species) ? '' : concept.species}
-                  onChange={(e) => setConcept({ ...concept, species: e.target.value })}
-                />
-              </label>
+              {cat ? (
+                <>
+                  <CatalogList
+                    items={visible(cat.species)}
+                    books={books}
+                    selected={pick.species ? [pick.species] : []}
+                    onToggle={chooseSpecies}
+                    describe={(s) => `${s.size.map((z) => SIZE_NAMES[z] ?? z).join(' ou ')} · ${s.speed} pés`}
+                  />
+                  {species && (
+                    <div className="catalog-detail">
+                      <h3>
+                        {species.name} <SourceTag item={species} books={books} />
+                      </h3>
+                      <p className="muted small">
+                        {species.size.map((z) => SIZE_NAMES[z] ?? z).join(' ou ')} · Deslocamento {species.speedText}
+                        {species.darkvision ? ` · Visão no escuro ${species.darkvision} pés` : ''}
+                        {species.skillText ? ` · Perícia: ${species.skillText}` : ''}
+                      </p>
+                      {species.abilityText && (
+                        <div className="callout">
+                          Esta espécie é de um livro antigo e dava {species.abilityText}. Pelas regras 2024, os aumentos de
+                          atributo vêm do antecedente.
+                        </div>
+                      )}
+                      {species.size.length > 1 && (
+                        <div className="pills">
+                          {species.size.map((z) => (
+                            <button
+                              key={z}
+                              className={`pill ${(pick.size || preview.size) === z ? 'on' : ''}`}
+                              onClick={() => setPick({ ...pick, size: z })}
+                            >
+                              {SIZE_NAMES[z] ?? z}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      {species.traits.map((t) => (
+                        <RulesText key={t.name} title={t.name} text={t.text} />
+                      ))}
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div className="choice-grid compact">
+                    {SPECIES.map((s) => (
+                      <button
+                        key={s}
+                        className={`choice ${concept.species === s ? 'on' : ''}`}
+                        onClick={() => setConcept({ ...concept, species: s })}
+                      >
+                        <strong>{s}</strong>
+                      </button>
+                    ))}
+                  </div>
+                  <label style={{ marginTop: 12 }}>
+                    <span className="field-label">Outra espécie</span>
+                    <input
+                      placeholder="Digite se não estiver na lista"
+                      value={SPECIES.includes(concept.species) ? '' : concept.species}
+                      onChange={(e) => setConcept({ ...concept, species: e.target.value })}
+                    />
+                  </label>
+                </>
+              )}
             </>
           )}
 
-          {step === 1 && (
+          {step === 'class' && (
             <>
               <SectionHead
                 icon="⚔️"
@@ -320,36 +604,66 @@ export function CreateCharacterPage() {
                 hint="A classe define o papel do personagem, o dado de vida e as salvaguardas."
               />
               <div className="choice-grid">
-                {CLASS_IDS.map((c) => {
-                  const info = CLASSES[c];
-                  const [emoji, blurb] = CLASS_BLURB[c];
-                  return (
-                    <button
-                      key={c}
-                      className={`choice ${concept.classId === c ? 'on' : ''}`}
-                      onClick={() => setConcept({ ...concept, classId: c })}
-                    >
-                      <span className="emoji">{emoji}</span>
-                      <span>
-                        <strong>{info.name}</strong>
-                        <span className="desc">{blurb}</span>
-                        <span className="tags">
-                          <span className="tag">Dado de vida d{info.hitDie}</span>
-                          <span className="tag">Salv. {info.saves.map((a) => ABILITY_ABBR[a]).join(' · ')}</span>
-                          {'spellcasting' in info && (
-                            <span className="tag gold">Magia · {ABILITY_ABBR[info.spellcasting]}</span>
-                          )}
-                        </span>
-                      </span>
-                    </button>
-                  );
-                })}
+                {cat
+                  ? visible(cat.classes).map((c) => {
+                      const [emoji, blurb] = CLASS_BLURB[c.classId];
+                      return (
+                        <button
+                          key={catalogKey(c)}
+                          className={`choice ${pick.cls === catalogKey(c) ? 'on' : ''}`}
+                          onClick={() => chooseClass(c)}
+                        >
+                          <span className="emoji">{emoji}</span>
+                          <span>
+                            <strong>{CLASSES[c.classId].name}</strong>
+                            <span className="desc">{blurb}</span>
+                            <span className="tags">
+                              <span className="tag">d{c.hitDie}</span>
+                              <span className="tag">Salv. {c.saves.map((a) => ABILITY_ABBR[a]).join(' · ')}</span>
+                              {c.spellcasting?.ability && (
+                                <span className="tag gold">Magia · {ABILITY_ABBR[c.spellcasting.ability]}</span>
+                              )}
+                              <span className="tag">{c.subclasses.filter((s) => contentVisible(s, mode)).length} subclasses</span>
+                              <SourceTag item={c} books={books} />
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })
+                  : CLASS_IDS.filter((c) => c !== 'artificer').map((c) => {
+                      const info = CLASSES[c];
+                      const [emoji, blurb] = CLASS_BLURB[c];
+                      return (
+                        <button
+                          key={c}
+                          className={`choice ${concept.classId === c ? 'on' : ''}`}
+                          onClick={() => setConcept({ ...concept, classId: c })}
+                        >
+                          <span className="emoji">{emoji}</span>
+                          <span>
+                            <strong>{info.name}</strong>
+                            <span className="desc">{blurb}</span>
+                            <span className="tags">
+                              <span className="tag">Dado de vida d{info.hitDie}</span>
+                              <span className="tag">Salv. {info.saves.map((a) => ABILITY_ABBR[a]).join(' · ')}</span>
+                              {'spellcasting' in info && (
+                                <span className="tag gold">Magia · {ABILITY_ABBR[info.spellcasting]}</span>
+                              )}
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })}
               </div>
 
               <SectionHead
                 icon="🎓"
                 title="Nível e subclasse"
-                hint="No PHB 2024 todas as classes escolhem a subclasse no nível 3."
+                hint={
+                  cls
+                    ? `Subclasse a partir do nível ${cls.subclassLevel}.${cls.legacy ? '' : ' Subclasses de livros antigos entram no nível 3, como no PHB 2024.'}`
+                    : 'No PHB 2024 todas as classes escolhem a subclasse no nível 3.'
+                }
               />
               <div className="grid2">
                 <label>
@@ -370,19 +684,62 @@ export function CreateCharacterPage() {
                     </button>
                   </span>
                 </label>
-                <label>
-                  <span className="field-label">Subclasse</span>
-                  <input
-                    placeholder={concept.level < 3 ? 'A partir do nível 3' : 'Ex.: Campeão'}
-                    value={concept.subclass}
-                    onChange={(e) => setConcept({ ...concept, subclass: e.target.value })}
-                  />
-                </label>
+                {!cls && (
+                  <label>
+                    <span className="field-label">Subclasse</span>
+                    <input
+                      placeholder={concept.level < 3 ? 'A partir do nível 3' : 'Ex.: Campeão'}
+                      value={concept.subclass}
+                      onChange={(e) => setConcept({ ...concept, subclass: e.target.value })}
+                    />
+                  </label>
+                )}
               </div>
+              {cls && (
+                <>
+                  {concept.level < cls.subclassLevel && (
+                    <p className="muted small">Você já pode escolher, mas as características só entram no nível {cls.subclassLevel}.</p>
+                  )}
+                  <CatalogList
+                    items={visible(cls.subclasses)}
+                    books={books}
+                    compact={false}
+                    selected={pick.sub ? [pick.sub] : []}
+                    onToggle={(s) => {
+                      setPick({ ...pick, sub: pick.sub === catalogKey(s) ? '' : catalogKey(s) });
+                      setPicks(Object.fromEntries(Object.entries(picks).filter(([k]) => cls.picks.some((p) => p.name === k))));
+                    }}
+                    describe={(s) => (s.adapted ? 'Adaptada às regras 2024' : s.legacy ? 'Regras 2014' : '')}
+                  />
+                  <SectionHead icon="📘" title={`Características até o nível ${concept.level}`} />
+                  {!detail && <p className="muted small">Carregando características…</p>}
+                  {detail && (
+                    <div className="feature-list">
+                      {[
+                        ...detail.features.map((f) => ({ ...f, from: CLASSES[cls.classId].name })),
+                        ...(subDetail?.features ?? []).map((f) => ({ ...f, from: subclass!.name })),
+                      ]
+                        .filter((f) => f.level <= concept.level)
+                        .sort((a, b) => a.level - b.level)
+                        .map((f, i) => (
+                          <RulesText
+                            key={`${f.name}-${f.level}-${i}`}
+                            title={
+                              <>
+                                <span className="lvl">Nv {f.level}</span> {f.name} <span className="muted small">· {f.from}</span>
+                              </>
+                            }
+                            text={f.text}
+                          />
+                        ))}
+                    </div>
+                  )}
+                </>
+              )}
             </>
           )}
 
-          {step === 2 && (
+          {step === 'abilities' && (
             <>
               <SectionHead
                 icon="🎲"
@@ -493,25 +850,68 @@ export function CreateCharacterPage() {
                 title="Antecedente"
                 hint="No D&D 5.5 é o antecedente que dá os aumentos de atributo e um talento de origem."
               />
-              <div className="choice-grid compact">
-                {BACKGROUNDS.map((b) => (
-                  <button
-                    key={b}
-                    className={`choice ${concept.background === b ? 'on' : ''}`}
-                    onClick={() => setConcept({ ...concept, background: b })}
-                  >
-                    <strong>{b}</strong>
-                  </button>
-                ))}
-              </div>
-              <label style={{ marginTop: 12 }}>
-                <span className="field-label">Outro antecedente</span>
-                <input
-                  placeholder="Digite se não estiver na lista"
-                  value={BACKGROUNDS.includes(concept.background) ? '' : concept.background}
-                  onChange={(e) => setConcept({ ...concept, background: e.target.value })}
-                />
-              </label>
+              {cat ? (
+                <>
+                  <CatalogList
+                    items={visible(cat.backgrounds)}
+                    books={books}
+                    selected={pick.background ? [pick.background] : []}
+                    onToggle={chooseBackground}
+                    describe={(b) => (b.abilities.length ? b.abilities.map((a) => ABILITY_ABBR[a]).join(' · ') : 'Atributos à escolha')}
+                  />
+                  {background && (
+                    <div className="catalog-detail">
+                      <h3>
+                        {background.name} <SourceTag item={background} books={books} />
+                      </h3>
+                      <p className="muted small">
+                        {[
+                          background.abilities.length
+                            ? `Atributos: ${background.abilities.map((a) => ABILITY_NAMES[a]).join(', ')}`
+                            : 'Atributos: três à sua escolha',
+                          background.feat && `Talento: ${background.feat}`,
+                          background.skills.length && `Perícias: ${background.skills.map((s) => SKILLS[s].name).join(', ')}`,
+                          background.skillText && `Perícias à escolha: ${background.skillText}`,
+                          background.tools && `Ferramentas: ${background.tools}`,
+                          background.languages && `Idiomas: ${background.languages}`,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                      {!background.abilities.length && (
+                        <div className="callout">
+                          Antecedente de livro antigo: pelas regras 2024, escolha os três atributos e um talento de origem.
+                        </div>
+                      )}
+                      {background.traits.map((t) => (
+                        <RulesText key={t.name} title={t.name} text={t.text} />
+                      ))}
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div className="choice-grid compact">
+                    {BACKGROUNDS.map((b) => (
+                      <button
+                        key={b}
+                        className={`choice ${concept.background === b ? 'on' : ''}`}
+                        onClick={() => setConcept({ ...concept, background: b })}
+                      >
+                        <strong>{b}</strong>
+                      </button>
+                    ))}
+                  </div>
+                  <label style={{ marginTop: 12 }}>
+                    <span className="field-label">Outro antecedente</span>
+                    <input
+                      placeholder="Digite se não estiver na lista"
+                      value={BACKGROUNDS.includes(concept.background) ? '' : concept.background}
+                      onChange={(e) => setConcept({ ...concept, background: e.target.value })}
+                    />
+                  </label>
+                </>
+              )}
 
               <span className="field-label">Bônus do antecedente</span>
               <div className="pills" style={{ marginTop: 8 }}>
@@ -537,7 +937,7 @@ export function CreateCharacterPage() {
                 <div key={i} className="row wrap">
                   <strong style={{ width: 28, color: 'var(--gold)' }}>{label}</strong>
                   <div className="value-chips">
-                    {ABILITIES.map((a) => (
+                    {bonusAbilities.map((a) => (
                       <button
                         key={a}
                         className={bonusPicks[i] === a ? 'on' : ''}
@@ -558,13 +958,21 @@ export function CreateCharacterPage() {
             </>
           )}
 
-          {step === 3 && (
+          {step === 'prof' && (
             <>
               <SectionHead
                 icon="🎯"
                 title="Perícias"
                 hint={`Salvaguardas de ${classInfo.name}: ${classInfo.saves.map((a) => ABILITY_NAMES[a]).join(' e ')} (automáticas). Marque as perícias da classe e do antecedente.`}
               />
+              {cls && (
+                <p className="muted small">
+                  {classInfo.name}: escolha {cls.skillChoices.count} entre as marcadas com ●.
+                  {background?.skills.length ? ` ${background.name} já marcou ${background.skills.map((s) => SKILLS[s].name).join(' e ')}.` : ''}
+                  {background?.skillText ? ` Antecedente: ${background.skillText}.` : ''}
+                  {species?.skillText ? ` Espécie: ${species.skillText}.` : ''}
+                </p>
+              )}
               <div className="skills-pick">
                 {SKILL_KEYS.map((s) => {
                   const on = skills.has(s);
@@ -579,6 +987,7 @@ export function CreateCharacterPage() {
                       }}
                     >
                       <span>
+                        {cls?.skillChoices.from.includes(s) && <span className="class-opt">● </span>}
                         {SKILLS[s].name} <span className="abbr">{ABILITY_ABBR[SKILLS[s].ability]}</span>
                       </span>
                       <strong>{formatModifier(stats.skills[s].bonus)}</strong>
@@ -587,16 +996,39 @@ export function CreateCharacterPage() {
                 })}
               </div>
 
+              {cat && (
+                <>
+                  <SectionHead
+                    icon="🌟"
+                    title="Talento de origem"
+                    hint={
+                      background?.feat
+                        ? `${background.name} dá ${background.feat}.`
+                        : 'Escolha um talento de origem (antecedentes antigos não definem um).'
+                    }
+                  />
+                  <CatalogList
+                    items={visible(cat.feats).filter((f) => f.category === 'O')}
+                    books={books}
+                    selected={pick.originFeat ? [pick.originFeat] : []}
+                    onToggle={(f) => setPick({ ...pick, originFeat: pick.originFeat === catalogKey(f) ? '' : catalogKey(f) })}
+                  />
+                  {originFeat && <RulesText title={originFeatName} text={originFeat.text} open />}
+                </>
+              )}
+
               <SectionHead icon="🗣️" title="Idiomas, talento e treinamentos" />
               <div className="grid2">
                 <label>
                   <span className="field-label">Idiomas (Comum + 2)</span>
                   <input value={prof.languages} onChange={(e) => setProf({ ...prof, languages: e.target.value })} />
                 </label>
-                <label>
-                  <span className="field-label">Talento de origem</span>
-                  <input value={prof.originFeat} onChange={(e) => setProf({ ...prof, originFeat: e.target.value })} />
-                </label>
+                {!cat && (
+                  <label>
+                    <span className="field-label">Talento de origem</span>
+                    <input value={prof.originFeat} onChange={(e) => setProf({ ...prof, originFeat: e.target.value })} />
+                  </label>
+                )}
                 <label>
                   <span className="field-label">Armas</span>
                   <input
@@ -635,12 +1067,202 @@ export function CreateCharacterPage() {
             </>
           )}
 
-          {step === 4 && (
+          {step === 'magic' && cat && (
+            <>
+              {!cls && <div className="callout">Escolha uma classe primeiro.</div>}
+              {activePicks.map((p) => {
+                const n = atLevel(p.counts, concept.level);
+                const chosen = picks[p.name] ?? [];
+                const options = pickOptions(p);
+                return (
+                  <div key={p.name}>
+                    <SectionHead
+                      icon={p.kind === 'feat' ? '🌟' : '✦'}
+                      title={`${p.name} (${chosen.length}/${n})`}
+                      hint={p.categories.includes('G') ? 'O PHB 2024 trata o Aumento de Atributo como um talento: escolha "Ability Score Improvement" para subir atributos e ajuste os valores na ficha.' : undefined}
+                    />
+                    <CatalogList
+                      items={options}
+                      books={books}
+                      selected={chosen}
+                      disabled={() => chosen.length >= n}
+                      describe={(o) => o.prerequisite || ''}
+                      search={(o) => o.text}
+                      onToggle={(o) => setPicks({ ...picks, [p.name]: toggle(chosen, catalogKey(o), n) })}
+                    />
+                    {options
+                      .filter((o) => chosen.includes(catalogKey(o)))
+                      .map((o) => (
+                        <RulesText key={catalogKey(o)} title={o.name} text={o.text} />
+                      ))}
+                  </div>
+                );
+              })}
+
+              {masteryCount > 0 && (
+                <>
+                  <SectionHead
+                    icon="🗡️"
+                    title={`Maestria em armas (${masteries.length}/${masteryCount})`}
+                    hint="Você usa a propriedade de maestria das armas escolhidas."
+                  />
+                  {!itemCatalog && <p className="muted small">Carregando armas…</p>}
+                  <div className="pills">
+                    {masteryWeapons.map((w) => (
+                      <button
+                        key={w}
+                        className={`pill ${masteries.includes(w) ? 'on' : ''}`}
+                        disabled={!masteries.includes(w) && masteries.length >= masteryCount}
+                        onClick={() => setMasteries(toggle(masteries, w, masteryCount))}
+                      >
+                        {w}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              {cls && sc && (
+                <>
+                  <SectionHead
+                    icon="🪄"
+                    title="Magias"
+                    hint={[
+                      sc.cantrips ? `Truques: ${sc.cantrips}` : '',
+                      sc.spells ? `Magias: ${sc.spells}` : '',
+                      sc.maxLevel ? `até o ${sc.maxLevel}º círculo` : 'ainda sem espaços de magia',
+                      sc.ability ? `atributo ${ABILITY_NAMES[sc.ability]}` : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  >
+                    <label className="row small">
+                      <input type="checkbox" checked={allSpells} onChange={(e) => setAllSpells(e.target.checked)} />
+                      Todas as magias
+                    </label>
+                  </SectionHead>
+                  {alwaysPrepared.length > 0 && (
+                    <p className="muted small">
+                      Sempre preparadas ({subclass!.name}): {alwaysPrepared.map((s) => s.name).join(', ')}.
+                    </p>
+                  )}
+                  {!spellCatalog ? (
+                    <p className="muted small">Carregando magias…</p>
+                  ) : (
+                    <>
+                      {(sc.cantrips > 0 || allSpells) && (
+                        <>
+                          <span className="field-label">
+                            Truques ({chosenSpells.filter((s) => s.level === 0).length}/{sc.cantrips})
+                          </span>
+                          <CatalogList
+                            items={spellList.filter((s) => s.level === 0)}
+                            books={books}
+                            selected={spellSel}
+                            describe={(s) => s.school}
+                            onToggle={(s) => setSpellSel(toggle(spellSel, catalogKey(s)))}
+                          />
+                        </>
+                      )}
+                      <span className="field-label">
+                        Magias ({chosenSpells.filter((s) => s.level > 0).length}/{sc.spells})
+                      </span>
+                      <CatalogList
+                        items={spellList.filter((s) => s.level > 0)}
+                        books={books}
+                        selected={spellSel}
+                        describe={(s) => `${s.level}º círculo · ${s.school}${s.concentration ? ' · C' : ''}${s.ritual ? ' · R' : ''}`}
+                        onToggle={(s) => setSpellSel(toggle(spellSel, catalogKey(s)))}
+                      />
+                      {chosenSpells.map((s) => (
+                        <RulesText
+                          key={catalogKey(s)}
+                          title={
+                            <>
+                              {s.name} <span className="muted small">· {s.level ? `${s.level}º círculo` : 'Truque'}</span>
+                            </>
+                          }
+                          text={[
+                            `${s.school} · ${s.castingTime} · ${s.range} · ${s.components} · ${s.duration}`,
+                            s.text,
+                          ].join('\n\n')}
+                        />
+                      ))}
+                    </>
+                  )}
+                </>
+              )}
+              {cls && !sc && !activePicks.length && !masteryCount && (
+                <p className="muted">Nada para escolher aqui neste nível.</p>
+              )}
+            </>
+          )}
+
+          {step === 'equip' && cat && (
+            <>
+              <SectionHead
+                icon="🎒"
+                title="Equipamento inicial"
+                hint="Escolha entre os pacotes da classe e do antecedente (ou o ouro). Armas viram ataques e a armadura define a CA."
+              />
+              {!equipGroups.length && <p className="muted">Escolha classe e antecedente para ver o equipamento.</p>}
+              {equipGroups.map((g) => {
+                const sel = equipSel[g.id] ?? g.options[0].key;
+                return (
+                  <div key={g.id} className="equip-group">
+                    <span className="field-label">{g.label}</span>
+                    {g.options.length > 1 && (
+                      <div className="pills" style={{ marginTop: 6 }}>
+                        {g.options.map((o) => (
+                          <button
+                            key={o.key}
+                            className={`pill ${sel === o.key ? 'on' : ''}`}
+                            onClick={() => setEquipSel({ ...equipSel, [g.id]: o.key })}
+                          >
+                            {o.key}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {g.options
+                      .filter((o) => o.key === sel)
+                      .map((o) => (
+                        <p key={o.key} className="small">
+                          {[...o.items.map((it) => `${it.quantity > 1 ? `${it.quantity} ` : ''}${it.name}`), o.gp ? `${o.gp} PO` : '']
+                            .filter(Boolean)
+                            .join(', ') || '—'}
+                        </p>
+                      ))}
+                  </div>
+                );
+              })}
+              {cls?.equipmentText && <RulesText title="Texto original da classe" text={cls.equipmentText} />}
+
+              <SectionHead icon="🛒" title="Outros itens" hint="Itens comuns e mágicos de todos os livros." />
+              {!itemCatalog ? (
+                <p className="muted small">Carregando itens…</p>
+              ) : (
+                <CatalogList
+                  items={visible(itemCatalog)}
+                  books={books}
+                  selected={extraItems}
+                  describe={(i) => [i.type, i.rarity, i.notes].filter(Boolean).join(' · ')}
+                  onToggle={(i) => setExtraItems(toggle(extraItems, catalogKey(i)))}
+                />
+              )}
+            </>
+          )}
+
+          {step === 'review' && (
             <>
               <SectionHead
                 icon="🔍"
                 title="Revisão final"
-                hint="Confira antes de criar. Equipamento, características e magias você completa na ficha."
+                hint={
+                  cat
+                    ? 'Confira antes de criar. Tudo continua editável na ficha.'
+                    : 'Confira antes de criar. Equipamento, características e magias você completa na ficha.'
+                }
               />
               {pending.length > 0 && (
                 <div className="callout">
@@ -653,12 +1275,19 @@ export function CreateCharacterPage() {
               <div className="choice-grid">
                 {(
                   [
-                    ['Personagem', concept.name || '—', 0],
-                    ['Espécie', concept.species || '—', 0],
-                    ['Classe', concept.classId ? `${classInfo.name} ${concept.level}` : '—', 1],
-                    ['Subclasse', concept.subclass || '—', 1],
-                    ['Antecedente', concept.background || '—', 2],
-                    ['Talento de origem', prof.originFeat || '—', 3],
+                    ['Personagem', concept.name || '—', 'identity'],
+                    ['Espécie', speciesName || '—', 'identity'],
+                    ['Classe', hasClass ? `${className} ${concept.level}` : '—', 'class'],
+                    ['Subclasse', subclassName || '—', 'class'],
+                    ['Antecedente', backgroundName || '—', 'abilities'],
+                    ['Talento de origem', originFeatName || '—', 'prof'],
+                    ...(cat
+                      ? ([
+                          ['Características e talentos', `${preview.features.length}`, 'magic'],
+                          ['Magias', `${preview.spellcasting.spells.length}`, 'magic'],
+                          ['Itens', `${preview.inventory.length} · ${preview.currency.gp} PO`, 'equip'],
+                        ] as const)
+                      : []),
                   ] as const
                 ).map(([label, value, s]) => (
                   <button key={label} className="choice" onClick={() => go(s)}>
@@ -685,10 +1314,14 @@ export function CreateCharacterPage() {
 
           {error && <p className="error">{error}</p>}
           <div className="builder-nav">
-            {step > 0 ? <button onClick={() => go((step - 1) as Step)}>‹ {STEPS[step - 1]}</button> : <span />}
-            {step < STEPS.length - 1 ? (
-              <button className="primary cta" onClick={() => go((step + 1) as Step)}>
-                {STEPS[step + 1]} ›
+            {stepIndex > 0 ? (
+              <button onClick={() => go(STEPS[stepIndex - 1])}>‹ {STEP_LABELS[STEPS[stepIndex - 1]]}</button>
+            ) : (
+              <span />
+            )}
+            {stepIndex < STEPS.length - 1 ? (
+              <button className="primary cta" onClick={() => go(STEPS[stepIndex + 1])}>
+                {STEP_LABELS[STEPS[stepIndex + 1]]} ›
               </button>
             ) : (
               <button className="primary cta" onClick={create}>
@@ -706,16 +1339,15 @@ export function CreateCharacterPage() {
                 <div>
                   <h3>{concept.name.trim() || 'Personagem sem nome'}</h3>
                   <p>
-                    {[concept.species, concept.classId && `${classInfo.name} ${concept.level}`]
-                      .filter(Boolean)
-                      .join(' · ') || '—'}
+                    {[speciesName, hasClass && `${className} ${concept.level}`].filter(Boolean).join(' · ') || '—'}
                   </p>
-                  <p>{[concept.background, concept.alignment].filter(Boolean).join(' · ')}</p>
+                  {subclassName && <p>{subclassName}</p>}
+                  <p>{[backgroundName, concept.alignment].filter(Boolean).join(' · ')}</p>
                 </div>
               </div>
               <div className="preview-section">
                 <div className="stat-tiles">
-                  <Tile icon="♥" label="PV" value={concept.classId ? preview.hp.max : '—'} />
+                  <Tile icon="♥" label="PV" value={hasClass ? preview.hp.max : '—'} />
                   <Tile icon="⛨" label="CA" value={preview.armorClass} />
                   <Tile icon="⚡" label="Ini" value={formatModifier(stats.initiative)} />
                   <Tile icon="➜" label="Desl" value={`${stats.speed}`} />
@@ -739,7 +1371,7 @@ export function CreateCharacterPage() {
                 <span className="eyebrow">Salvaguardas</span>
                 <div className="save-list">
                   {ABILITIES.map((a) => (
-                    <span key={a} className={concept.classId && stats.saves[a].proficient ? 'prof' : ''}>
+                    <span key={a} className={hasClass && stats.saves[a].proficient ? 'prof' : ''}>
                       <span>
                         <i className="dot" />
                         {ABILITY_ABBR[a]}
@@ -803,7 +1435,7 @@ export function CreateCharacterPage() {
                               </span>
                             )}
                           </span>
-                          <span className="go">{STEPS[p.step]} →</span>
+                          <span className="go">{STEP_LABELS[p.step]} →</span>
                         </button>
                       </li>
                     ))}
@@ -819,4 +1451,8 @@ export function CreateCharacterPage() {
       </div>
     </div>
   );
+}
+
+function unique<T>(xs: T[]): T[] {
+  return [...new Set(xs)];
 }

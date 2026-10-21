@@ -53,6 +53,12 @@ Para testar o build localmente: `vercel build`; para rodar os dois serviços jun
   (só os mestres veem).
 - Importação de monstros do 5etools: colar o JSON ou enviar arquivos; com
   `npm run dados:5etools` (ou `FIVETOOLS_URL` no servidor) aparece também um catálogo por livro.
+- Criação de personagem com o catálogo do 5etools (mesma configuração): classes e
+  subclasses de todos os livros (Tasha, Xanathar, Eberron…), espécies, antecedentes,
+  talentos, Estilos de Luta, Invocações, magias por lista de classe e equipamento
+  inicial, com o texto das regras indo para a ficha. Conteúdo 2024 primeiro; as
+  versões 2014 substituídas aparecem com o filtro "Incluir 2014". Sem o catálogo,
+  o assistente usa as listas do SRD.
 
 Detalhes em [docs/arquitetura.md](docs/arquitetura.md) e
 [docs/criacao-de-ficha.md](docs/criacao-de-ficha.md).

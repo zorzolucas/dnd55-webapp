@@ -1,0 +1,1190 @@
+import { ABILITIES, ABILITY_ABBR, CLASSES, SKILLS, type Ability, type ClassId, type Skill } from './data';
+import { entriesToText, stripTags, type EntryHook } from './import5etools';
+
+// Catálogo de criação de personagem montado a partir dos dados do 5etools
+// (classes, subclasses, espécies, antecedentes, talentos, magias e itens de todos
+// os livros). Fica separado do SRD: o servidor só o monta quando a pasta
+// data/5etools ou FIVETOOLS_URL existe. Os textos continuam em inglês.
+//
+// Regras 2014 x 2024: o app segue o PHB 2024. Cada entrada sabe se é de um livro
+// antigo (`legacy`) e se ganhou reimpressão mais nova (`superseded`); o modo de
+// conteúdo decide o que aparece (contentVisible). Material antigo é adaptado como
+// manda o PHB 2024: subclasse no nível 3, espécie sem bônus de atributo e
+// antecedente antigo com atributos e talento de origem à escolha.
+
+type Json = any;
+
+export type ContentMode = '2024' | 'compat' | 'all';
+
+export interface CatalogOrigin {
+  name: string;
+  source: string;
+  legacy: boolean; // livro anterior ao PHB 2024
+  superseded: boolean; // existe versão mais nova (ex.: Elf PHB → Elf XPHB)
+  adapted?: boolean; // subclasse antiga já ligada a uma classe 2024
+}
+
+export function contentVisible(x: CatalogOrigin, mode: ContentMode): boolean {
+  if (mode === 'all') return true;
+  if (x.superseded) return false;
+  return mode === 'compat' || !x.legacy || !!x.adapted;
+}
+
+export const catalogKey = (x: { name: string; source: string }) => `${x.name}|${x.source}`;
+
+export interface CatalogFeature {
+  name: string;
+  level: number;
+  text: string;
+}
+
+export interface WeaponStats {
+  damage: string;
+  damageType: string;
+  ranged: boolean;
+  finesse: boolean;
+  mastery: string;
+  properties: string[];
+  category: string; // simple, martial
+}
+
+export interface ArmorStats {
+  kind: 'light' | 'medium' | 'heavy' | 'shield';
+  ac: number;
+}
+
+export interface ItemStats {
+  weight: number;
+  value: number; // em PC
+  weapon?: WeaponStats;
+  armor?: ArmorStats;
+  notes: string;
+}
+
+export interface EquipmentItem extends Partial<ItemStats> {
+  name: string;
+  quantity: number;
+}
+
+export interface EquipmentOption {
+  key: string; // A, B, C (ou "_" quando não há escolha)
+  items: EquipmentItem[];
+  gp: number;
+}
+
+// Escolhas de talentos ou opções de classe (Estilo de Luta, Invocações, Metamagia...).
+export interface CatalogPick {
+  name: string;
+  kind: 'feat' | 'optional';
+  categories: string[]; // categoria do talento (O, G, FS, EB) ou tipo da opção (EI, MM...)
+  counts: number[]; // total por nível (índice 0 = nível 1)
+}
+
+export interface CatalogSpellcasting {
+  ability?: Ability;
+  progression?: string; // full, 1/2, 1/3, pact, artificer
+  slots?: number[][]; // por nível: 9 círculos
+  pact?: { slots: number; level: number }[];
+  cantrips?: number[];
+  spells?: number[]; // magias preparadas (2024) ou conhecidas (2014)
+}
+
+export interface CatalogSubclass extends CatalogOrigin {
+  shortName: string;
+  spellcasting?: CatalogSpellcasting;
+  picks: CatalogPick[];
+}
+
+export interface CatalogClass extends CatalogOrigin {
+  classId: ClassId;
+  hitDie: number;
+  saves: Ability[];
+  primary: string;
+  skillChoices: { from: Skill[]; count: number };
+  weapons: string;
+  tools: string;
+  armor: { light: boolean; medium: boolean; heavy: boolean; shields: boolean };
+  subclassLevel: number;
+  subclassTitle: string;
+  spellcasting?: CatalogSpellcasting;
+  masteries?: number[];
+  picks: CatalogPick[];
+  equipment: EquipmentOption[][];
+  equipmentText: string;
+  subclasses: CatalogSubclass[];
+}
+
+export interface CatalogSubclassDetail {
+  features: CatalogFeature[];
+  spells: { level: number; spells: string[] }[]; // magias sempre preparadas
+}
+
+export interface CatalogClassDetail {
+  features: CatalogFeature[];
+  subclasses: Record<string, CatalogSubclassDetail>; // chave: catalogKey da subclasse
+}
+
+export interface CatalogTrait {
+  name: string;
+  text: string;
+}
+
+export interface CatalogSpecies extends CatalogOrigin {
+  size: string[];
+  speed: number;
+  speedText: string;
+  darkvision: number;
+  abilityText: string; // bônus de 2014, só informativo
+  skills: Skill[];
+  skillText: string;
+  languages: string;
+  traits: CatalogTrait[];
+}
+
+export interface CatalogBackground extends CatalogOrigin {
+  abilities: Ability[]; // vazio: escolha livre (antecedente antigo)
+  feat: string;
+  featRef?: { name: string; source: string };
+  skills: Skill[];
+  skillText: string;
+  tools: string;
+  languages: string;
+  equipment: EquipmentOption[][];
+  traits: CatalogTrait[];
+}
+
+export interface CatalogFeat extends CatalogOrigin {
+  category: string; // O origem, G geral, FS estilo de luta, EB dádiva épica, "" 2014
+  prerequisite: string;
+  repeatable: boolean;
+  text: string;
+}
+
+export interface CatalogOptionalFeature extends CatalogOrigin {
+  types: string[];
+  prerequisite: string;
+  text: string;
+}
+
+export interface CharacterCatalog {
+  available: boolean;
+  books: Record<string, string>;
+  classes: CatalogClass[];
+  species: CatalogSpecies[];
+  backgrounds: CatalogBackground[];
+  feats: CatalogFeat[];
+  optionalFeatures: CatalogOptionalFeature[];
+}
+
+export interface CatalogSpell extends CatalogOrigin {
+  level: number;
+  school: string;
+  castingTime: string;
+  range: string;
+  components: string;
+  duration: string;
+  concentration: boolean;
+  ritual: boolean;
+  classes: string[]; // "Wizard|XPHB"
+  text: string;
+}
+
+export interface CatalogItem extends CatalogOrigin, ItemStats {
+  type: string;
+  rarity: string;
+  attunement: boolean;
+  text: string;
+}
+
+// ---- Utilitários ----
+
+const lc = (s: unknown) => String(s ?? '').toLowerCase();
+const titleCase = (s: string) => s.replace(/(^|[\s(/-])([a-z])/g, (_, p, c) => p + c.toUpperCase());
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const asArray = <T = Json>(x: T | T[] | undefined | null): T[] => (Array.isArray(x) ? x : x == null ? [] : [x]);
+const unique = <T>(xs: T[]) => [...new Set(xs)];
+
+const CLASS_BY_EN: Record<string, ClassId> = {
+  artificer: 'artificer',
+  barbarian: 'barbarian',
+  bard: 'bard',
+  cleric: 'cleric',
+  druid: 'druid',
+  fighter: 'fighter',
+  monk: 'monk',
+  paladin: 'paladin',
+  ranger: 'ranger',
+  rogue: 'rogue',
+  sorcerer: 'sorcerer',
+  warlock: 'warlock',
+  wizard: 'wizard',
+};
+
+const SKILL_BY_NAME: Record<string, Skill> = Object.fromEntries(
+  (Object.keys(SKILLS) as Skill[]).map((k) => [k.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`), k]),
+);
+const toSkill = (s: string) => SKILL_BY_NAME[lc(stripTags(s)).trim()];
+
+const isAbility = (s: string): s is Ability => (ABILITIES as readonly string[]).includes(s);
+
+// Datas de publicação para saber se um livro é anterior ao PHB 2024.
+export type Published = Record<string, string>;
+const NEW_RULES = '2024-09-01';
+
+export function publishedDates(books: Json, adventures: Json): { published: Published; names: Record<string, string> } {
+  const published: Published = {};
+  const names: Record<string, string> = {};
+  for (const b of [...asArray(books?.book), ...asArray(adventures?.adventure)]) {
+    if (!b?.id) continue;
+    published[b.id] = b.published ?? '';
+    names[b.id] = b.name ?? b.id;
+  }
+  return { published, names };
+}
+
+function origin(x: Json, published: Published): CatalogOrigin {
+  const legacy =
+    x.edition === 'one' ? false : x.edition === 'classic' ? true : (published[x.source] ?? '9999') < NEW_RULES;
+  return { name: x.name, source: x.source, legacy, superseded: asArray(x.reprintedAs).length > 0 };
+}
+
+// ---- _copy: entradas que copiam outra (com _mod nos textos) ----
+
+function applyMod(target: Json[], ops: Json): Json[] {
+  let out = [...target];
+  for (const op of asArray(ops)) {
+    const items = asArray(op?.items);
+    switch (op?.mode) {
+      case 'appendArr':
+      case 'appendIfNotExistsArr':
+        out = [...out, ...items];
+        break;
+      case 'prependArr':
+        out = [...items, ...out];
+        break;
+      case 'insertArr':
+        out.splice(op.index ?? out.length, 0, ...items);
+        break;
+      case 'replaceArr': {
+        const name = typeof op.replace === 'string' ? op.replace : op.replace?.index;
+        const i =
+          typeof name === 'number' ? name : out.findIndex((e) => (typeof e === 'string' ? e === name : e?.name === name));
+        if (i >= 0) out.splice(i, 1, ...items);
+        break;
+      }
+      case 'removeArr': {
+        const names = asArray(op.names ?? op.items);
+        out = out.filter((e) => !names.includes(typeof e === 'string' ? e : e?.name));
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+const COPY_META = new Set(['_mod', '_preserve', '_trait', '_templates']);
+
+export function resolveCopies(list: Json[]): Json[] {
+  const done = new Map<Json, Json>();
+  const resolve = (x: Json, depth = 0): Json => {
+    if (!x?._copy || depth > 5) return x;
+    if (done.has(x)) return done.get(x);
+    const spec = x._copy;
+    const keys = Object.keys(spec).filter((k) => !COPY_META.has(k));
+    const base = list.find((b) => b !== x && keys.every((k) => lc(b?.[k]) === lc(spec[k])));
+    if (!base) return null;
+    const merged: Json = { ...resolve(base, depth + 1), ...x };
+    delete merged._copy;
+    for (const [field, ops] of Object.entries<Json>(spec._mod ?? {})) {
+      if (field === '*' || !Array.isArray(merged[field])) continue;
+      merged[field] = applyMod(merged[field], ops);
+    }
+    done.set(x, merged);
+    return merged;
+  };
+  return list.map((x) => resolve(x)).filter(Boolean);
+}
+
+// ---- Textos auxiliares ----
+
+const ABILITY_LIST = (as: string[]) => as.map((a) => ABILITY_ABBR[a as Ability] ?? a.toUpperCase()).join(', ');
+
+function abilityText(ability: Json): string {
+  return asArray(ability)
+    .map((a: Json) =>
+      Object.entries<Json>(a ?? {})
+        .map(([k, v]) => {
+          if (k === 'choose') {
+            const from = asArray(v?.from ?? v?.weighted?.from);
+            return `${v?.count ?? 1}× +${v?.amount ?? 1} entre ${ABILITY_LIST(from)}`;
+          }
+          return isAbility(k) ? `${ABILITY_ABBR[k]} ${v >= 0 ? '+' : ''}${v}` : '';
+        })
+        .filter(Boolean)
+        .join(', '),
+    )
+    .filter(Boolean)
+    .join(' ou ');
+}
+
+// Proficiências no formato [{ "elvish": true, "anyStandard": 1, choose: {...} }].
+function proficiencyText(list: Json, anyLabels: Record<string, string> = {}): string {
+  return asArray(list)
+    .map((p: Json) =>
+      Object.entries<Json>(p ?? {})
+        .map(([k, v]) => {
+          if (k === 'choose') return `${v?.count ?? 1} entre ${asArray(v?.from).map((x) => titleCase(stripTags(String(x)))).join(', ')}`;
+          if (typeof v === 'number') return `${v} ${anyLabels[k] ?? titleCase(k)} à escolha`;
+          return v ? titleCase(stripTags(k.split('|')[0])) : '';
+        })
+        .filter(Boolean)
+        .join(', '),
+    )
+    .filter(Boolean)
+    .join(' ou ');
+}
+
+const LANGUAGE_ANY = { anyStandard: 'idioma(s) padrão', any: 'idioma(s)', anyExotic: 'idioma(s) exótico(s)' };
+const TOOL_ANY = {
+  anyArtisansTool: 'ferramenta(s) de artesão',
+  anyGamingSet: 'kit(s) de jogo',
+  anyMusicalInstrument: 'instrumento(s) musical(is)',
+  any: 'ferramenta(s)',
+};
+
+function skillsFrom(list: Json): { skills: Skill[]; text: string } {
+  const skills: Skill[] = [];
+  const choices: string[] = [];
+  for (const p of asArray(list).slice(0, 1)) {
+    for (const [k, v] of Object.entries<Json>(p ?? {})) {
+      if (k === 'choose') {
+        const from = asArray(v?.from).map((s) => SKILLS[toSkill(String(s))]?.name ?? s);
+        choices.push(`${v?.count ?? 1} entre ${from.join(', ')}`);
+      } else if (k === 'any') choices.push(`${v} perícia(s) à escolha`);
+      else if (v === true && toSkill(k)) skills.push(toSkill(k));
+    }
+  }
+  return { skills, text: choices.join('; ') };
+}
+
+function prerequisiteText(pre: Json): string {
+  return asArray(pre)
+    .map((p: Json) =>
+      Object.entries<Json>(p ?? {})
+        .map(([k, v]) => {
+          switch (k) {
+            case 'level':
+              return typeof v === 'number' ? `Nível ${v}+` : `${titleCase(String(v?.class?.name ?? ''))} ${v?.level ?? ''}+`.trim();
+            case 'ability':
+              return asArray(v)
+                .map((a: Json) => Object.entries(a).map(([ab, n]) => `${ABILITY_ABBR[ab as Ability] ?? ab} ${n}+`).join(' ou '))
+                .join(' ou ');
+            case 'race':
+            case 'background':
+              return asArray(v).map((r: Json) => titleCase(String(r?.name ?? r) + (r?.subrace ? ` (${r.subrace})` : ''))).join(' ou ');
+            case 'feat':
+            case 'feature':
+            case 'optionalfeature':
+            case 'spell':
+              return asArray(v).map((s: Json) => titleCase(String(s).split('|').pop()!.split('#')[0])).join(', ');
+            case 'spellcasting':
+            case 'spellcasting2020':
+            case 'spellcastingFeature':
+            case 'spellcastingPrepared':
+              return 'Conjurar magias';
+            case 'proficiency':
+              return asArray(v).map((x: Json) => Object.entries(x).map(([a, b]) => `Proficiência: ${b} ${a}`).join(', ')).join(' ou ');
+            case 'campaign':
+              return asArray(v).join(' ou ');
+            case 'other':
+              return String(v);
+            case 'otherSummary':
+              return String(v?.entrySummary ?? '');
+            default:
+              return '';
+          }
+        })
+        .filter(Boolean)
+        .join(', '),
+    )
+    .filter(Boolean)
+    .join(' ou ');
+}
+
+const TEXT_LIMIT = 19000;
+const clip = (s: string, n = TEXT_LIMIT) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+
+const DC_HOOK: EntryHook = (e) => {
+  if (e.type === 'abilityDc')
+    return `${stripTags(e.name ?? 'Spell')} save DC = 8 + your Proficiency Bonus + your ${asArray(e.attributes).map((a) => ABILITY_ABBR[a as Ability] ?? a).join('/')} modifier`;
+  if (e.type === 'abilityAttackMod')
+    return `${stripTags(e.name ?? 'Spell')} attack modifier = your Proficiency Bonus + your ${asArray(e.attributes).map((a) => ABILITY_ABBR[a as Ability] ?? a).join('/')} modifier`;
+  if (e.type === 'refOptionalfeature') return `• ${stripTags(String(e.optionalfeature).split('|')[0])}`;
+  if (e.type === 'refFeat') return `• ${titleCase(String(e.feat).split('|')[0])}`;
+  return undefined;
+};
+const text = (entries: Json, hook?: EntryHook) =>
+  clip(entriesToText(entries, (e) => hook?.(e) ?? DC_HOOK(e)));
+
+// ---- Itens ----
+
+const DAMAGE: Record<string, string> = {
+  A: 'Ácido',
+  B: 'Concussão',
+  C: 'Frio',
+  F: 'Fogo',
+  O: 'Energia',
+  L: 'Elétrico',
+  N: 'Necrótico',
+  P: 'Perfurante',
+  I: 'Veneno',
+  Y: 'Psíquico',
+  R: 'Radiante',
+  S: 'Cortante',
+  T: 'Trovejante',
+};
+
+const PROPERTIES: Record<string, string> = {
+  '2H': 'Duas Mãos',
+  A: 'Munição',
+  AF: 'Munição (arma de fogo)',
+  BF: 'Rajada',
+  F: 'Acuidade',
+  H: 'Pesada',
+  L: 'Leve',
+  LD: 'Recarga',
+  R: 'Alcance',
+  RLD: 'Recarregar',
+  S: 'Especial',
+  T: 'Arremesso',
+  V: 'Versátil',
+};
+
+const ITEM_TYPES: Record<string, string> = {
+  M: 'Arma corpo a corpo',
+  R: 'Arma à distância',
+  A: 'Munição',
+  AF: 'Munição',
+  LA: 'Armadura leve',
+  MA: 'Armadura média',
+  HA: 'Armadura pesada',
+  S: 'Escudo',
+  G: 'Equipamento',
+  AT: 'Ferramenta de artesão',
+  T: 'Ferramenta',
+  INS: 'Instrumento musical',
+  GS: 'Kit de jogo',
+  SCF: 'Foco de conjuração',
+  P: 'Poção',
+  SC: 'Pergaminho',
+  RG: 'Anel',
+  WD: 'Varinha',
+  RD: 'Bastão',
+  ST: 'Cajado',
+  MNT: 'Montaria',
+  VEH: 'Veículo',
+  SHP: 'Embarcação',
+  TAH: 'Arreios',
+  TG: 'Mercadoria',
+  FD: 'Comida e bebida',
+  $: 'Tesouro',
+  $A: 'Objeto de arte',
+  $G: 'Gema',
+  $C: 'Moedas',
+  EXP: 'Explosivo',
+  OTH: 'Outro',
+};
+
+const ARMOR_KIND: Record<string, ArmorStats['kind']> = { LA: 'light', MA: 'medium', HA: 'heavy', S: 'shield' };
+const ARMOR_NAMES = { light: 'leve', medium: 'média', heavy: 'pesada', shield: 'escudo' };
+
+const typeCode = (t: unknown) => String(t ?? '').split('|')[0];
+
+function itemStats(x: Json): ItemStats {
+  const code = typeCode(x.type);
+  const props = asArray(x.property).map((p: Json) => typeCode(typeof p === 'string' ? p : p?.uid));
+  const out: ItemStats = { weight: Number(x.weight) || 0, value: Number(x.value) || 0, notes: '' };
+  const notes: string[] = [];
+  if (x.dmg1 && (x.weapon || code === 'M' || code === 'R')) {
+    out.weapon = {
+      damage: x.dmg1,
+      damageType: DAMAGE[x.dmgType] ?? '',
+      ranged: code === 'R',
+      finesse: props.includes('F'),
+      mastery: asArray(x.mastery).map((m) => typeCode(m))[0] ?? '',
+      properties: props.map((p) => PROPERTIES[p] ?? p),
+      category: x.weaponCategory ?? '',
+    };
+    notes.push(
+      [`${x.dmg1} ${out.weapon.damageType}`.trim(), ...out.weapon.properties.map((p) => (p === 'Versátil' && x.dmg2 ? `Versátil (${x.dmg2})` : p)), x.range ? `alcance ${x.range}` : '']
+        .filter(Boolean)
+        .join(', '),
+    );
+  }
+  if (ARMOR_KIND[code] && x.ac) {
+    out.armor = { kind: ARMOR_KIND[code], ac: Number(x.ac) };
+    notes.push(
+      code === 'S'
+        ? `CA +${x.ac}`
+        : `CA ${x.ac}${code === 'LA' ? ' + DES' : code === 'MA' ? ' + DES (máx. 2)' : ''}, armadura ${ARMOR_NAMES[out.armor.kind]}${x.strength ? `, FOR ${x.strength}` : ''}${x.stealth ? ', desvantagem em Furtividade' : ''}`,
+    );
+  }
+  out.notes = notes.join('; ');
+  return out;
+}
+
+type ItemIndex = Map<string, Json>;
+function itemIndex(items: Json[]): ItemIndex {
+  const idx: ItemIndex = new Map();
+  for (const x of items) idx.set(`${lc(x.name)}|${lc(x.source)}`, x);
+  return idx;
+}
+
+const EQUIPMENT_TYPES: Record<string, string> = {
+  weaponSimple: 'Arma simples à escolha',
+  weaponMartial: 'Arma marcial à escolha',
+  weaponSimpleMelee: 'Arma simples corpo a corpo à escolha',
+  weaponMartialMelee: 'Arma marcial corpo a corpo à escolha',
+  weaponSimpleRanged: 'Arma simples à distância à escolha',
+  weaponMartialRanged: 'Arma marcial à distância à escolha',
+  instrumentMusical: 'Instrumento musical à escolha',
+  toolArtisan: 'Ferramenta de artesão à escolha',
+  setGaming: 'Kit de jogo à escolha',
+  focusSpellcastingArcane: 'Foco arcano',
+  focusSpellcastingDruidic: 'Foco druídico',
+  focusSpellcastingHoly: 'Símbolo sagrado',
+};
+
+function equipmentItem(e: Json, idx: ItemIndex): { item?: EquipmentItem; gp: number } {
+  if (typeof e === 'string') e = { item: e };
+  if (e?.value != null && !e.item && !e.special) return { gp: Number(e.value) / 100 };
+  const quantity = Number(e?.quantity) || 1;
+  const gp = (Number(e?.containsValue) || 0) / 100;
+  if (e?.special) return { item: { name: capitalize(stripTags(String(e.special))), quantity }, gp };
+  if (e?.equipmentType) return { item: { name: EQUIPMENT_TYPES[e.equipmentType] ?? e.equipmentType, quantity }, gp };
+  if (!e?.item) return { gp };
+  const [name, source = 'phb'] = String(e.item).split('|');
+  const found = idx.get(`${lc(name)}|${lc(source)}`);
+  const stats = found ? itemStats(found) : undefined;
+  return {
+    item: { name: e.displayName ? titleCase(e.displayName) : (found?.name ?? titleCase(name)), quantity, ...stats },
+    gp,
+  };
+}
+
+function equipmentGroups(defaultData: Json, idx: ItemIndex): EquipmentOption[][] {
+  return asArray(defaultData).map((group: Json) =>
+    Object.keys(group ?? {})
+      .sort((a, b) => (a === '_' ? -1 : b === '_' ? 1 : a.localeCompare(b)))
+      .map((key) => {
+        const opt: EquipmentOption = { key: key === '_' ? '_' : key.toUpperCase(), items: [], gp: 0 };
+        for (const e of asArray(group[key])) {
+          const r = equipmentItem(e, idx);
+          if (r.item) opt.items.push(r.item);
+          opt.gp += r.gp;
+        }
+        opt.gp = Math.round(opt.gp * 100) / 100;
+        return opt;
+      }),
+  );
+}
+
+// ---- Classes ----
+
+const parseLevel = (x: unknown) => parseInt(String(x), 10) || 0;
+
+function countsFrom(progression: Json): number[] {
+  if (Array.isArray(progression)) return Array.from({ length: 20 }, (_, i) => Number(progression[i] ?? progression.at(-1)) || 0);
+  const out: number[] = [];
+  let total = 0;
+  for (let l = 1; l <= 20; l++) {
+    total += Number(progression?.[l]) || 0;
+    out.push(total);
+  }
+  return out;
+}
+
+function picksFrom(x: Json): CatalogPick[] {
+  return [
+    ...asArray(x.featProgression).map((p: Json) => ({
+      name: p.name,
+      kind: 'feat' as const,
+      categories: asArray(p.category),
+      counts: countsFrom(p.progression),
+    })),
+    ...asArray(x.optionalfeatureProgression).map((p: Json) => ({
+      name: p.name,
+      kind: 'optional' as const,
+      categories: asArray(p.featureType),
+      counts: countsFrom(p.progression),
+    })),
+  ];
+}
+
+function spellcastingFrom(x: Json, tables: Json): CatalogSpellcasting | undefined {
+  if (!x.casterProgression && !x.spellcastingAbility) return undefined;
+  const sc: CatalogSpellcasting = {
+    ability: isAbility(x.spellcastingAbility) ? x.spellcastingAbility : undefined,
+    progression: x.casterProgression,
+    cantrips: x.cantripProgression ? countsFrom(x.cantripProgression) : undefined,
+  };
+  const known = x.preparedSpellsProgression ?? x.spellsKnownProgression;
+  if (known) sc.spells = countsFrom(known);
+  else if (x.spellsKnownProgressionFixed) {
+    let t = 0;
+    sc.spells = x.spellsKnownProgressionFixed.map((n: number) => (t += n));
+  }
+  for (const g of asArray(tables)) {
+    if (g.rowsSpellProgression)
+      sc.slots = g.rowsSpellProgression.map((r: number[]) => Array.from({ length: 9 }, (_, i) => Number(r[i]) || 0));
+    const labels = asArray(g.colLabels).map((l) => lc(stripTags(String(l))));
+    const si = labels.indexOf('spell slots');
+    const li = labels.indexOf('slot level');
+    if (si >= 0 && li >= 0)
+      sc.pact = asArray(g.rows).map((r: Json[]) => ({ slots: parseLevel(r[si]), level: parseLevel(stripTags(String(r[li]))) }));
+  }
+  return sc;
+}
+
+function armorFrom(list: Json): CatalogClass['armor'] {
+  const s = asArray(list).map((a: Json) => lc(stripTags(typeof a === 'string' ? a : (a?.proficiency ?? a?.full ?? '')))).join(' ');
+  return { light: s.includes('light'), medium: s.includes('medium'), heavy: s.includes('heavy'), shields: s.includes('shield') };
+}
+
+const WEAPON_WORDS: Record<string, string> = { simple: 'Armas simples', martial: 'Armas marciais' };
+const listText = (list: Json) =>
+  asArray(list)
+    .map((w: Json) => (typeof w === 'string' ? (WEAPON_WORDS[w] ?? titleCase(stripTags(w))) : stripTags(w?.full ?? w?.proficiency ?? '')))
+    .filter(Boolean)
+    .join(', ');
+
+interface ClassFile {
+  classes: Json[];
+  subclasses: Json[];
+  features: Map<string, Json>;
+  subFeatures: Map<string, Json>;
+}
+
+function readClassFile(file: Json): ClassFile {
+  const features = new Map<string, Json>();
+  for (const f of resolveCopies(asArray(file?.classFeature)))
+    features.set(lc(`${f.name}|${f.className}|${f.classSource ?? 'PHB'}|${f.level}|${f.source}`), f);
+  const subFeatures = new Map<string, Json>();
+  for (const f of resolveCopies(asArray(file?.subclassFeature)))
+    subFeatures.set(
+      lc(`${f.name}|${f.className}|${f.classSource ?? 'PHB'}|${f.subclassShortName}|${f.subclassSource ?? 'PHB'}|${f.level}|${f.source}`),
+      f,
+    );
+  return { classes: asArray(file?.class), subclasses: resolveCopies(asArray(file?.subclass)), features, subFeatures };
+}
+
+function classFeatureKey(uid: string) {
+  const [name, className, classSource, level, source] = uid.split('|');
+  const cs = classSource || 'PHB';
+  return lc(`${name}|${className}|${cs}|${level}|${source || cs}`);
+}
+
+function subFeatureKey(uid: string) {
+  const [name, className, classSource, short, scSource, level, source] = uid.split('|');
+  const ss = scSource || 'PHB';
+  return lc(`${name}|${className}|${classSource || 'PHB'}|${short}|${ss}|${level}|${source || ss}`);
+}
+
+// Uma característica vira um ou mais itens: as referências internas
+// (refSubclassFeature, ex.: "Improved Critical") viram entradas próprias.
+function collectFeature(f: Json, cf: ClassFile, out: CatalogFeature[], minLevel = 0, depth = 0) {
+  if (!f || depth > 4) return;
+  const nested: Json[] = [];
+  const hook: EntryHook = (e) => {
+    if (e.type === 'refClassFeature') {
+      nested.push(cf.features.get(classFeatureKey(String(e.classFeature))));
+      return '';
+    }
+    if (e.type === 'refSubclassFeature') {
+      nested.push(cf.subFeatures.get(subFeatureKey(String(e.subclassFeature))));
+      return '';
+    }
+    if (e.type === 'options') {
+      const names = asArray(e.entries)
+        .map((o: Json) => DC_HOOK(o) ?? (o?.name ? `• ${stripTags(o.name)}` : ''))
+        .filter(Boolean);
+      return names.length ? `Opções (escolha ${e.count ?? 1}):\n${names.join('\n')}` : '';
+    }
+    return undefined;
+  };
+  const body = text(f.entries, hook);
+  out.push({ name: stripTags(f.name), level: Math.max(minLevel, Number(f.level) || 1), text: body });
+  for (const n of nested) collectFeature(n, cf, out, minLevel, depth + 1);
+}
+
+function additionalSpells(sc: Json, minLevel: number): CatalogSubclassDetail['spells'] {
+  const out = new Map<number, string[]>();
+  for (const block of asArray(sc.additionalSpells).slice(0, 1)) {
+    for (const kind of ['prepared', 'known', 'innate']) {
+      for (const [lvl, list] of Object.entries<Json>(block?.[kind] ?? {})) {
+        if (lvl.startsWith('s')) continue; // por círculo de magia (listas expandidas), fica de fora
+        const level = Math.max(minLevel, parseLevel(lvl));
+        const names = (Array.isArray(list) ? list : Object.values(list ?? {}).flat())
+          .filter((s: Json) => typeof s === 'string')
+          .map((s: string) => titleCase(s.split('|')[0].split('#')[0]));
+        if (names.length) out.set(level, [...(out.get(level) ?? []), ...names]);
+      }
+    }
+  }
+  return [...out.entries()].sort((a, b) => a[0] - b[0]).map(([level, spells]) => ({ level, spells: unique(spells) }));
+}
+
+export interface ClassBuild {
+  summary: CatalogClass;
+  detail: CatalogClassDetail;
+}
+
+function buildClasses(files: Json[], published: Published, idx: ItemIndex): ClassBuild[] {
+  const out: ClassBuild[] = [];
+  for (const file of files) {
+    const cf = readClassFile(file);
+    for (const c of cf.classes) {
+      const classId = CLASS_BY_EN[lc(c.name)];
+      if (!classId || c._copy) continue;
+      const base = origin(c, published);
+      const feats = asArray(c.classFeatures).map((f: Json) =>
+        typeof f === 'string' ? { uid: f, sub: false } : { uid: String(f.classFeature), sub: !!f.gainSubclassFeature },
+      );
+      const subclassLevel = parseLevel(feats.find((f) => f.sub)?.uid.split('|')[3]) || 3;
+      const asiLevels = feats.filter((f) => /^ability score improvement\|/i.test(f.uid)).map((f) => parseLevel(f.uid.split('|')[3]));
+      const picks = picksFrom(c);
+      if (asiLevels.length)
+        picks.push({
+          name: 'Aumento de Atributo ou talento',
+          kind: 'feat',
+          categories: ['G', ''],
+          counts: Array.from({ length: 20 }, (_, i) => asiLevels.filter((l) => l <= i + 1).length),
+        });
+      const skills = asArray(c.startingProficiencies?.skills)[0] ?? {};
+      const skillChoices = skills.choose
+        ? { from: asArray(skills.choose.from).map((s: string) => toSkill(s)).filter(Boolean), count: skills.choose.count ?? 2 }
+        : { from: Object.keys(SKILLS) as Skill[], count: Number(skills.any) || 2 };
+
+      const features: CatalogFeature[] = [];
+      for (const f of feats) {
+        if (f.sub) continue; // "Subclass Feature": o conteúdo vem da subclasse
+        collectFeature(cf.features.get(classFeatureKey(f.uid)), cf, features);
+      }
+
+      const subclasses: CatalogSubclass[] = [];
+      const subDetails: Record<string, CatalogSubclassDetail> = {};
+      for (const sc of cf.subclasses) {
+        if (lc(sc.className) !== lc(c.name) || lc(sc.classSource ?? 'PHB') !== lc(c.source)) continue;
+        const so = origin(sc, published);
+        const adapted = so.legacy && !base.legacy;
+        const minLevel = adapted ? subclassLevel : 0;
+        const sfeatures: CatalogFeature[] = [];
+        for (const uid of asArray(sc.subclassFeatures))
+          collectFeature(cf.subFeatures.get(subFeatureKey(String(uid))), cf, sfeatures, minLevel);
+        const summary: CatalogSubclass = {
+          ...so,
+          adapted,
+          shortName: sc.shortName ?? sc.name,
+          spellcasting: spellcastingFrom(sc, sc.subclassTableGroups),
+          picks: picksFrom(sc),
+        };
+        subclasses.push(summary);
+        subDetails[catalogKey(summary)] = { features: sfeatures, spells: additionalSpells(sc, minLevel) };
+      }
+
+      out.push({
+        summary: {
+          ...base,
+          classId,
+          hitDie: c.hd?.faces ?? CLASSES[classId].hitDie,
+          saves: asArray(c.proficiency).filter(isAbility),
+          primary: asArray(c.primaryAbility)
+            .map((p: Json) => ABILITY_LIST(Object.keys(p)))
+            .join(' ou '),
+          skillChoices,
+          weapons: listText(c.startingProficiencies?.weapons),
+          tools: listText(c.startingProficiencies?.tools),
+          armor: armorFrom(c.startingProficiencies?.armor),
+          subclassLevel: base.legacy ? subclassLevel : 3,
+          subclassTitle: c.subclassTitle ?? 'Subclasse',
+          spellcasting: spellcastingFrom(c, c.classTableGroups),
+          masteries: c.itemMasteriesProgression ? masteryTotals(c.itemMasteriesProgression) : undefined,
+          picks,
+          equipment: equipmentGroups(c.startingEquipment?.defaultData, idx),
+          equipmentText: text(c.startingEquipment?.entries ?? c.startingEquipment?.default),
+          subclasses: subclasses.sort((a, b) => a.name.localeCompare(b.name)),
+        },
+        detail: { features, subclasses: subDetails },
+      });
+    }
+  }
+  return out;
+}
+
+// itemMasteriesProgression é {"1": 3, "4": 4}: o total a partir daquele nível.
+function masteryTotals(p: Json): number[] {
+  const out: number[] = [];
+  let cur = 0;
+  for (let l = 1; l <= 20; l++) {
+    if (p?.[l] != null) cur = Number(p[l]);
+    out.push(cur);
+  }
+  return out;
+}
+
+// ---- Espécies ----
+
+const SIZE_CODES: Record<string, string> = { T: 'Tiny', S: 'Small', M: 'Medium', L: 'Large' };
+
+function speedOf(s: Json): { speed: number; text: string } {
+  if (typeof s === 'number') return { speed: s, text: `${s} pés` };
+  if (s && typeof s === 'object') {
+    const walk = Number(s.walk) || 30;
+    const extra = Object.entries<Json>(s)
+      .filter(([k]) => k !== 'walk')
+      .map(([k, v]) => `${{ fly: 'voo', swim: 'natação', climb: 'escalada', burrow: 'escavação' }[k] ?? k} ${v === true ? 'igual' : `${v?.number ?? v} pés`}`);
+    return { speed: walk, text: [`${walk} pés`, ...extra].join(', ') };
+  }
+  return { speed: 30, text: '30 pés' };
+}
+
+function traitsOf(entries: Json): CatalogTrait[] {
+  return asArray(entries)
+    .filter((e: Json) => e && typeof e === 'object' && e.name)
+    .map((e: Json) => ({ name: stripTags(e.name), text: text(e.entries ?? e.entry) }));
+}
+
+function buildSpecies(file: Json, published: Published): CatalogSpecies[] {
+  const races = resolveCopies(asArray(file?.race));
+  const all: Json[] = [...races];
+  for (const sub of asArray(file?.subrace)) {
+    if (!sub?.name || sub._copy) continue;
+    const race = races.find((r) => lc(r.name) === lc(sub.raceName) && lc(r.source) === lc(sub.raceSource));
+    if (!race) continue;
+    let entries = asArray(race.entries);
+    for (const e of asArray(sub.entries)) {
+      const over = e?.data?.overwrite;
+      const i = over ? entries.findIndex((x: Json) => x?.name === over) : -1;
+      entries = i >= 0 ? entries.map((x: Json, j: number) => (j === i ? e : x)) : [...entries, e];
+    }
+    all.push({
+      ...race,
+      ...sub,
+      name: `${race.name} (${sub.name})`,
+      entries,
+      ability: sub.ability ?? race.ability,
+      speed: sub.speed ?? race.speed,
+      size: sub.size ?? race.size,
+      edition: sub.edition ?? race.edition,
+      reprintedAs: sub.reprintedAs,
+    });
+  }
+  return all
+    .filter((r) => r?.name && r.source)
+    .map((r) => {
+      const { speed, text: speedText } = speedOf(r.speed);
+      const sk = skillsFrom(r.skillProficiencies);
+      return {
+        ...origin(r, published),
+        size: asArray(r.size).map((s: string) => SIZE_CODES[s] ?? s),
+        speed,
+        speedText,
+        darkvision: Number(r.darkvision) || 0,
+        abilityText: abilityText(r.ability),
+        skills: sk.skills,
+        skillText: sk.text,
+        languages: proficiencyText(r.languageProficiencies, LANGUAGE_ANY),
+        traits: traitsOf(r.entries),
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// ---- Antecedentes ----
+
+function featChoice(feats: Json): { feat: string; featRef?: { name: string; source: string } } {
+  const key = Object.keys(asArray(feats)[0] ?? {})[0];
+  if (!key) return { feat: '' };
+  const [namePart, source = 'phb'] = key.split('|');
+  const [base, choice] = namePart.split(';').map((s) => s.trim());
+  return {
+    feat: titleCase(base) + (choice ? ` (${titleCase(choice)})` : ''),
+    featRef: { name: base, source: source.toUpperCase() },
+  };
+}
+
+function findFeatures(entries: Json, out: CatalogTrait[] = []): CatalogTrait[] {
+  for (const e of asArray(entries)) {
+    if (!e || typeof e !== 'object') continue;
+    if (e.name && (/^feature/i.test(e.name) || e.data?.isFeature)) out.push({ name: stripTags(e.name).replace(/^Feature:\s*/i, ''), text: text(e.entries) });
+    else if (e.entries) findFeatures(e.entries, out);
+  }
+  return out;
+}
+
+function buildBackgrounds(file: Json, published: Published, idx: ItemIndex): CatalogBackground[] {
+  return resolveCopies(asArray(file?.background))
+    .filter((b) => b?.name && b.source)
+    .map((b) => {
+      const choose = asArray(b.ability)[0]?.choose;
+      const sk = skillsFrom(b.skillProficiencies);
+      return {
+        ...origin(b, published),
+        abilities: asArray(choose?.weighted?.from ?? choose?.from).filter(isAbility),
+        ...featChoice(b.feats),
+        skills: sk.skills,
+        skillText: sk.text,
+        tools: proficiencyText(b.toolProficiencies, TOOL_ANY),
+        languages: proficiencyText(b.languageProficiencies, LANGUAGE_ANY),
+        equipment: equipmentGroups(b.startingEquipment, idx),
+        traits: findFeatures(b.entries),
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// ---- Talentos e opções de classe ----
+
+function buildFeats(file: Json, published: Published): CatalogFeat[] {
+  return resolveCopies(asArray(file?.feat))
+    .filter((f) => f?.name)
+    .map((f) => ({
+      ...origin(f, published),
+      category: asArray(f.category)[0] ?? '',
+      prerequisite: prerequisiteText(f.prerequisite),
+      repeatable: !!f.repeatable,
+      text: text(f.entries),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function buildOptionalFeatures(file: Json, published: Published): CatalogOptionalFeature[] {
+  return resolveCopies(asArray(file?.optionalfeature))
+    .filter((f) => f?.name)
+    .map((f) => ({
+      ...origin(f, published),
+      types: asArray(f.featureType),
+      prerequisite: prerequisiteText(f.prerequisite),
+      text: text(f.entries),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// ---- Montagem ----
+
+export interface CharacterCatalogFiles {
+  classFiles: Json[];
+  races: Json;
+  backgrounds: Json;
+  feats: Json;
+  optionalFeatures: Json;
+  items: Json;
+  itemsBase: Json;
+  books: Json;
+  adventures: Json;
+}
+
+export interface CharacterCatalogBuild {
+  catalog: CharacterCatalog;
+  details: Map<string, CatalogClassDetail>; // chave: catalogKey da classe
+}
+
+function allItems(items: Json, itemsBase: Json): Json[] {
+  return resolveCopies([...asArray(itemsBase?.baseitem), ...asArray(items?.item)]);
+}
+
+export function buildCharacterCatalog(f: CharacterCatalogFiles): CharacterCatalogBuild {
+  const { published, names } = publishedDates(f.books, f.adventures);
+  const idx = itemIndex(allItems(f.items, f.itemsBase));
+  const classes = buildClasses(f.classFiles, published, idx);
+  const catalog: CharacterCatalog = {
+    available: true,
+    books: {},
+    classes: classes.map((c) => c.summary).sort((a, b) => a.name.localeCompare(b.name) || Number(a.legacy) - Number(b.legacy)),
+    species: buildSpecies(f.races, published),
+    backgrounds: buildBackgrounds(f.backgrounds, published, idx),
+    feats: buildFeats(f.feats, published),
+    optionalFeatures: buildOptionalFeatures(f.optionalFeatures, published),
+  };
+  const used = new Set<string>();
+  const mark = (xs: { source: string }[]) => xs.forEach((x) => used.add(x.source));
+  mark(catalog.classes);
+  catalog.classes.forEach((c) => mark(c.subclasses));
+  mark(catalog.species);
+  mark(catalog.backgrounds);
+  mark(catalog.feats);
+  mark(catalog.optionalFeatures);
+  for (const s of used) catalog.books[s] = names[s] ?? s;
+  return { catalog, details: new Map(classes.map((c) => [catalogKey(c.summary), c.detail])) };
+}
+
+// ---- Magias ----
+
+const SCHOOLS: Record<string, string> = {
+  A: 'Abjuração',
+  C: 'Conjuração',
+  D: 'Adivinhação',
+  E: 'Encantamento',
+  V: 'Evocação',
+  I: 'Ilusão',
+  N: 'Necromancia',
+  T: 'Transmutação',
+  P: 'Psiônica',
+};
+
+const UNITS: Record<string, [string, string]> = {
+  action: ['ação', 'ações'],
+  bonus: ['ação bônus', 'ações bônus'],
+  reaction: ['reação', 'reações'],
+  minute: ['minuto', 'minutos'],
+  hour: ['hora', 'horas'],
+  day: ['dia', 'dias'],
+  round: ['rodada', 'rodadas'],
+  turn: ['turno', 'turnos'],
+  week: ['semana', 'semanas'],
+  year: ['ano', 'anos'],
+};
+const unit = (n: number, u: string) => `${n} ${UNITS[u]?.[n === 1 ? 0 : 1] ?? u}`;
+
+function castingTime(time: Json): string {
+  return asArray(time)
+    .map((t: Json) => `${unit(Number(t.number) || 1, t.unit)}${t.condition ? `, ${stripTags(t.condition)}` : ''}`)
+    .join(' ou ');
+}
+
+function distance(d: Json): string {
+  if (!d) return '';
+  switch (d.type) {
+    case 'self':
+      return 'Pessoal';
+    case 'touch':
+      return 'Toque';
+    case 'sight':
+      return 'Visão';
+    case 'unlimited':
+      return 'Ilimitado';
+    case 'feet':
+      return `${d.amount} pés`;
+    case 'miles':
+      return `${d.amount} milha${d.amount === 1 ? '' : 's'}`;
+    default:
+      return d.amount ? `${d.amount} ${d.type}` : String(d.type ?? '');
+  }
+}
+
+const AREAS: Record<string, string> = {
+  radius: 'raio',
+  sphere: 'esfera',
+  cone: 'cone',
+  line: 'linha',
+  cube: 'cubo',
+  hemisphere: 'hemisfério',
+  emanation: 'emanação',
+  cylinder: 'cilindro',
+};
+
+function rangeText(r: Json): string {
+  if (!r) return '';
+  if (r.type === 'point') return distance(r.distance);
+  if (r.type === 'special') return 'Especial';
+  if (AREAS[r.type]) return `Pessoal (${AREAS[r.type]} de ${distance(r.distance)})`;
+  return distance(r.distance) || String(r.type ?? '');
+}
+
+function componentsText(c: Json): string {
+  if (!c) return '';
+  const parts: string[] = [];
+  if (c.v) parts.push('V');
+  if (c.s) parts.push('S');
+  if (c.m) parts.push(`M (${stripTags(typeof c.m === 'string' ? c.m : (c.m.text ?? ''))})`);
+  if (c.r) parts.push('R');
+  return parts.join(', ');
+}
+
+function durationText(list: Json): { text: string; concentration: boolean } {
+  let concentration = false;
+  const text = asArray(list)
+    .map((d: Json) => {
+      switch (d.type) {
+        case 'instant':
+          return 'Instantânea';
+        case 'timed': {
+          const t = unit(Number(d.duration?.amount) || 1, d.duration?.type);
+          if (d.concentration) concentration = true;
+          return d.concentration ? `Concentração, até ${t}` : t;
+        }
+        case 'permanent':
+          return asArray(d.ends).includes('trigger') ? 'Até ser dissipada ou ativada' : 'Até ser dissipada';
+        case 'special':
+          return 'Especial';
+        default:
+          return String(d.type ?? '');
+      }
+    })
+    .join(' ou ');
+  return { text, concentration };
+}
+
+export interface SpellCatalogFiles {
+  spellFiles: Json[];
+  sources: Json; // spells/sources.json: listas de classe por magia
+  books: Json;
+  adventures: Json;
+}
+
+export function buildSpellCatalog(f: SpellCatalogFiles): CatalogSpell[] {
+  const { published } = publishedDates(f.books, f.adventures);
+  const spells = resolveCopies(f.spellFiles.flatMap((file) => asArray(file?.spell)));
+  return spells
+    .filter((s) => s?.name)
+    .map((s) => {
+      const lists = f.sources?.[s.source]?.[s.name] ?? {};
+      const classes = unique(
+        [...asArray(lists.class), ...asArray(lists.classVariant)].map((c: Json) => `${c.name}|${c.source}`),
+      );
+      const dur = durationText(s.duration);
+      return {
+        ...origin(s, published),
+        level: Number(s.level) || 0,
+        school: SCHOOLS[s.school] ?? s.school ?? '',
+        castingTime: castingTime(s.time),
+        range: rangeText(s.range),
+        components: componentsText(s.components),
+        duration: dur.text,
+        concentration: dur.concentration,
+        ritual: !!s.meta?.ritual,
+        classes,
+        text: clip([text(s.entries), text(s.entriesHigherLevel)].filter(Boolean).join('\n\n'), 11000),
+      };
+    })
+    .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+}
+
+// ---- Itens (busca no assistente) ----
+
+const RARITY: Record<string, string> = {
+  common: 'comum',
+  uncommon: 'incomum',
+  rare: 'raro',
+  'very rare': 'muito raro',
+  legendary: 'lendário',
+  artifact: 'artefato',
+  varies: 'varia',
+  unknown: 'desconhecida',
+  'unknown (magic)': 'mágico',
+};
+
+export function buildItemCatalog(f: { items: Json; itemsBase: Json; books: Json; adventures: Json }): CatalogItem[] {
+  const { published } = publishedDates(f.books, f.adventures);
+  return allItems(f.items, f.itemsBase)
+    .filter((x) => x?.name && !x._isItemGroup)
+    .map((x) => ({
+      ...origin(x, published),
+      ...itemStats(x),
+      type: ITEM_TYPES[typeCode(x.type)] ?? (x.wondrous ? 'Item maravilhoso' : 'Item'),
+      rarity: x.rarity && x.rarity !== 'none' ? (RARITY[x.rarity] ?? String(x.rarity)) : '',
+      attunement: !!x.reqAttune,
+      text: clip(text(x.entries), 4000),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}

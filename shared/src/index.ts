@@ -5,3 +5,5 @@ export * from './api';
 export * from './monster';
 export * from './import5etools';
 export * from './encounter';
+export * from './catalog5etools';
+export * from './catalogSheet';

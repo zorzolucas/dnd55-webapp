@@ -156,37 +156,45 @@ export function stripTags(text: string): string {
 
 // ---- Entradas (parágrafos, listas, itens) ----
 
-function entriesToText(entries: Json): string {
+// `hook` trata tipos de entrada extras (ex.: referências a características de classe);
+// devolve undefined para cair no tratamento padrão.
+export type EntryHook = (e: Json) => string | undefined;
+
+export function entriesToText(entries: Json, hook?: EntryHook): string {
   const list = Array.isArray(entries) ? entries : entries == null ? [] : [entries];
   return list
-    .map((e) => entryToText(e))
+    .map((e) => entryToText(e, hook))
     .filter(Boolean)
     .join('\n\n');
 }
 
-function entryToText(e: Json): string {
+function entryToText(e: Json, hook?: EntryHook): string {
   if (e == null) return '';
   if (typeof e === 'string' || typeof e === 'number') return stripTags(String(e));
-  if (Array.isArray(e)) return entriesToText(e);
+  if (Array.isArray(e)) return entriesToText(e, hook);
+  const custom = hook?.(e);
+  if (custom !== undefined) return custom;
   switch (e.type) {
     case 'list':
-      return (e.items ?? []).map((it: Json) => `• ${entryToText(it).replace(/\n\n/g, ' ')}`).join('\n');
+      return (e.items ?? []).map((it: Json) => `• ${entryToText(it, hook).replace(/\n\n/g, ' ')}`).join('\n');
     case 'item':
     case 'itemSub':
     case 'itemSpell': {
-      const body = entryToText(e.entry ?? e.entries);
+      const body = entryToText(e.entry ?? e.entries, hook);
       return e.name ? `${stripTags(e.name)} ${body}` : body;
     }
     case 'table':
       return [
         e.caption ? stripTags(e.caption) : '',
         (e.colLabels ?? []).map(stripTags).join(' | '),
-        ...(e.rows ?? []).map((r: Json[]) => r.map((c) => entryToText(c)).join(' | ')),
+        ...(e.rows ?? []).map((r: Json) =>
+          (Array.isArray(r) ? r : (r?.row ?? [])).map((c: Json) => entryToText(c, hook)).join(' | '),
+        ),
       ]
         .filter(Boolean)
         .join('\n');
     default: {
-      const body = entriesToText(e.entries ?? e.entry ?? e.items);
+      const body = entriesToText(e.entries ?? e.entry ?? e.items, hook);
       return e.name ? `${stripTags(e.name)}. ${body}` : body;
     }
   }

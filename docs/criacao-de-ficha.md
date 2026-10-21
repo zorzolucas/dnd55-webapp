@@ -31,6 +31,17 @@ sozinho (`shared/src/rules.ts`). O texto original está no fim do arquivo.
 | 31 | Armas e truques de dano | `attacks[]` | Bônus de ataque calculado |
 | 32 | CD e ataque de magia | `spellcasting` | Calculado |
 
+### Com o catálogo do 5etools
+
+O assistente ganha duas etapas, "Talentos e magias" e "Equipamento", e passa a
+preencher sozinho: perícias fixas do antecedente e da espécie, armas, ferramentas e
+armaduras da classe, talento de origem do antecedente, características de classe e
+subclasse até o nível, escolhas de talento por nível (Estilo de Luta, Aumento de
+Atributo, Dádiva Épica) e opções de classe (Invocações, Metamagia, Runas…),
+maestria em armas, truques e magias da lista da classe até o círculo disponível,
+magias sempre preparadas da subclasse, espaços de magia, equipamento inicial (A/B/C),
+ataques e CA. Detalhes em [arquitetura.md](arquitetura.md).
+
 ---
 
 ## Texto original

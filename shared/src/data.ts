@@ -65,6 +65,8 @@ export const CLASSES = {
   sorcerer: { name: 'Feiticeiro', hitDie: 6, saves: ['con', 'cha'], spellcasting: 'cha' },
   warlock: { name: 'Bruxo', hitDie: 8, saves: ['wis', 'cha'], spellcasting: 'cha' },
   wizard: { name: 'Mago', hitDie: 6, saves: ['int', 'wis'], spellcasting: 'int' },
+  // Fora do SRD (Eberron); aparece com o catálogo do 5etools.
+  artificer: { name: 'Artífice', hitDie: 8, saves: ['con', 'int'], spellcasting: 'int' },
 } as const satisfies Record<string, ClassInfo>;
 export type ClassId = keyof typeof CLASSES;
 export const CLASS_IDS = Object.keys(CLASSES) as ClassId[];

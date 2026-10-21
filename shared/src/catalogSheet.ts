@@ -1,0 +1,215 @@
+import type {
+  CatalogBackground,
+  CatalogClass,
+  CatalogClassDetail,
+  CatalogFeat,
+  CatalogItem,
+  CatalogOptionalFeature,
+  CatalogSpecies,
+  CatalogSpell,
+  CatalogSubclass,
+  EquipmentItem,
+} from './catalog5etools';
+import { catalogKey } from './catalog5etools';
+import type { CharacterSheet } from './character';
+import { CLASSES, type Ability } from './data';
+import { abilityModifier } from './rules';
+
+// Aplica as escolhas feitas com o catálogo do 5etools numa ficha já montada pelo
+// assistente (atributos, perícias e proficiências já preenchidos).
+
+export interface CatalogChoices {
+  cls: CatalogClass;
+  detail?: CatalogClassDetail;
+  subclass?: CatalogSubclass;
+  level: number;
+  species?: CatalogSpecies;
+  background?: CatalogBackground;
+  originFeat?: CatalogFeat;
+  originFeatName?: string; // ex.: "Magic Initiate (Wizard)"
+  feats: { pick: string; feat: CatalogFeat }[];
+  optional: { pick: string; feature: CatalogOptionalFeature }[];
+  spells: CatalogSpell[];
+  alwaysPrepared: CatalogSpell[]; // magias da subclasse
+  equipment: EquipmentItem[];
+  gp: number;
+  masteries: string[];
+}
+
+export interface SpellcastingAtLevel {
+  ability?: Ability;
+  cantrips: number;
+  spells: number;
+  slots: number[]; // 9 círculos
+  maxLevel: number;
+  listClass?: string; // lista de magias usada ("Wizard|XPHB")
+}
+
+export function catalogSpellcasting(cls: CatalogClass, subclass: CatalogSubclass | undefined, level: number): SpellcastingAtLevel | undefined {
+  const own = cls.spellcasting?.progression ? cls.spellcasting : undefined;
+  const sc = own ?? subclass?.spellcasting;
+  if (!sc) return undefined;
+  const i = Math.min(20, Math.max(1, level)) - 1;
+  const slots = Array.from({ length: 9 }, (_, k) => sc.slots?.[i]?.[k] ?? 0);
+  const pact = sc.pact?.[i];
+  if (pact && pact.level >= 1) slots[pact.level - 1] = pact.slots;
+  const maxLevel = slots.reduce((m, n, k) => (n > 0 ? k + 1 : m), 0);
+  return {
+    ability: sc.ability,
+    cantrips: sc.cantrips?.[i] ?? 0,
+    spells: sc.spells?.[i] ?? 0,
+    slots,
+    maxLevel,
+    // Cavaleiro Arcano e Trapaceiro Arcano usam a lista do Mago.
+    listClass: own ? catalogKey(cls) : `Wizard|${cls.legacy ? 'PHB' : 'XPHB'}`,
+  };
+}
+
+const uid = () =>
+  typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : Math.random().toString(36).slice(2);
+
+// Traços de espécie que já viram campos da ficha ou são só descritivos.
+const SKIP_TRAITS = /^(age|alignment|size|speed|languages?|creature type)$/i;
+
+export function bestArmorClass(
+  sheet: Pick<CharacterSheet, 'abilities' | 'armorTraining'>,
+  items: EquipmentItem[],
+): number | undefined {
+  const dex = abilityModifier(sheet.abilities.dex);
+  const trained = (k: 'light' | 'medium' | 'heavy') => sheet.armorTraining[k];
+  let best: number | undefined;
+  for (const it of items) {
+    const a = it.armor;
+    if (!a || a.kind === 'shield' || !trained(a.kind)) continue;
+    const ac = a.kind === 'light' ? a.ac + dex : a.kind === 'medium' ? a.ac + Math.min(dex, 2) : a.ac;
+    best = Math.max(best ?? 0, ac);
+  }
+  const shield = items.some((it) => it.armor?.kind === 'shield') && sheet.armorTraining.shields;
+  if (best === undefined && !shield) return undefined;
+  return (best ?? 10 + dex) + (shield ? 2 : 0);
+}
+
+function attackAbility(sheet: CharacterSheet, w: NonNullable<EquipmentItem['weapon']>): Ability {
+  if (w.ranged) return 'dex';
+  if (w.finesse) return sheet.abilities.dex > sheet.abilities.str ? 'dex' : 'str';
+  return 'str';
+}
+
+function spellToSheet(s: CatalogSpell, notes = '') {
+  return {
+    id: uid(),
+    name: s.name.slice(0, 80),
+    level: s.level,
+    prepared: s.level > 0,
+    notes: [notes, s.concentration ? 'Concentração' : '', s.ritual ? 'Ritual' : ''].filter(Boolean).join(' · ').slice(0, 500),
+    source: s.source.slice(0, 20),
+    school: s.school.slice(0, 30),
+    castingTime: s.castingTime.slice(0, 300),
+    range: s.range.slice(0, 120),
+    components: s.components.slice(0, 300),
+    duration: s.duration.slice(0, 120),
+    description: s.text.slice(0, 12000),
+  };
+}
+
+export function itemToEquipment(item: CatalogItem, quantity = 1): EquipmentItem {
+  return {
+    name: item.name,
+    quantity,
+    weight: item.weight,
+    value: item.value,
+    weapon: item.weapon,
+    armor: item.armor,
+    notes: [item.notes, item.rarity, item.attunement ? 'requer sintonização' : ''].filter(Boolean).join('; '),
+  };
+}
+
+export function applyCatalogChoices(sheet: CharacterSheet, c: CatalogChoices): CharacterSheet {
+  const out: CharacterSheet = structuredClone(sheet);
+  const features: CharacterSheet['features'] = [];
+  const add = (name: string, source: string, description: string) =>
+    features.push({ id: uid(), name: name.slice(0, 80), source: source.slice(0, 60), description: description.slice(0, 20000) });
+
+  if (c.species) {
+    if (c.species.size.length) {
+      const size = c.species.size.includes(out.size) ? out.size : c.species.size.includes('Medium') ? 'Medium' : c.species.size[0];
+      if (['Tiny', 'Small', 'Medium', 'Large'].includes(size)) out.size = size as CharacterSheet['size'];
+    }
+    out.speed = c.species.speed;
+    for (const t of c.species.traits) if (!SKIP_TRAITS.test(t.name)) add(t.name, `Espécie: ${c.species.name}`, t.text);
+  }
+
+  if (c.background) for (const t of c.background.traits) add(t.name, `Antecedente: ${c.background.name}`, t.text);
+
+  if (c.originFeat) {
+    out.originFeat = (c.originFeatName || c.originFeat.name).slice(0, 80);
+    add(out.originFeat, 'Talento de origem', c.originFeat.text);
+  }
+
+  // Características repetidas (ex.: Aumento de Atributo nos níveis 4, 8, 12) entram uma vez.
+  const seen = new Set<string>();
+  const once = (name: string) => !seen.has(name) && !!seen.add(name);
+  for (const f of c.detail?.features ?? [])
+    if (f.level <= c.level && once(f.name)) add(f.name, `${CLASSES[c.cls.classId].name} ${f.level}`, f.text);
+  const sub = c.subclass && c.detail?.subclasses[catalogKey(c.subclass)];
+  if (c.subclass && sub)
+    for (const f of sub.features) if (f.level <= c.level && once(`sub:${f.name}`)) add(f.name, `${c.subclass.name} ${f.level}`, f.text);
+
+  for (const { pick, feat } of c.feats) add(feat.name, pick, feat.text);
+  for (const { pick, feature } of c.optional) add(feature.name, pick, feature.text);
+  out.features = [...out.features, ...features];
+
+  const sc = catalogSpellcasting(c.cls, c.subclass, c.level);
+  if (sc) {
+    out.spellcasting.slots = sc.slots.map((max) => ({ max, used: 0 }));
+    if (sc.ability && !c.cls.spellcasting?.progression) out.spellcasting.ability = sc.ability;
+  }
+  const spells = [
+    ...c.alwaysPrepared.map((s) => spellToSheet(s, 'Sempre preparada')),
+    ...c.spells.filter((s) => !c.alwaysPrepared.some((a) => a.name === s.name)).map((s) => spellToSheet(s)),
+  ];
+  out.spellcasting.spells = [...out.spellcasting.spells, ...spells];
+
+  out.weaponMasteries = c.masteries.slice(0, 12);
+
+  // Equipamento: itens iguais somam, armas viram ataques e a melhor armadura define a CA.
+  const inv = new Map<string, CharacterSheet['inventory'][number]>();
+  for (const it of c.equipment) {
+    const prev = inv.get(it.name);
+    if (prev) prev.quantity += it.quantity;
+    else
+      inv.set(it.name, {
+        id: uid(),
+        name: it.name.slice(0, 80),
+        quantity: it.quantity,
+        weight: it.weight ?? 0,
+        equipped: !!(it.armor || it.weapon),
+        attuned: false,
+        notes: (it.notes ?? '').slice(0, 500),
+      });
+  }
+  out.inventory = [...out.inventory, ...inv.values()];
+  out.currency = { ...out.currency, gp: out.currency.gp + Math.floor(c.gp) };
+
+  const weaponsText = c.cls.weapons.toLowerCase();
+  const attacks = new Map<string, CharacterSheet['attacks'][number]>();
+  for (const it of c.equipment) {
+    const w = it.weapon;
+    if (!w || attacks.has(it.name)) continue;
+    attacks.set(it.name, {
+      id: uid(),
+      name: it.name.slice(0, 80),
+      ability: attackAbility(out, w),
+      proficient: w.category === 'martial' ? weaponsText.includes('marciais') || weaponsText.includes('martial') : true,
+      bonus: 0,
+      damage: w.damage.slice(0, 40),
+      damageType: w.damageType.slice(0, 30),
+      mastery: w.mastery && c.masteries.includes(it.name) ? w.mastery.slice(0, 30) : '',
+      notes: w.properties.join(', ').slice(0, 200),
+    });
+  }
+  out.attacks = [...out.attacks, ...attacks.values()];
+  const ac = bestArmorClass(out, c.equipment);
+  if (ac !== undefined) out.armorClass = ac;
+  return out;
+}
