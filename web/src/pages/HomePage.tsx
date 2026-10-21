@@ -4,7 +4,11 @@ import type { CampaignDto, CharacterSummary } from '@dnd55/shared';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 
-const ACCESS_LABEL = { owner: '', edit: 'mestre: pode editar', view: 'só leitura' };
+const ACCESS_LABEL = {
+  owner: '',
+  edit: 'mestre: pode editar',
+  view: 'só leitura',
+};
 
 export function CharacterList({ items }: { items: CharacterSummary[] }) {
   if (!items.length) return <p className="muted">Nenhuma ficha ainda.</p>;
@@ -45,7 +49,9 @@ export function HomePage() {
 
   async function createCampaign(e: FormEvent) {
     e.preventDefault();
-    const c = await api<CampaignDto>('POST', '/campaigns', { name: campaignName });
+    const c = await api<CampaignDto>('POST', '/campaigns', {
+      name: campaignName,
+    });
     navigate(`/campanhas/${c.id}`);
   }
 
@@ -53,7 +59,9 @@ export function HomePage() {
     e.preventDefault();
     setError('');
     try {
-      const c = await api<CampaignDto>('POST', '/campaigns/join', { inviteCode: invite });
+      const c = await api<CampaignDto>('POST', '/campaigns/join', {
+        inviteCode: invite,
+      });
       navigate(`/campanhas/${c.id}`);
     } catch (err) {
       setError((err as Error).message);
@@ -64,51 +72,67 @@ export function HomePage() {
   const shared = characters.filter((c) => c.ownerId !== user!.id);
 
   return (
-    <div className="home">
-      <section className="card">
-        <div className="row between">
-          <h2>Minhas fichas</h2>
-          <Link className="button primary" to="/personagens/novo">
-            Nova ficha
-          </Link>
+    <>
+      <div className="page-head">
+        <div>
+          <span className="eyebrow accent">Taverna</span>
+          <h1>Olá, {user!.displayName}</h1>
         </div>
-        <CharacterList items={mine} />
-        {shared.length > 0 && (
-          <>
-            <h3>Compartilhadas comigo</h3>
-            <CharacterList items={shared} />
-          </>
-        )}
-      </section>
+        <Link className="button primary" to="/personagens/novo">
+          + Nova ficha
+        </Link>
+      </div>
+      <div className="home">
+        <section className="card">
+          <h2>Minhas fichas</h2>
+          <CharacterList items={mine} />
+          {shared.length > 0 && (
+            <>
+              <h3>Compartilhadas comigo</h3>
+              <CharacterList items={shared} />
+            </>
+          )}
+        </section>
 
-      <section className="card">
-        <h2>Campanhas</h2>
-        {campaigns.length ? (
-          <ul className="list">
-            {campaigns.map((c) => (
-              <li key={c.id}>
-                <Link to={`/campanhas/${c.id}`}>
-                  <strong>{c.name}</strong>
-                  <span className="muted">
-                    {c.role === 'gm' ? 'Você é o mestre' : 'Jogador'} · {c.members.length} membros
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="muted">Você ainda não está em nenhuma campanha.</p>
-        )}
-        <form className="row" onSubmit={createCampaign}>
-          <input placeholder="Nome da nova campanha" value={campaignName} onChange={(e) => setCampaignName(e.target.value)} required />
-          <button>Criar (sou mestre)</button>
-        </form>
-        <form className="row" onSubmit={join}>
-          <input placeholder="Código de convite" value={invite} onChange={(e) => setInvite(e.target.value)} required />
-          <button>Entrar</button>
-        </form>
-        {error && <p className="error">{error}</p>}
-      </section>
-    </div>
+        <section className="card">
+          <h2>Campanhas</h2>
+          {campaigns.length ? (
+            <ul className="list">
+              {campaigns.map((c) => (
+                <li key={c.id}>
+                  <Link to={`/campanhas/${c.id}`}>
+                    <strong>{c.name}</strong>
+                    <span className="muted">
+                      {c.role === 'gm' ? 'Você é o mestre' : 'Jogador'} · {c.members.length} membros
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted">Você ainda não está em nenhuma campanha.</p>
+          )}
+          <form className="row" onSubmit={createCampaign}>
+            <input
+              placeholder="Nome da nova campanha"
+              value={campaignName}
+              onChange={(e) => setCampaignName(e.target.value)}
+              required
+            />
+            <button>Criar (sou mestre)</button>
+          </form>
+          <form className="row" onSubmit={join}>
+            <input
+              placeholder="Código de convite"
+              value={invite}
+              onChange={(e) => setInvite(e.target.value)}
+              required
+            />
+            <button>Entrar</button>
+          </form>
+          {error && <p className="error">{error}</p>}
+        </section>
+      </div>
+    </>
   );
 }

@@ -1,4 +1,4 @@
-import { Link, Navigate, Route, Routes } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './lib/auth';
 import { CampaignPage } from './pages/CampaignPage';
 import { CharacterPage } from './pages/CharacterPage';
@@ -7,19 +7,38 @@ import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { SharedCharacterPage } from './pages/SharedCharacterPage';
 
+function crumb(path: string): string | null {
+  if (path === '/personagens/novo') return 'Nova ficha';
+  if (path.startsWith('/personagens/')) return 'Ficha';
+  if (path.startsWith('/campanhas/')) return 'Campanha';
+  if (path.startsWith('/s/')) return 'Ficha compartilhada';
+  return null;
+}
+
 export function App() {
   const { user, loading, logout } = useAuth();
+  const { pathname } = useLocation();
   if (loading) return <p className="center muted">Carregando…</p>;
+  const here = crumb(pathname);
 
   return (
     <>
       <header className="topbar">
-        <Link to="/" className="brand">
-          Taverna 5.5e
-        </Link>
+        <div className="crumbs">
+          <Link to="/" className="brand">
+            <D20 />
+            Taverna 5.5e
+          </Link>
+          {here && (
+            <>
+              <span className="sep">/</span>
+              <span className="here">{here}</span>
+            </>
+          )}
+        </div>
         {user && (
           <nav>
-            <span className="muted">{user.displayName}</span>
+            <span className="muted small">{user.displayName}</span>
             <button className="link" onClick={logout}>
               Sair
             </button>
@@ -43,5 +62,22 @@ export function App() {
         </Routes>
       </main>
     </>
+  );
+}
+
+function D20() {
+  return (
+    <svg
+      className="brand-mark"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M12 2 21 7v10l-9 5-9-5V7z" />
+      <path d="M12 2 7.5 9.5h9zM7.5 9.5 12 17l4.5-7.5M3 7l4.5 2.5M21 7l-4.5 2.5M12 17v5M3 17l9 0 9 0" />
+    </svg>
   );
 }
