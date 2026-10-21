@@ -25,8 +25,15 @@ Produção própria: `npm run build && npm start` (o server entrega o front em :
 2. Em Storage, adicione um banco Neon (Postgres) ao projeto; ele cria `DATABASE_URL`.
 3. Faça redeploy. As tabelas são criadas sozinhas na primeira requisição.
 
-O build (`npm run vercel-build`) gera `.vercel/output` com o front estático e a API
-empacotada numa única função Node.
+O `vercel.json` usa Vercel Services: um projeto, um domínio, dois serviços.
+
+| Serviço | Pasta | Público em | O que é |
+|---|---|---|---|
+| `server` | `server/` | `/api/*` | API Express (`src/vercel.ts`), recebe o caminho com `/api` |
+| `web` | `web/` | todo o resto | front Vite estático, com fallback para `index.html` (rotas do React Router) |
+
+Não há bindings: só o navegador chama a API, pelo mesmo domínio (`/api`).
+Para testar o build localmente: `vercel build`; para rodar os dois serviços juntos: `vercel dev`.
 
 ## O que já funciona
 

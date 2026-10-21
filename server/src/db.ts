@@ -162,3 +162,16 @@ export async function openDb(
 
 export const newId = () => randomUUID();
 export const now = () => new Date().toISOString();
+
+// Db que espera a conexão ficar pronta na primeira query. Permite exportar o app
+// do Express de forma síncrona (como a Vercel espera) e conectar em segundo plano.
+export function lazyDb(ready: Promise<Db>): Db {
+  ready.catch(() => {}); // o erro aparece na primeira requisição, não como rejeição solta
+  return {
+    get: async (sql, ...p) => (await ready).get(sql, ...p),
+    all: async (sql, ...p) => (await ready).all(sql, ...p),
+    run: async (sql, ...p) => (await ready).run(sql, ...p),
+    tx: async (fn) => (await ready).tx(fn),
+    close: async () => (await ready).close(),
+  };
+}
