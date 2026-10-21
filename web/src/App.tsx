@@ -4,6 +4,7 @@ import { useAuth } from './lib/auth';
 import { CampaignPage } from './pages/CampaignPage';
 import { CharacterPage } from './pages/CharacterPage';
 import { CreateCharacterPage } from './pages/CreateCharacterPage';
+import { EncounterPage } from './pages/EncounterPage';
 import { HomePage } from './pages/HomePage';
 import { ImportMonstersPage } from './pages/ImportMonstersPage';
 import { LoginPage } from './pages/LoginPage';
@@ -18,6 +19,7 @@ function crumb(path: string): string | null {
   if (path === '/monstros/importar') return 'Importar monstros';
   if (path.startsWith('/monstros/')) return 'Monstro';
   if (path.startsWith('/campanhas/')) return 'Campanha';
+  if (path.startsWith('/combates/')) return 'Combate';
   if (path.startsWith('/s/')) return 'Ficha compartilhada';
   return null;
 }
@@ -62,6 +64,7 @@ export function App() {
               <Route path="/personagens/novo" element={<CreateCharacterPage />} />
               <Route path="/personagens/:id" element={<CharacterPage />} />
               <Route path="/campanhas/:id" element={<CampaignPage />} />
+              <Route path="/combates/:id" element={<EncounterPage />} />
               <Route path="/monstros" element={<MonstersPage />} />
               <Route path="/monstros/importar" element={<ImportMonstersPage />} />
               <Route path="/monstros/:id" element={<MonsterPage />} />

@@ -80,6 +80,21 @@ const MIGRATIONS: string[] = [
   CREATE INDEX monsters_owner ON monsters(owner_id);
   CREATE INDEX monsters_campaign ON monsters(campaign_id);
   `,
+  // Combates: documento JSON com rodada, turno, combatentes e registro.
+  // status repete o do documento para listar sem abrir o JSON.
+  `
+  CREATE TABLE encounters (
+    id TEXT PRIMARY KEY,
+    campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('preparing', 'active', 'ended')),
+    data TEXT NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX encounters_campaign ON encounters(campaign_id);
+  `,
 ];
 
 async function migrate(db: Db) {

@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import type { CharacterSheet } from './character';
+import type { Condition } from './data';
+import type { CombatHp, Combatant, EncounterStatus, Health } from './encounter';
 import { monsterSchema, type Monster } from './monster';
 
 // Contratos entre web e server.
@@ -106,4 +108,55 @@ export const monsterImportSchema = z.object({
 export interface CatalogSources {
   available: boolean;
   sources: { id: string; file: string }[];
+}
+
+// Combates (encontros) de uma campanha. O mestre controla tudo; jogadores veem
+// a ordem e os próprios personagens, e só o estado geral dos monstros.
+export const encounterCreateSchema = z.object({ name: z.string().min(1).max(80) });
+
+export interface EncounterSummary {
+  id: string;
+  name: string;
+  status: EncounterStatus;
+  round: number;
+  combatants: number;
+  updatedAt: string;
+}
+
+export interface CombatantView {
+  id: string;
+  kind: Combatant['kind'];
+  refId: string | null; // ficha (personagem) ou monstro; monstro só para o mestre
+  name: string;
+  initiative: number | null;
+  initiativeBonus: number;
+  hidden: boolean;
+  health: Health;
+  conditions: Condition[];
+  canEdit: boolean; // mestre, ou dono da ficha do personagem
+  ownerName?: string; // jogador dono da ficha
+  level?: number; // personagens, para a dificuldade
+  // Números ficam ocultos dos jogadores quando o combatente é monstro ou avulso.
+  ac?: number;
+  hp?: CombatHp;
+  cr?: string;
+  xp?: number;
+  notes?: string;
+  missing?: boolean; // a ficha foi excluída ou saiu da campanha
+}
+
+export interface EncounterDto {
+  id: string;
+  campaignId: string;
+  campaignName: string;
+  name: string;
+  role: 'gm' | 'player';
+  status: EncounterStatus;
+  round: number;
+  turnId: string | null; // para jogadores, null se a vez é de um combatente oculto
+  version: number;
+  etag: string; // muda quando o encontro ou uma das fichas muda (para o polling)
+  combatants: CombatantView[];
+  log: { round: number; text: string }[];
+  updatedAt: string;
 }
