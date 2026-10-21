@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import type { CampaignDto } from '@dnd55/shared';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import type { CampaignDto, MonsterSummary } from '@dnd55/shared';
 import { Avatar } from '../components/ui';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { CharacterList } from './HomePage';
+import { MonsterList } from './MonstersPage';
 
 export function CampaignPage() {
   const { id } = useParams();
@@ -12,12 +13,16 @@ export function CampaignPage() {
   const navigate = useNavigate();
   const [campaign, setCampaign] = useState<CampaignDto | null>(null);
   const [error, setError] = useState('');
+  const [monsters, setMonsters] = useState<MonsterSummary[]>([]);
 
   const load = () =>
     api<CampaignDto>('GET', `/campaigns/${id}`)
       .then(setCampaign)
       .catch((e) => setError(e.message));
   useEffect(() => void load(), [id]);
+  useEffect(() => {
+    if (campaign?.role === 'gm') api<MonsterSummary[]>('GET', `/monsters?campaign=${id}`).then(setMonsters);
+  }, [id, campaign?.role]);
 
   if (error) return <p className="error center">{error}</p>;
   if (!campaign) return <p className="center muted">Carregando…</p>;
@@ -53,6 +58,16 @@ export function CampaignPage() {
             Para incluir uma ficha, abra-a e marque esta campanha em “Compartilhar”. O mestre pode editar as fichas da
             campanha; os demais jogadores só visualizam.
           </p>
+          {isGm && (
+            <>
+              <div className="row between">
+                <h2>Monstros da campanha</h2>
+                <Link to="/monstros">Bestiário</Link>
+              </div>
+              <MonsterList items={monsters} campaigns={[campaign]} />
+              <p className="muted small">Só os mestres veem os monstros. Ligue um monstro à campanha na ficha dele.</p>
+            </>
+          )}
         </section>
         <section className="card">
           <h2>Membros</h2>

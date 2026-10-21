@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 // - Postgres quando existe DATABASE_URL (produção na Vercel, com Neon);
 // - SQLite embutido do Node no desenvolvimento local.
 // As queries usam `?` como placeholder e SQL comum aos dois dialetos. Datas são
-// strings ISO geradas pela aplicação. Documentos de jogo (fichas, e no futuro
+// strings ISO geradas pela aplicação. Documentos de jogo (fichas e
 // monstros) ficam em colunas JSON (texto); relações e permissões em tabelas normais.
 
 type Param = string | number | null;
@@ -62,6 +62,23 @@ const MIGRATIONS: string[] = [
   CREATE INDEX characters_owner ON characters(owner_id);
   CREATE INDEX campaign_characters_character ON campaign_characters(character_id);
   CREATE INDEX campaign_members_user ON campaign_members(user_id);
+  `,
+  // Monstros: do mestre que criou, opcionalmente ligados a uma campanha (os
+  // mestres dela também editam). origin: 'custom' (criado no app) ou 'import'.
+  `
+  CREATE TABLE monsters (
+    id TEXT PRIMARY KEY,
+    owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    campaign_id TEXT REFERENCES campaigns(id) ON DELETE SET NULL,
+    name TEXT NOT NULL,
+    origin TEXT NOT NULL CHECK (origin IN ('custom', 'import')),
+    data TEXT NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX monsters_owner ON monsters(owner_id);
+  CREATE INDEX monsters_campaign ON monsters(campaign_id);
   `,
 ];
 

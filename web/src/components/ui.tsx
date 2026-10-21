@@ -1,5 +1,5 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
-import { formatModifier } from '@dnd55/shared';
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { formatModifier, rollDice } from '@dnd55/shared';
 
 export function SectionHead({
   icon,
@@ -38,39 +38,60 @@ export function Avatar({ name, large = false }: { name: string; large?: boolean 
   return <span className={`avatar ${large ? 'large' : ''}`}>{name.trim()[0]?.toUpperCase() ?? '?'}</span>;
 }
 
-// Rolagens de d20 feitas na ficha: só aparecem para quem rolou, nada é salvo.
+// Rolagens feitas na ficha: só aparecem para quem rolou, nada é salvo.
 interface Roll {
   id: number;
   label: string;
-  die: number;
-  bonus: number;
+  total: number;
+  detail: string;
+  kind: 'normal' | 'crit' | 'fumble';
 }
 
-const DiceContext = createContext<(label: string, bonus: number) => void>(() => {});
-export const useRoll = () => useContext(DiceContext);
+interface Dice {
+  d20(label: string, bonus: number): void;
+  formula(label: string, formula: string): void; // dano, PV: "2d6 + 3"
+}
+
+const DiceContext = createContext<Dice>({ d20: () => {}, formula: () => {} });
+export const useRoll = () => useContext(DiceContext).d20;
+export const useRollDice = () => useContext(DiceContext).formula;
 
 export function DiceProvider({ children }: { children: ReactNode }) {
   const [rolls, setRolls] = useState<Roll[]>([]);
-  const roll = useCallback((label: string, bonus: number) => {
-    const r = { id: Date.now() + Math.random(), label, bonus, die: 1 + Math.floor(Math.random() * 20) };
-    setRolls((prev) => [r, ...prev].slice(0, 4));
-    setTimeout(() => setRolls((prev) => prev.filter((x) => x.id !== r.id)), 6000);
+  const push = useCallback((r: Omit<Roll, 'id'>) => {
+    const roll = { ...r, id: Date.now() + Math.random() };
+    setRolls((prev) => [roll, ...prev].slice(0, 4));
+    setTimeout(() => setRolls((prev) => prev.filter((x) => x.id !== roll.id)), 6000);
   }, []);
+  const dice = useMemo<Dice>(
+    () => ({
+      d20(label, bonus) {
+        const die = 1 + Math.floor(Math.random() * 20);
+        push({
+          label,
+          total: die + bonus,
+          detail: `d20 (${die}) ${formatModifier(bonus)}${die === 20 ? ' · crítico!' : die === 1 ? ' · falha crítica' : ''}`,
+          kind: die === 20 ? 'crit' : die === 1 ? 'fumble' : 'normal',
+        });
+      },
+      formula(label, formula) {
+        const r = rollDice(formula);
+        if (r) push({ label, total: r.total, detail: r.detail, kind: 'normal' });
+      },
+    }),
+    [push],
+  );
 
   return (
-    <DiceContext.Provider value={roll}>
+    <DiceContext.Provider value={dice}>
       {children}
       <div className="roll-stack" aria-live="polite">
         {rolls.map((r) => (
-          <div key={r.id} className={`roll-toast ${r.die === 20 ? 'crit' : r.die === 1 ? 'fumble' : ''}`}>
+          <div key={r.id} className={`roll-toast ${r.kind === 'normal' ? '' : r.kind}`}>
             <span className="eyebrow">{r.label}</span>
             <div className="roll-line">
-              <strong>{r.die + r.bonus}</strong>
-              <span className="muted small">
-                d20 ({r.die}) {formatModifier(r.bonus)}
-                {r.die === 20 && ' · crítico!'}
-                {r.die === 1 && ' · falha crítica'}
-              </span>
+              <strong>{r.total}</strong>
+              <span className="muted small">{r.detail}</span>
             </div>
           </div>
         ))}
@@ -85,6 +106,16 @@ export function RollButton({ label, bonus, className = '' }: { label: string; bo
   return (
     <button type="button" className={`roll ${className}`} title={`Rolar ${label}`} onClick={() => roll(label, bonus)}>
       {formatModifier(bonus)}
+    </button>
+  );
+}
+
+// Fórmula de dados que rola ao clicar (dano, PV).
+export function DiceButton({ label, formula, className = '' }: { label: string; formula: string; className?: string }) {
+  const roll = useRollDice();
+  return (
+    <button type="button" className={`roll dice ${className}`} title={`Rolar ${formula}`} onClick={() => roll(label, formula)}>
+      {formula}
     </button>
   );
 }
