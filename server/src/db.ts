@@ -155,23 +155,48 @@ async function openPostgres(url: string): Promise<Db> {
 export async function openDb(
   opts: { url?: string; file?: string } = { url: process.env.DATABASE_URL, file: process.env.DB_FILE },
 ): Promise<Db> {
-  const db = opts.url ? await openPostgres(opts.url) : await openSqlite(opts.file ?? 'dnd55.db');
-  await migrate(db);
+  if (!opts.url) {
+    const db = await openSqlite(opts.file ?? 'dnd55.db');
+    await migrate(db);
+    return db;
+  }
+  const db = await openPostgres(opts.url);
+  try {
+    await migrateExclusively(db);
+  } catch (e) {
+    await db.close().catch(() => {});
+    throw e;
+  }
   return db;
+}
+
+// Na Vercel várias instâncias sobem ao mesmo tempo; sem trava, duas rodam o
+// CREATE TABLE juntas e uma falha. O advisory lock serializa as migrações.
+async function migrateExclusively(db: Db) {
+  await db.tx(async (t) => {
+    await t.run('SELECT pg_advisory_xact_lock(55052024)');
+    await migrate(t);
+  });
 }
 
 export const newId = () => randomUUID();
 export const now = () => new Date().toISOString();
 
-// Db que espera a conexão ficar pronta na primeira query. Permite exportar o app
-// do Express de forma síncrona (como a Vercel espera) e conectar em segundo plano.
-export function lazyDb(ready: Promise<Db>): Db {
-  ready.catch(() => {}); // o erro aparece na primeira requisição, não como rejeição solta
+// Db que conecta na primeira query. Permite exportar o app do Express de forma
+// síncrona (como a Vercel espera). Se a conexão ou a migração falhar, a próxima
+// requisição tenta de novo em vez de a instância ficar quebrada para sempre.
+export function lazyDb(open: () => Promise<Db>): Db {
+  let ready: Promise<Db> | undefined;
+  const conn = () =>
+    (ready ??= open().catch((e) => {
+      ready = undefined;
+      throw e;
+    }));
   return {
-    get: async (sql, ...p) => (await ready).get(sql, ...p),
-    all: async (sql, ...p) => (await ready).all(sql, ...p),
-    run: async (sql, ...p) => (await ready).run(sql, ...p),
-    tx: async (fn) => (await ready).tx(fn),
-    close: async () => (await ready).close(),
+    get: async (sql, ...p) => (await conn()).get(sql, ...p),
+    all: async (sql, ...p) => (await conn()).all(sql, ...p),
+    run: async (sql, ...p) => (await conn()).run(sql, ...p),
+    tx: async (fn) => (await conn()).tx(fn),
+    close: async () => (await ready)?.close(),
   };
 }
