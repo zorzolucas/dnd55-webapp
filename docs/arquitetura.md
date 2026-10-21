@@ -64,5 +64,7 @@ classes, talentos e magias não são copiados; o jogador escreve os seus.
 ## Referências
 
 - 5etools (https://5e.tools), sugerido pelo Lucas: consulta de regras e inspiração
-  para o formato de importação de monstros (JSON de statblock). Não embarcamos
-  dados de lá, por causa da licença.
+  para o formato de importação de monstros (JSON de statblock). O Lucas liberou
+  usar os dados no app (uso pessoal, sem distribuição). Eles ficam separados do
+  SRD: baixados por script para `data/5etools/` (fora do git) e carregados como
+  uma fonte opcional, para poder remover a qualquer momento.
