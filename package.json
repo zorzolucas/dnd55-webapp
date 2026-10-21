@@ -12,7 +12,8 @@
     "build": "npm run build -w web",
     "start": "npm run start -w server",
     "test": "vitest run",
-    "typecheck": "tsc -p shared && tsc -p server && tsc -p web"
+    "typecheck": "tsc -p shared && tsc -p server && tsc -p web",
+    "vercel-build": "node scripts/vercel-build.mjs"
   },
   "devDependencies": {
     "concurrently": "^10.0.6",
@@ -21,5 +22,6 @@
   },
   "engines": {
     "node": ">=22.13"
-  }
+  },
+  "type": "module"
 }

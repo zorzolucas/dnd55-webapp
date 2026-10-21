@@ -4,9 +4,9 @@ import express from 'express';
 import { createApp } from './app';
 import { openDb } from './db';
 
-const app = createApp(openDb());
+const app = createApp(await openDb());
 
-// Em produção o próprio server entrega o front buildado.
+// Fora da Vercel, o próprio server entrega o front buildado.
 const webDist = resolve(import.meta.dirname, '../../web/dist');
 if (existsSync(webDist)) {
   app.use(express.static(webDist));

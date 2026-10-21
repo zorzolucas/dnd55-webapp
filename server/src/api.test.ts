@@ -8,8 +8,10 @@ import { openDb } from './db';
 let server: Server;
 let base: string;
 
+// Roda no SQLite em memória; com TEST_DATABASE_URL roda também contra Postgres.
 beforeAll(async () => {
-  server = createApp(openDb(':memory:')).listen(0);
+  const url = process.env.TEST_DATABASE_URL;
+  server = createApp(await openDb(url ? { url } : { file: ':memory:' })).listen(0);
   await new Promise((r) => server.once('listening', r));
   base = `http://localhost:${(server.address() as AddressInfo).port}/api`;
 });
@@ -25,7 +27,7 @@ async function call(method: string, path: string, token?: string, body?: unknown
 }
 
 const register = async (name: string) =>
-  (await call('POST', '/auth/register', undefined, { email: `${name}@x.com`, displayName: name, password: 'segredo123' }))
+  (await call('POST', '/auth/register', undefined, { email: `${name}-${Date.now()}@x.com`, displayName: name, password: 'segredo123' }))
     .body.token as string;
 
 describe('fichas e compartilhamento', () => {

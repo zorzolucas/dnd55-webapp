@@ -14,8 +14,19 @@ npm test           # testes de regras e da API
 npm run typecheck
 ```
 
-Produção: `npm run build && npm start` (o server entrega o front em http://localhost:3001).
-Variáveis: `PORT` (padrão 3001) e `DB_FILE` (padrão `dnd55.db`).
+Banco: sem `DATABASE_URL` usa SQLite local (`DB_FILE`, padrão `dnd55.db`); com
+`DATABASE_URL` usa Postgres. Testes contra Postgres: `TEST_DATABASE_URL=postgres://… npm test`.
+
+Produção própria: `npm run build && npm start` (o server entrega o front em :3001).
+
+## Deploy na Vercel
+
+1. Importe o repositório em https://vercel.com/new (as configurações vêm do `vercel.json`).
+2. Em Storage, adicione um banco Neon (Postgres) ao projeto; ele cria `DATABASE_URL`.
+3. Faça redeploy. As tabelas são criadas sozinhas na primeira requisição.
+
+O build (`npm run vercel-build`) gera `.vercel/output` com o front estático e a API
+empacotada numa única função Node.
 
 ## O que já funciona
 

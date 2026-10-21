@@ -1,20 +1,30 @@
-import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 
-// SQLite embutido do Node (sem dependência nativa). Documentos de jogo (fichas,
-// e no futuro monstros) ficam em colunas JSON; relações e permissões ficam em
-// tabelas normais. Trocar por Postgres depois é só reescrever este módulo.
+// Camada fina sobre dois bancos:
+// - Postgres quando existe DATABASE_URL (produção na Vercel, com Neon);
+// - SQLite embutido do Node no desenvolvimento local.
+// As queries usam `?` como placeholder e SQL comum aos dois dialetos. Datas são
+// strings ISO geradas pela aplicação. Documentos de jogo (fichas, e no futuro
+// monstros) ficam em colunas JSON (texto); relações e permissões em tabelas normais.
 
-export type Db = DatabaseSync;
+type Param = string | number | null;
+
+export interface Db {
+  get<T>(sql: string, ...params: Param[]): Promise<T | undefined>;
+  all<T>(sql: string, ...params: Param[]): Promise<T[]>;
+  run(sql: string, ...params: Param[]): Promise<{ changes: number }>;
+  tx<T>(fn: (db: Db) => Promise<T>): Promise<T>;
+  close(): Promise<void>;
+}
 
 const MIGRATIONS: string[] = [
   `
   CREATE TABLE users (
     id TEXT PRIMARY KEY,
-    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    email TEXT NOT NULL UNIQUE,
     display_name TEXT NOT NULL,
     password_hash TEXT NOT NULL,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at TEXT NOT NULL
   );
   CREATE TABLE sessions (
     token_hash TEXT PRIMARY KEY,
@@ -26,7 +36,7 @@ const MIGRATIONS: string[] = [
     name TEXT NOT NULL,
     description TEXT NOT NULL DEFAULT '',
     invite_code TEXT NOT NULL UNIQUE,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at TEXT NOT NULL
   );
   CREATE TABLE campaign_members (
     campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
@@ -41,28 +51,114 @@ const MIGRATIONS: string[] = [
     data TEXT NOT NULL,
     version INTEGER NOT NULL DEFAULT 1,
     share_token TEXT UNIQUE,
-    created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
   );
   CREATE TABLE campaign_characters (
     campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
     character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
     PRIMARY KEY (campaign_id, character_id)
   );
+  CREATE INDEX characters_owner ON characters(owner_id);
+  CREATE INDEX campaign_characters_character ON campaign_characters(character_id);
+  CREATE INDEX campaign_members_user ON campaign_members(user_id);
   `,
 ];
 
-export function openDb(file = process.env.DB_FILE ?? 'dnd55.db'): Db {
-  const db = new DatabaseSync(file);
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
-  const { user_version } = db.prepare('PRAGMA user_version').get() as { user_version: number };
-  for (let v = user_version; v < MIGRATIONS.length; v++) {
-    db.exec('BEGIN');
-    db.exec(MIGRATIONS[v]);
-    db.exec(`PRAGMA user_version = ${v + 1}`);
-    db.exec('COMMIT');
+async function migrate(db: Db) {
+  await db.run('CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY)');
+  const row = await db.get<{ v: number | null }>('SELECT MAX(version) AS v FROM schema_migrations');
+  for (let v = Number(row?.v ?? 0); v < MIGRATIONS.length; v++) {
+    await db.tx(async (t) => {
+      for (const stmt of MIGRATIONS[v].split(';').map((s) => s.trim()).filter(Boolean)) await t.run(stmt);
+      await t.run('INSERT INTO schema_migrations (version) VALUES (?)', v + 1);
+    });
   }
+}
+
+// ---- SQLite ----
+
+async function openSqlite(file: string): Promise<Db> {
+  const { DatabaseSync } = await import('node:sqlite');
+  const sqlite = new DatabaseSync(file);
+  sqlite.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+  // Transações em fila: só uma por vez (uso local, volume baixo).
+  let queue: Promise<unknown> = Promise.resolve();
+  const db: Db = {
+    get: async (sql, ...p) => sqlite.prepare(sql).get(...p) as never,
+    all: async (sql, ...p) => sqlite.prepare(sql).all(...p) as never,
+    run: async (sql, ...p) => ({ changes: Number(sqlite.prepare(sql).run(...p).changes) }),
+    tx(fn) {
+      const run = async () => {
+        sqlite.exec('BEGIN');
+        try {
+          const out = await fn(db);
+          sqlite.exec('COMMIT');
+          return out;
+        } catch (e) {
+          sqlite.exec('ROLLBACK');
+          throw e;
+        }
+      };
+      const result = queue.then(run, run);
+      queue = result.catch(() => {});
+      return result;
+    },
+    close: async () => sqlite.close(),
+  };
+  return db;
+}
+
+// ---- Postgres ----
+
+const toPg = (sql: string) => {
+  let i = 0;
+  return sql.replace(/\?/g, () => `$${++i}`);
+};
+
+async function openPostgres(url: string): Promise<Db> {
+  const { default: pg } = await import('pg');
+  const pool = new pg.Pool({ connectionString: url, max: 5 });
+
+  const wrap = (q: (text: string, params: Param[]) => Promise<{ rows: any[]; rowCount: number | null }>): Omit<Db, 'tx' | 'close'> => ({
+    get: async (sql, ...p) => (await q(toPg(sql), p)).rows[0],
+    all: async (sql, ...p) => (await q(toPg(sql), p)).rows,
+    run: async (sql, ...p) => ({ changes: (await q(toPg(sql), p)).rowCount ?? 0 }),
+  });
+
+  const db: Db = {
+    ...wrap((text, params) => pool.query(text, params)),
+    async tx(fn) {
+      const client = await pool.connect();
+      const inner: Db = {
+        ...wrap((text, params) => client.query(text, params)),
+        tx: (f) => f(inner),
+        close: async () => {},
+      };
+      try {
+        await client.query('BEGIN');
+        const out = await fn(inner);
+        await client.query('COMMIT');
+        return out;
+      } catch (e) {
+        await client.query('ROLLBACK');
+        throw e;
+      } finally {
+        client.release();
+      }
+    },
+    close: () => pool.end(),
+  };
+  return db;
+}
+
+export async function openDb(
+  opts: { url?: string; file?: string } = { url: process.env.DATABASE_URL, file: process.env.DB_FILE },
+): Promise<Db> {
+  const db = opts.url ? await openPostgres(opts.url) : await openSqlite(opts.file ?? 'dnd55.db');
+  await migrate(db);
   return db;
 }
 
 export const newId = () => randomUUID();
+export const now = () => new Date().toISOString();
