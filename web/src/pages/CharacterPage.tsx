@@ -1,0 +1,196 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import type { CampaignDto, CharacterDto, CharacterSheet as Sheet } from '@dnd55/shared';
+import { CharacterSheet } from '../components/CharacterSheet';
+import { ApiError, api } from '../lib/api';
+
+type SaveState = 'saved' | 'pending' | 'saving' | 'error' | 'conflict';
+const SAVE_LABEL: Record<SaveState, string> = {
+  saved: 'Salvo',
+  pending: 'Alterações não salvas…',
+  saving: 'Salvando…',
+  error: 'Erro ao salvar',
+  conflict: 'Conflito',
+};
+
+export function CharacterPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [dto, setDto] = useState<CharacterDto | null>(null);
+  const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [state, setState] = useState<SaveState>('saved');
+  const [error, setError] = useState('');
+  const [conflict, setConflict] = useState<CharacterDto | null>(null);
+  const [showShare, setShowShare] = useState(false);
+  const versionRef = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const load = useCallback(async () => {
+    try {
+      const d = await api<CharacterDto>('GET', `/characters/${id}`);
+      versionRef.current = d.version;
+      setDto(d);
+      setSheet(d.data);
+      setState('saved');
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, [id]);
+
+  useEffect(() => void load(), [load]);
+
+  // Sem alterações locais, busca atualizações a cada 10 s (mestre e jogador na mesma ficha).
+  useEffect(() => {
+    if (state !== 'saved') return;
+    const t = setInterval(async () => {
+      const d = await api<CharacterDto>('GET', `/characters/${id}`).catch(() => null);
+      if (d && d.version !== versionRef.current) {
+        versionRef.current = d.version;
+        setDto(d);
+        setSheet(d.data);
+      }
+    }, 10_000);
+    return () => clearInterval(t);
+  }, [id, state]);
+
+  const save = useCallback(
+    async (data: Sheet, version = versionRef.current) => {
+      setState('saving');
+      try {
+        const d = await api<CharacterDto>('PUT', `/characters/${id}`, { version, data });
+        versionRef.current = d.version;
+        setDto(d);
+        setState((s) => (s === 'saving' ? 'saved' : s));
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 409) {
+          setConflict(e.body.current);
+          setState('conflict');
+        } else {
+          setError((e as Error).message);
+          setState('error');
+        }
+      }
+    },
+    [id],
+  );
+
+  function onChange(next: Sheet) {
+    setSheet(next);
+    if (state === 'conflict') return;
+    setState('pending');
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => save(next), 800);
+  }
+
+  if (error && !sheet) return <p className="error center">{error}</p>;
+  if (!dto || !sheet) return <p className="center muted">Carregando…</p>;
+  const readOnly = dto.access === 'view';
+
+  return (
+    <div>
+      <div className="toolbar">
+        <span className="muted small">
+          Dono: {dto.ownerName}
+          {dto.access === 'edit' && ' · você edita como mestre'}
+          {readOnly && ' · somente leitura'}
+        </span>
+        {!readOnly && <span className={`save-state ${state}`}>{SAVE_LABEL[state]}</span>}
+        {dto.access === 'owner' && <button onClick={() => setShowShare(!showShare)}>Compartilhar</button>}
+        {dto.access === 'owner' && (
+          <button
+            className="danger"
+            onClick={async () => {
+              if (!confirm(`Excluir a ficha de ${sheet.name}? Isso não pode ser desfeito.`)) return;
+              await api('DELETE', `/characters/${id}`);
+              navigate('/');
+            }}
+          >
+            Excluir
+          </button>
+        )}
+      </div>
+
+      {conflict && (
+        <div className="banner">
+          Outra pessoa salvou esta ficha enquanto você editava.
+          <button
+            onClick={() => {
+              setConflict(null);
+              load();
+            }}
+          >
+            Descartar as minhas e recarregar
+          </button>
+          <button
+            className="danger"
+            onClick={() => {
+              setConflict(null);
+              save(sheet, conflict.version);
+            }}
+          >
+            Manter as minhas
+          </button>
+        </div>
+      )}
+
+      {showShare && <SharePanel dto={dto} onChange={setDto} />}
+      {error && <p className="error">{error}</p>}
+
+      <CharacterSheet sheet={sheet} readOnly={readOnly} onChange={onChange} />
+    </div>
+  );
+}
+
+function SharePanel({ dto, onChange }: { dto: CharacterDto; onChange(d: CharacterDto): void }) {
+  const [campaigns, setCampaigns] = useState<CampaignDto[]>([]);
+  useEffect(() => void api<CampaignDto[]>('GET', '/campaigns').then(setCampaigns), []);
+  const link = dto.shareToken ? `${location.origin}/s/${dto.shareToken}` : null;
+
+  async function toggleCampaign(cid: string, on: boolean) {
+    const campaignIds = on ? [...dto.campaignIds, cid] : dto.campaignIds.filter((c) => c !== cid);
+    await api('PUT', `/characters/${dto.id}/campaigns`, { campaignIds });
+    onChange({ ...dto, campaignIds });
+  }
+
+  return (
+    <div className="card share">
+      <h3>Campanhas</h3>
+      {campaigns.length ? (
+        campaigns.map((c) => (
+          <label key={c.id} className="inline">
+            <input type="checkbox" checked={dto.campaignIds.includes(c.id)} onChange={(e) => toggleCampaign(c.id, e.target.checked)} />
+            {c.name}
+          </label>
+        ))
+      ) : (
+        <p className="muted small">Você não está em nenhuma campanha.</p>
+      )}
+      <p className="muted small">O mestre da campanha pode editar; os outros jogadores só visualizam.</p>
+      <h3>Link público (só leitura)</h3>
+      {link ? (
+        <div className="row">
+          <input readOnly value={link} onFocus={(e) => e.target.select()} />
+          <button onClick={() => navigator.clipboard.writeText(link)}>Copiar</button>
+          <button
+            className="link"
+            onClick={async () => {
+              await api('DELETE', `/characters/${dto.id}/share-link`);
+              onChange({ ...dto, shareToken: null });
+            }}
+          >
+            Revogar
+          </button>
+        </div>
+      ) : (
+        <button
+          onClick={async () => {
+            const { shareToken } = await api<{ shareToken: string }>('POST', `/characters/${dto.id}/share-link`);
+            onChange({ ...dto, shareToken });
+          }}
+        >
+          Gerar link
+        </button>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,71 @@
+# Fluxo de criação de ficha (D&D 5.5e / PHB 2024)
+
+Referência enviada pelo Lucas em 21/10/2026. O resumo abaixo mapeia cada passo
+para o campo da ficha (`shared/src/character.ts`) e para o que o app calcula
+sozinho (`shared/src/rules.ts`). O texto original está no fim do arquivo.
+
+| # | Passo | Onde fica na ficha | Automático? |
+|---|-------|--------------------|-------------|
+| 1, 15 | Gerar valores de atributo (rolagem 4d6 descarta menor, Standard Array 15/14/13/12/10/8, Point Buy 27 pontos) e distribuir | `abilityCreation.method`, `abilityCreation.base` | Validação de point buy e array; rolagem 4d6 no assistente |
+| 2 | Espécie e traços | `species`, `features` (fonte "Espécie") | Lista de espécies 2024 |
+| 3 | Bugiganga (d100) | `trinket` | — |
+| 4 | Classe(s) e nível ("Mago 3 / Paladino 1") | `classes[]` | Rótulo formatado |
+| 5, 14 | Traços e características de classe | `features` (fonte = classe) | — |
+| 6 | Dados de vida | — | Calculado das classes (`hitDice`) |
+| 7 | Salvaguardas da classe | `saveProficiencies` (opcional) | Vêm da 1ª classe |
+| 8, 19 | Perícias de classe e antecedente | `skills` | — |
+| 9 | Idiomas (Comum + 2) | `languages` | — |
+| 10 | Proficiência em armas | `weaponProficiencies` | — |
+| 11, 20 | Ferramentas | `toolProficiencies` | — |
+| 12 | Treinamento em armaduras | `armorTraining` | — |
+| 13, 21 | Equipamento inicial ou PO | `inventory`, `currency` | — |
+| 16, 17 | Antecedente e bônus de atributo (+2/+1 ou +1/+1/+1, máx. 20) | `background`, `abilityCreation.backgroundBonus` | Validação da regra +2/+1 ou +1/+1/+1 e teto 20 |
+| 18 | Talento de origem | `originFeat` + `features` | — |
+| 22, 23 | Valores e modificadores | `abilities` | Modificador calculado |
+| 24 | Bônus de proficiência (pelo nível total) | — | Calculado |
+| 25, 26 | Salvaguardas e perícias | — | Calculado |
+| 27 | Percepção passiva (10 + Percepção) | — | Calculado |
+| 28 | CA (10 + DES ou outra base) | `armorClass` | Sugestão "sem armadura" |
+| 29 | Iniciativa (mod. DES) | `initiativeBonus` para extras | Calculado |
+| 30 | PV máximo (máx. do dado no nível 1, média fixa depois, + CON por nível) | `hp.max` | Sugestão calculada |
+| 31 | Armas e truques de dano | `attacks[]` | Bônus de ataque calculado |
+| 32 | CD e ataque de magia | `spellcasting` | Calculado |
+
+---
+
+## Texto original
+
+1. **Determine and write down base ability scores.** Three ways: rolling (4d6, add the three highest, six times), Standard Array (15, 14, 13, 12, 10, 8; see "Standard Array by Class", PHB p. 38) and Point Cost (27 points; "Ability Score Point Cost", PHB p. 38).
+2. **Choose species and record special features.** PHB p. 186. Every species has special features.
+3. **Determine and record trinket.** PHB p. 46, roll 1d100 on the "Trinkets" table for one Tiny trinket.
+4. **Choose class, record it and level.** PHB p. 49, twelve classes. Write "Wizard 3", or "Wizard 3 / Paladin 1" for multiclass.
+5. **Record class traits and features** from the Core [Class] Traits table.
+6. **Class Hit Dice.** Total hit dice gained from your classes.
+7. **Class saving throw proficiencies.** Every class has two.
+8. **Class skill proficiencies.** Choose among those listed.
+9. **Languages.** Common and two others ("Standard Language" table, PHB p. 37).
+10. **Class weapon proficiencies.** Simple and/or martial.
+11. **Class tool proficiencies.**
+12. **Class armor training.**
+13. **Class starting equipment.** Choice between equipment and GP.
+14. **Class features up to level.**
+15. **Decide and write down Ability Score order.**
+16. **Choose and record background.** PHB p. 178; gives ability bonuses and proficiencies.
+17. **Add background ability score bonuses.** +2 to one and +1 to another, or +1 to all three. No PC score can surpass 20.
+18. **Record background feat and apply it.** Feat list from PHB p. 199.
+19. **Record background skill proficiencies.**
+20. **Record background tool proficiency.**
+21. **Record background equipment.** Choice between equipment and GP.
+22. **Record ability scores.**
+23. **Record ability modifiers.** "Ability Modifiers" table, PHB p. 10 (6 → −2, 20 → +5).
+24. **Determine and record proficiency bonus.** Depends on character level, i.e. the sum of all class levels (Wizard 3 / Paladin 1 is level 4, +2). Max level 20.
+25. **Record saving throw modifiers.** Add proficiency bonus when proficient.
+26. **Record skill modifiers.** Add proficiency bonus when proficient.
+27. **Passive Perception** = 10 + Perception modifier.
+28. **Armor Class.** Base is 10 + Dex modifier; armor or features can change it, you choose which base calculation to use.
+29. **Initiative modifier** = Dex modifier.
+30. **Hit Point Maximum.** Level 1: highest roll of the class hit die + Con modifier. Each level after: roll the hit die or take the fixed average ("Fixed Hit Points by Class", PHB p. 42) + Con modifier.
+31. **Weapons & Damage Cantrips.** Attack bonus = ability modifier (Str melee, Dex ranged/finesse, spellcasting ability for spells) + proficiency bonus if proficient. You are always proficient with your spells.
+32. **Spellcasting.** Spell save DC = 8 + spellcasting modifier + proficiency bonus. Spell attack = spellcasting modifier + proficiency bonus. PHB p. 238.
+
+(Resumo fiel do guia enviado pelo Lucas; o autor do guia permite o uso livre.)

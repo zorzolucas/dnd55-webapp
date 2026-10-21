@@ -1,0 +1,145 @@
+import { z } from 'zod';
+import { ABILITIES, CLASS_IDS, CONDITION_KEYS, SKILL_KEYS } from './data';
+
+// Ficha de personagem armazenada como documento JSON versionado (schemaVersion).
+// Só guardamos o que o jogador decide; valores derivados (modificadores,
+// bônus de proficiência, CD de magia...) são calculados em rules.ts.
+
+const abilityScores = z.object(
+  Object.fromEntries(ABILITIES.map((a) => [a, z.number().int().min(1).max(30)])) as Record<
+    (typeof ABILITIES)[number],
+    z.ZodNumber
+  >,
+);
+
+export const proficiencyLevel = z.enum(['none', 'proficient', 'expertise']);
+export type ProficiencyLevel = z.infer<typeof proficiencyLevel>;
+
+export const classEntrySchema = z.object({
+  classId: z.enum(CLASS_IDS as [string, ...string[]]),
+  subclass: z.string().max(80).default(''),
+  level: z.number().int().min(1).max(20),
+});
+export type ClassEntry = z.infer<typeof classEntrySchema>;
+
+export const attackSchema = z.object({
+  id: z.string(),
+  name: z.string().max(80),
+  ability: z.enum(ABILITIES),
+  proficient: z.boolean().default(true),
+  bonus: z.number().int().default(0), // bônus mágico, etc.
+  damage: z.string().max(40).default(''), // ex.: "1d8"
+  damageType: z.string().max(30).default(''),
+  mastery: z.string().max(30).default(''), // Weapon Mastery 2024 (Cleave, Vex...)
+  notes: z.string().max(200).default(''),
+});
+export type Attack = z.infer<typeof attackSchema>;
+
+export const itemSchema = z.object({
+  id: z.string(),
+  name: z.string().max(80),
+  quantity: z.number().int().min(0).default(1),
+  weight: z.number().min(0).default(0),
+  equipped: z.boolean().default(false),
+  attuned: z.boolean().default(false),
+  notes: z.string().max(500).default(''),
+});
+
+export const featureSchema = z.object({
+  id: z.string(),
+  name: z.string().max(80),
+  source: z.string().max(60).default(''), // classe, espécie, talento de origem...
+  description: z.string().max(4000).default(''),
+});
+
+export const spellSchema = z.object({
+  id: z.string(),
+  name: z.string().max(80),
+  level: z.number().int().min(0).max(9),
+  prepared: z.boolean().default(false),
+  notes: z.string().max(500).default(''),
+});
+
+const slot = z.object({ max: z.number().int().min(0), used: z.number().int().min(0) });
+
+export const characterSheetSchema = z.object({
+  schemaVersion: z.literal(1),
+  name: z.string().min(1).max(80),
+  playerName: z.string().max(80).default(''),
+  species: z.string().max(60).default(''),
+  background: z.string().max(60).default(''),
+  alignment: z.string().max(40).default(''),
+  size: z.enum(['Tiny', 'Small', 'Medium', 'Large']).default('Medium'),
+  xp: z.number().int().min(0).default(0),
+  classes: z.array(classEntrySchema).min(1).max(12),
+  abilities: abilityScores,
+  // Como os valores foram gerados (passos 1, 15-17 do fluxo de criação).
+  abilityCreation: z
+    .object({
+      method: z.enum(['standardArray', 'pointBuy', 'roll', 'manual']),
+      base: abilityScores,
+      backgroundBonus: z.partialRecord(z.enum(ABILITIES), z.number().int().min(0).max(2)).default({}),
+    })
+    .optional(),
+  // Sobrescrita opcional das salvaguardas; por padrão vêm da primeira classe.
+  saveProficiencies: z.array(z.enum(ABILITIES)).optional(),
+  skills: z.partialRecord(z.enum(SKILL_KEYS as [string, ...string[]]), proficiencyLevel).default({}),
+  armorClass: z.number().int().min(0).max(40).default(10),
+  speed: z.number().int().min(0).default(30),
+  initiativeBonus: z.number().int().default(0), // ex.: talento Alerta
+  hp: z.object({
+    max: z.number().int().min(1),
+    current: z.number().int(),
+    temp: z.number().int().min(0).default(0),
+  }),
+  hitDiceUsed: z.number().int().min(0).default(0),
+  deathSaves: z
+    .object({ successes: z.number().int().min(0).max(3), failures: z.number().int().min(0).max(3) })
+    .default({ successes: 0, failures: 0 }),
+  exhaustion: z.number().int().min(0).max(6).default(0),
+  conditions: z.array(z.enum(CONDITION_KEYS as [string, ...string[]])).default([]),
+  heroicInspiration: z.boolean().default(false),
+  languages: z.string().max(500).default(''),
+  toolProficiencies: z.string().max(500).default(''),
+  weaponProficiencies: z.string().max(500).default(''),
+  armorTraining: z
+    .object({ light: z.boolean(), medium: z.boolean(), heavy: z.boolean(), shields: z.boolean() })
+    .default({ light: false, medium: false, heavy: false, shields: false }),
+  originFeat: z.string().max(80).default(''),
+  trinket: z.string().max(200).default(''),
+  weaponMasteries: z.array(z.string().max(40)).default([]),
+  attacks: z.array(attackSchema).default([]),
+  features: z.array(featureSchema).default([]), // traços, características e talentos
+  spellcasting: z
+    .object({
+      ability: z.enum(ABILITIES).optional(), // sobrescreve a da classe
+      slots: z.array(slot).length(9).default(Array.from({ length: 9 }, () => ({ max: 0, used: 0 }))),
+      spells: z.array(spellSchema).default([]),
+    })
+    .default({ slots: Array.from({ length: 9 }, () => ({ max: 0, used: 0 })), spells: [] }),
+  inventory: z.array(itemSchema).default([]),
+  currency: z
+    .object({
+      cp: z.number().int().min(0),
+      sp: z.number().int().min(0),
+      ep: z.number().int().min(0),
+      gp: z.number().int().min(0),
+      pp: z.number().int().min(0),
+    })
+    .default({ cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 }),
+  appearance: z.string().max(2000).default(''),
+  backstory: z.string().max(10000).default(''),
+  notes: z.string().max(10000).default(''),
+});
+
+export type CharacterSheet = z.infer<typeof characterSheetSchema>;
+
+export function newCharacterSheet(name: string, classId = 'fighter'): CharacterSheet {
+  return characterSheetSchema.parse({
+    schemaVersion: 1,
+    name,
+    classes: [{ classId, level: 1 }],
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    hp: { max: 10, current: 10 },
+  });
+}
