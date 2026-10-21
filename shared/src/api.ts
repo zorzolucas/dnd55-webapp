@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { CharacterSheet } from './character';
+import { monsterSchema, type Monster } from './monster';
 
 // Contratos entre web e server.
 
@@ -60,4 +61,49 @@ export interface CampaignDto {
   inviteCode?: string; // só o mestre vê
   members: { userId: string; displayName: string; role: 'gm' | 'player' }[];
   characters: CharacterSummary[];
+}
+
+// Monstros: só o dono e os mestres da campanha ligada veem (statblocks são do mestre).
+export interface MonsterSummary {
+  id: string;
+  name: string;
+  size: string;
+  type: string;
+  cr: string;
+  origin: 'custom' | 'import';
+  source: string; // livro de origem na importação (ex.: XMM)
+  campaignId: string | null;
+  ownerName: string;
+  access: Exclude<Access, 'view'>;
+  updatedAt: string;
+}
+
+export interface MonsterDto {
+  id: string;
+  ownerId: string;
+  ownerName: string;
+  campaignId: string | null;
+  origin: 'custom' | 'import';
+  version: number;
+  access: Exclude<Access, 'view'>;
+  data: Monster;
+  updatedAt: string;
+}
+
+export const monsterCreateSchema = z.object({
+  data: monsterSchema,
+  campaignId: z.string().nullable().default(null),
+});
+
+// Importação em lotes (o navegador converte o JSON do 5etools e envia aos poucos).
+export const MONSTER_IMPORT_BATCH = 50;
+export const monsterImportSchema = z.object({
+  monsters: z.array(monsterSchema).min(1).max(MONSTER_IMPORT_BATCH),
+  campaignId: z.string().nullable().default(null),
+});
+
+// Catálogo opcional do 5etools (pasta data/5etools ou FIVETOOLS_URL no servidor).
+export interface CatalogSources {
+  available: boolean;
+  sources: { id: string; file: string }[];
 }

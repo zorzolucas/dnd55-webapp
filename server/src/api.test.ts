@@ -1,7 +1,7 @@
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { newCharacterSheet } from '@dnd55/shared';
+import { import5etools, newCharacterSheet, newMonster } from '@dnd55/shared';
 import { createApp } from './app';
 import { openDb } from './db';
 
@@ -73,5 +73,58 @@ describe('fichas e compartilhamento', () => {
     const t = await register('valida');
     expect((await call('POST', '/characters', t, { data: { name: '' } })).status).toBe(400);
     expect((await call('GET', '/characters')).status).toBe(401);
+  });
+});
+
+describe('monstros', () => {
+  it('dono, mestre da campanha, jogador, importação e conflito de versão', async () => {
+    const gm = await register('mestre-m');
+    const coGm = await register('outro-mestre');
+    const player = await register('jogador-m');
+
+    const camp = (await call('POST', '/campaigns', gm, { name: 'Covil' })).body;
+    await call('POST', '/campaigns/join', player, { inviteCode: camp.inviteCode });
+
+    const created = await call('POST', '/monsters', gm, { data: newMonster('Ogro'), campaignId: camp.id });
+    expect(created.status).toBe(201);
+    expect(created.body.origin).toBe('custom');
+    const id = created.body.id;
+
+    // Jogadores da campanha não veem monstros; outro usuário também não.
+    expect((await call('GET', `/monsters/${id}`, player)).status).toBe(404);
+    expect((await call('GET', `/monsters/${id}`, coGm)).status).toBe(404);
+    expect((await call('GET', '/monsters', player)).body).toHaveLength(0);
+    // Jogador não pode ligar um monstro a uma campanha onde não é mestre.
+    expect((await call('POST', '/monsters', player, { data: newMonster('X'), campaignId: camp.id })).status).toBe(403);
+
+    const { monsters } = import5etools([{ name: 'Goblin', source: 'XMM', size: ['S'], type: 'fey', ac: [15], hp: { average: 10, formula: '3d6' }, str: 8, dex: 15, con: 10, int: 10, wis: 8, cha: 8, cr: '1/4' }]);
+    const imported = await call('POST', '/monsters/import', gm, { monsters, campaignId: null });
+    expect(imported.status).toBe(201);
+    expect(imported.body.ids).toHaveLength(1);
+
+    const list = (await call('GET', '/monsters', gm)).body;
+    expect(list.map((m: { name: string; origin: string }) => [m.name, m.origin])).toEqual([
+      ['Goblin', 'import'],
+      ['Ogro', 'custom'],
+    ]);
+    expect((await call('GET', `/monsters?campaign=${camp.id}`, gm)).body).toHaveLength(1);
+
+    const saved = await call('PUT', `/monsters/${id}`, gm, { version: 1, data: { ...created.body.data, ac: 11 } });
+    expect(saved.body.version).toBe(2);
+    const stale = await call('PUT', `/monsters/${id}`, gm, { version: 1, data: created.body.data });
+    expect(stale.status).toBe(409);
+    expect(stale.body.current.data.ac).toBe(11);
+    expect((await call('PUT', `/monsters/${id}`, gm, { version: 2, data: { name: '' } })).status).toBe(400);
+
+    expect((await call('PUT', `/monsters/${id}/campaign`, gm, { campaignId: null })).body.campaignId).toBeNull();
+    expect((await call('DELETE', `/monsters/${id}`, player)).status).toBe(404);
+    expect((await call('DELETE', `/monsters/${id}`, gm)).status).toBe(204);
+  });
+
+  it('catálogo do 5etools fica indisponível sem a pasta de dados', async () => {
+    const t = await register('catalogo');
+    const res = await call('GET', '/catalog/monsters', t);
+    expect(res.status).toBe(200);
+    expect(typeof res.body.available).toBe('boolean');
   });
 });

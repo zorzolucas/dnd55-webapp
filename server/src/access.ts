@@ -27,3 +27,16 @@ export async function campaignRole(db: Db, campaignId: string, userId: string): 
   );
   return row?.role ?? null;
 }
+
+// Monstros são do mestre: o dono edita tudo; se estiver numa campanha, os
+// mestres dela também editam (para usar no combate). Jogadores não veem.
+export async function monsterAccess(db: Db, monsterId: string, userId: string): Promise<'owner' | 'edit' | null> {
+  const row = await db.get<{ owner_id: string; campaign_id: string | null }>(
+    'SELECT owner_id, campaign_id FROM monsters WHERE id = ?',
+    monsterId,
+  );
+  if (!row) return null;
+  if (row.owner_id === userId) return 'owner';
+  if (row.campaign_id && (await campaignRole(db, row.campaign_id, userId)) === 'gm') return 'edit';
+  return null;
+}

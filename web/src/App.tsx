@@ -5,12 +5,18 @@ import { CampaignPage } from './pages/CampaignPage';
 import { CharacterPage } from './pages/CharacterPage';
 import { CreateCharacterPage } from './pages/CreateCharacterPage';
 import { HomePage } from './pages/HomePage';
+import { ImportMonstersPage } from './pages/ImportMonstersPage';
 import { LoginPage } from './pages/LoginPage';
+import { MonsterPage } from './pages/MonsterPage';
+import { MonstersPage } from './pages/MonstersPage';
 import { SharedCharacterPage } from './pages/SharedCharacterPage';
 
 function crumb(path: string): string | null {
   if (path === '/personagens/novo') return 'Nova ficha';
   if (path.startsWith('/personagens/')) return 'Ficha';
+  if (path === '/monstros') return 'Bestiário';
+  if (path === '/monstros/importar') return 'Importar monstros';
+  if (path.startsWith('/monstros/')) return 'Monstro';
   if (path.startsWith('/campanhas/')) return 'Campanha';
   if (path.startsWith('/s/')) return 'Ficha compartilhada';
   return null;
@@ -39,6 +45,7 @@ export function App() {
         </div>
         {user && (
           <nav>
+            <Link to="/monstros">Bestiário</Link>
             <span className="muted small">{user.displayName}</span>
             <button className="link" onClick={logout}>
               Sair
@@ -55,6 +62,9 @@ export function App() {
               <Route path="/personagens/novo" element={<CreateCharacterPage />} />
               <Route path="/personagens/:id" element={<CharacterPage />} />
               <Route path="/campanhas/:id" element={<CampaignPage />} />
+              <Route path="/monstros" element={<MonstersPage />} />
+              <Route path="/monstros/importar" element={<ImportMonstersPage />} />
+              <Route path="/monstros/:id" element={<MonsterPage />} />
               <Route path="*" element={<Navigate to="/" />} />
             </>
           ) : (

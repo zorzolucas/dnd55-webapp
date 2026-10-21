@@ -78,9 +78,14 @@ export function HomePage() {
           <span className="eyebrow accent">Taverna</span>
           <h1>Olá, {user!.displayName}</h1>
         </div>
-        <Link className="button primary" to="/personagens/novo">
-          + Nova ficha
-        </Link>
+        <div className="row">
+          <Link className="button" to="/monstros">
+            Bestiário
+          </Link>
+          <Link className="button primary" to="/personagens/novo">
+            + Nova ficha
+          </Link>
+        </div>
       </div>
       <div className="home">
         <section className="card">

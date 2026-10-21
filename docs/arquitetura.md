@@ -30,6 +30,7 @@ permissões ficam em tabelas normais.
 | `campaign_members` | quem está na campanha e com qual papel (`gm` ou `player`) |
 | `characters` | ficha: dono, documento JSON, `version`, token de link público |
 | `campaign_characters` | em quais campanhas cada ficha aparece |
+| `monsters` | statblock 5.5e: dono, campanha opcional, origem (`custom` ou `import`), documento JSON, `version` |
 
 ### Permissões
 
@@ -37,6 +38,21 @@ permissões ficam em tabelas normais.
 - Mestre de uma campanha onde a ficha está: edita (PV, condições etc.).
 - Outros membros da campanha: só leitura.
 - Link público (`/s/:token`): só leitura, sem login, revogável.
+
+### Monstros
+
+- Schema em `shared/src/monster.ts` (`monsterSchema`); valores derivados (proficiência e
+  XP pelo ND, salvaguardas, iniciativa, percepção passiva) em `deriveMonster`, que a
+  iniciativa/combate vai reaproveitar.
+- Dono edita tudo; se o monstro estiver numa campanha, os mestres dela também editam.
+  Jogadores não veem monstros.
+- Importação: `import5etools` (em `shared`) converte o JSON do 5etools no navegador,
+  mostrando prévia; o servidor recebe os monstros já validados em lotes de 50.
+- Catálogo opcional do 5etools (`/api/catalog/monsters`): lê `data/5etools/bestiary`
+  (baixado com `npm run dados:5etools`, fora do git) ou, se `FIVETOOLS_URL` estiver
+  definido, a pasta `data` de um espelho do 5etools. Sem nenhum dos dois, a aba some.
+- Textos das ações aceitam bônus de ataque e dados ("Jogada de Ataque: +4", "1d6 + 2"),
+  que a ficha torna roláveis.
 
 ### Concorrência
 
@@ -46,9 +62,6 @@ alterações. Sem alterações locais, a ficha aberta busca atualizações a cad
 
 ## Próximas etapas (já previstas no modelo)
 
-- `monsters`: dono, campanha opcional, documento JSON (statblock 5.5e) e origem
-  (`custom` ou `import`). A importação converte formatos externos para o mesmo
-  schema, reaproveitando `abilityModifier` e afins de `shared`.
 - `encounters` (campanha, rodada, turno atual) e `combatants` (referência a
   personagem ou monstro, iniciativa, PV de combate, condições). PV de
   personagens continuam na ficha, para que dano no combate apareça na ficha.

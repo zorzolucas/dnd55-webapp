@@ -1,7 +1,7 @@
 # Taverna 5.5e
 
 Webapp para mestres e jogadores de D&D 5.5e (regras 2024) criarem e compartilharem
-fichas de personagem. Fichas de monstros e controle de iniciativa/combate vêm a seguir.
+fichas de personagem e de monstros. Controle de iniciativa/combate vem a seguir.
 
 ## Rodando
 
@@ -48,6 +48,11 @@ Para testar o build localmente: `vercel build`; para rodar os dois serviços jun
   moedas, traços e história.
 - Campanhas com código de convite; mestre edita as fichas da campanha, jogadores veem.
 - Link público só leitura, revogável.
+- Bestiário do mestre: monstros no formato do statblock 2024, com editor, prévia ao vivo
+  e rolagem de ataques, dano, salvaguardas e PV. Monstros podem ficar numa campanha
+  (só os mestres veem).
+- Importação de monstros do 5etools: colar o JSON ou enviar arquivos; com
+  `npm run dados:5etools` (ou `FIVETOOLS_URL` no servidor) aparece também um catálogo por livro.
 
 Detalhes em [docs/arquitetura.md](docs/arquitetura.md) e
 [docs/criacao-de-ficha.md](docs/criacao-de-ficha.md).

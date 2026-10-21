@@ -4,7 +4,9 @@ import { authenticate } from './auth';
 import type { Db } from './db';
 import { authRoutes } from './routes/auth';
 import { campaignRoutes } from './routes/campaigns';
+import { catalogRoutes } from './routes/catalog';
 import { characterRoutes } from './routes/characters';
+import { monsterRoutes } from './routes/monsters';
 
 export function createApp(db: Db) {
   const app = express();
@@ -12,6 +14,8 @@ export function createApp(db: Db) {
   app.use('/api', authenticate(db));
   app.use('/api/auth', authRoutes(db));
   app.use('/api/campaigns', campaignRoutes(db));
+  app.use('/api/monsters', monsterRoutes(db));
+  app.use('/api/catalog', catalogRoutes());
   app.use('/api', characterRoutes(db));
   app.use('/api', (_req, res) => void res.status(404).json({ error: 'Rota não encontrada.' }));
 
