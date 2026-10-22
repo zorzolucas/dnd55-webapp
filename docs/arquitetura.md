@@ -51,6 +51,30 @@ não muda depois de criada (o servidor ignora a troca no `PUT`).
   - na ficha: exaustão 2014 (efeitos por nível, deslocamento pela metade no 2 e zero no 5,
     sem −2 no d20), "Raça" e "Inspiração", sem coluna de maestria.
 
+## Idioma: português e inglês
+
+O seletor PT/EN do topo (`web/src/lib/i18n.tsx`, salvo no navegador em `dnd55.locale`) troca
+a interface e os nomes de jogo na hora de mostrar; nada do que está gravado muda.
+
+- Interface: o texto em português é a própria chave (`t('Bestiário')`, com `{nome}` para
+  valores); `web/src/i18n/en.ts` tem a versão em inglês. Constantes de módulo usam `tk()` e
+  passam por `t()` ao aparecer. `en.test.ts` confere que toda chave tem tradução com os
+  mesmos `{placeholders}`, inclusive as constantes de `shared` (condições, tipos de criatura,
+  dificuldades, mensagens do servidor).
+- Nomes de jogo: `term(nome, tipo)` usa o glossário de `shared/src/glossary.ts`. Em PT, o
+  nome em inglês do 5etools vira o oficial brasileiro (Fireball → Bola de Fogo); em EN, um
+  nome que o app gravou em português volta ao original (Guerreiro → Fighter). Sem entrada no
+  glossário, fica como está (nomes próprios: Strahd, Tasha, Mordenkainen). Também entende
+  "Goblin 2", "+1", parênteses e "Classe: Nome". `terms()` faz o mesmo em listas
+  ("Fogo, Veneno; Envenenado") e `spellMeta()`/`itemNotes()` traduzem os campos de magia e
+  item que o catálogo grava em português.
+- Glossário: termos do app (vocabulário Galápagos), o módulo PT-BR do Foundry VTT
+  (`shared/src/glossary/foundry-pt.ts`, só nomes, licença MIT, que segue os livros da
+  Galápagos) e entradas próprias para conteúdo 2024 que ainda não tem edição brasileira
+  (talentos, maestrias, características). As do app têm prioridade.
+- Não são traduzidos: descrições longas (texto do 5etools e o que o jogador escreve) e o
+  registro do combate fica gravado em português, traduzido na tela por padrão de frase.
+
 ## Modelo de dados
 
 Documentos de jogo ficam em colunas JSON versionadas (`schemaVersion`); relações e

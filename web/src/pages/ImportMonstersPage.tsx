@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   MONSTER_IMPORT_BATCH,
+  SIZE_NAMES,
   import5etools,
-  sizeLabel,
   type CampaignDto,
   type CatalogSources,
   type ImportResult,
@@ -12,6 +12,14 @@ import { MonsterStatblock } from '../components/MonsterStatblock';
 import { SectionHead } from '../components/ui';
 import { api } from '../lib/api';
 import { useEdition } from '../lib/edition';
+import { t, term, terms } from '../lib/i18n';
+
+// Mensagens da conversão (shared/import5etools) no idioma da tela.
+const COPY_ERROR = /^copia "(.+)" \((.+)\), que não está no arquivo\.$/;
+function importMsg(s: string) {
+  const m = COPY_ERROR.exec(s);
+  return m ? t('copia "{name}" ({source}), que não está no arquivo.', { name: m[1], source: m[2] }) : t(s);
+}
 
 type Mode = 'paste' | 'catalog';
 
@@ -56,7 +64,7 @@ export function ImportMonstersPage() {
     try {
       show(JSON.parse(raw), true);
     } catch {
-      setError('Não é um JSON válido. Copie o JSON do monstro no 5etools (ou envie o arquivo do bestiário).');
+      setError(t('Não é um JSON válido. Copie o JSON do monstro no 5etools (ou envie o arquivo do bestiário).'));
       setResult(null);
     }
   }
@@ -73,7 +81,7 @@ export function ImportMonstersPage() {
       }
       show(all, true);
     } catch {
-      setError('Um dos arquivos não é um JSON válido.');
+      setError(t('Um dos arquivos não é um JSON válido.'));
     }
   }
 
@@ -81,7 +89,7 @@ export function ImportMonstersPage() {
     setBook(id);
     setResult(null);
     if (!id) return;
-    setBusy('Carregando livro…');
+    setBusy(t('Carregando livro…'));
     try {
       show(await api('GET', `/catalog/monsters/${encodeURIComponent(id)}`), false);
     } catch (e) {
@@ -93,7 +101,9 @@ export function ImportMonstersPage() {
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return (result?.monsters ?? []).map((m, i) => ({ m, i })).filter(({ m }) => !q || m.name.toLowerCase().includes(q));
+    return (result?.monsters ?? [])
+      .map((m, i) => ({ m, i }))
+      .filter(({ m }) => !q || `${m.name} ${term(m.name, 'monster')}`.toLowerCase().includes(q));
   }, [result, query]);
 
   function toggle(i: number, on: boolean) {
@@ -109,7 +119,12 @@ export function ImportMonstersPage() {
     const ids: string[] = [];
     try {
       for (let start = 0; start < list.length; start += MONSTER_IMPORT_BATCH) {
-        setBusy(`Importando ${Math.min(start + MONSTER_IMPORT_BATCH, list.length)} de ${list.length}…`);
+        setBusy(
+          t('Importando {n} de {total}…', {
+            n: Math.min(start + MONSTER_IMPORT_BATCH, list.length),
+            total: list.length,
+          }),
+        );
         const res = await api<{ ids: string[] }>('POST', '/monsters/import', {
           monsters: list.slice(start, start + MONSTER_IMPORT_BATCH),
           campaignId: campaignId || null,
@@ -118,7 +133,7 @@ export function ImportMonstersPage() {
       }
       navigate(ids.length === 1 ? `/monstros/${ids[0]}` : '/monstros');
     } catch (e) {
-      setError(`${(e as Error).message}${ids.length ? ` (${ids.length} já foram importados)` : ''}`);
+      setError(`${(e as Error).message}${ids.length ? ` (${t('{n} já foram importados', { n: ids.length })})` : ''}`);
     } finally {
       setBusy('');
     }
@@ -128,24 +143,26 @@ export function ImportMonstersPage() {
     <>
       <div className="page-head">
         <div>
-          <span className="eyebrow accent">Bestiário</span>
-          <h1>Importar monstros</h1>
+          <span className="eyebrow accent">{t('Bestiário')}</span>
+          <h1>{t('Importar monstros')}</h1>
           <p className="muted">
-            Formato JSON do 5etools: um monstro, uma lista ou um arquivo de bestiário. Os textos ficam no idioma original.
+            {t(
+              'Formato JSON do 5etools: um monstro, uma lista ou um arquivo de bestiário. Os textos ficam no idioma original.',
+            )}
           </p>
         </div>
         <Link className="button" to="/monstros">
-          Voltar ao bestiário
+          {t('Voltar ao bestiário')}
         </Link>
       </div>
 
       <div className="tabs">
         <button className={mode === 'paste' ? 'active' : ''} onClick={() => setMode('paste')}>
-          Colar ou enviar arquivo
+          {t('Colar ou enviar arquivo')}
         </button>
         {catalog?.available && (
           <button className={mode === 'catalog' ? 'active' : ''} onClick={() => setMode('catalog')}>
-            Catálogo 5etools
+            {t('Catálogo 5etools')}
           </button>
         )}
       </div>
@@ -161,25 +178,26 @@ export function ImportMonstersPage() {
           />
           <div className="row wrap">
             <button className="primary" disabled={!text.trim()} onClick={() => parseText(text)}>
-              Ler JSON
+              {t('Ler JSON')}
             </button>
-            <span className="muted small">ou</span>
+            <span className="muted small">{t('ou')}</span>
             <label className="button file-button">
-              Enviar arquivos .json
+              {t('Enviar arquivos .json')}
               <input type="file" accept=".json,application/json" multiple onChange={(e) => onFiles(e.target.files)} />
             </label>
           </div>
           <p className="muted small">
-            No 5e.tools, abra o monstro e use a opção de ver/copiar o JSON da ficha. Arquivos de homebrew no mesmo formato também
-            funcionam.
+            {t(
+              'No 5e.tools, abra o monstro e use a opção de ver/copiar o JSON da ficha. Arquivos de homebrew no mesmo formato também funcionam.',
+            )}
           </p>
         </section>
       ) : (
         <section className="card">
           <label className="field">
-            <span className="field-label">Livro</span>
+            <span className="field-label">{t('Livro')}</span>
             <select value={book} onChange={(e) => loadBook(e.target.value)}>
-              <option value="">Escolha um livro…</option>
+              <option value="">{t('Escolha um livro…')}</option>
               {catalog!.sources.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.id}
@@ -198,38 +216,47 @@ export function ImportMonstersPage() {
           <section className="card">
             <SectionHead
               icon="📥"
-              title={`${result.monsters.length} monstros encontrados`}
-              hint={`${selected.size} selecionados${result.errors.length ? ` · ${result.errors.length} com erro` : ''}`}
+              title={t('{n} monstros encontrados', { n: result.monsters.length })}
+              hint={`${t('{n} selecionados', { n: selected.size })}${result.errors.length ? ` · ${t('{n} com erro', { n: result.errors.length })}` : ''}`}
             />
             {edition === '55' && (
-            <label className="row small">
-              <input
-                type="checkbox"
-                checked={adjust}
-                onChange={(e) => {
-                  setAdjust(e.target.checked);
-                  if (input !== null) setResult(convert(input, e.target.checked));
-                }}
-              />
-              <span>
-                Ajustar monstros pré-5.5 para personagens 5.5: ND 5 a 10 ganham +1 em ataques, CDs e dano; ND 11 a 16, +3 em
-                ataques e CDs e um dado extra de dano.
-                {adjust && ` ${result.adjusted} ${result.adjusted === 1 ? 'ajustado' : 'ajustados'}.`}
-              </span>
-            </label>
+              <label className="row small">
+                <input
+                  type="checkbox"
+                  checked={adjust}
+                  onChange={(e) => {
+                    setAdjust(e.target.checked);
+                    if (input !== null) setResult(convert(input, e.target.checked));
+                  }}
+                />
+                <span>
+                  {t(
+                    'Ajustar monstros pré-5.5 para personagens 5.5: ND 5 a 10 ganham +1 em ataques, CDs e dano; ND 11 a 16, +3 em ataques e CDs e um dado extra de dano.',
+                  )}
+                  {adjust &&
+                    ` ${t(result.adjusted === 1 ? '{n} ajustado.' : '{n} ajustados.', { n: result.adjusted })}`}
+                </span>
+              </label>
             )}
             {result.errors.map((e, i) => (
               <p key={i} className="error small">
                 {e.name && <strong>{e.name}: </strong>}
-                {e.error}
+                {importMsg(e.error)}
               </p>
             ))}
             {result.monsters.length > 0 && (
               <>
                 <div className="row wrap">
-                  <input className="grow" placeholder="Filtrar por nome" value={query} onChange={(e) => setQuery(e.target.value)} />
-                  <button onClick={() => setSelected(new Set([...selected, ...visible.map((v) => v.i)]))}>Marcar visíveis</button>
-                  <button onClick={() => setSelected(new Set())}>Limpar</button>
+                  <input
+                    className="grow"
+                    placeholder={t('Filtrar por nome')}
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
+                  <button onClick={() => setSelected(new Set([...selected, ...visible.map((v) => v.i)]))}>
+                    {t('Marcar visíveis')}
+                  </button>
+                  <button onClick={() => setSelected(new Set())}>{t('Limpar')}</button>
                 </div>
                 <ul className="import-list">
                   {visible.slice(0, 300).map(({ m, i }) => {
@@ -238,14 +265,15 @@ export function ImportMonstersPage() {
                       <li key={i} className={preview === i ? 'on' : ''}>
                         <input type="checkbox" checked={selected.has(i)} onChange={(e) => toggle(i, e.target.checked)} />
                         <button className="ghost grow" onClick={() => setPreview(i)}>
-                          <strong>{m.name}</strong>
+                          <strong>{term(m.name, 'monster')}</strong>
                           <span className="muted small">
-                            {sizeLabel(m)} {m.type} · ND {m.cr}
+                            {m.size.map((x) => t(SIZE_NAMES[x])).join(` ${t('ou')} `)}{' '}
+                            {t('{type} · ND {cr}', { type: terms(m.type), cr: m.cr })}
                             {m.origin.source && ` · ${m.origin.source}`}
                           </span>
                           {warns.map((w, j) => (
                             <span key={j} className="small gold-text">
-                              {w.warning}
+                              {importMsg(w.warning)}
                             </span>
                           ))}
                         </button>
@@ -253,18 +281,20 @@ export function ImportMonstersPage() {
                     );
                   })}
                 </ul>
-                {visible.length > 300 && <p className="muted small">Mostrando 300 de {visible.length}; use o filtro.</p>}
+                {visible.length > 300 && (
+                  <p className="muted small">{t('Mostrando 300 de {n}; use o filtro.', { n: visible.length })}</p>
+                )}
                 <div className="row wrap import-actions">
                   <select value={campaignId} onChange={(e) => setCampaignId(e.target.value)}>
-                    <option value="">Sem campanha</option>
+                    <option value="">{t('Sem campanha')}</option>
                     {campaigns.map((c) => (
                       <option key={c.id} value={c.id}>
-                        Campanha: {c.name}
+                        {t('Campanha: {name}', { name: c.name })}
                       </option>
                     ))}
                   </select>
                   <button className="primary" disabled={!selected.size || !!busy} onClick={doImport}>
-                    Importar {selected.size} {selected.size === 1 ? 'monstro' : 'monstros'}
+                    {t(selected.size === 1 ? 'Importar {n} monstro' : 'Importar {n} monstros', { n: selected.size })}
                   </button>
                 </div>
               </>
@@ -272,7 +302,7 @@ export function ImportMonstersPage() {
           </section>
           {preview !== null && result.monsters[preview] && (
             <aside className="import-preview">
-              <span className="eyebrow">Prévia</span>
+              <span className="eyebrow">{t('Prévia')}</span>
               <MonsterStatblock monster={result.monsters[preview]} />
             </aside>
           )}

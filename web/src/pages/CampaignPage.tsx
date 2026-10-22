@@ -7,8 +7,13 @@ import { useAuth } from '../lib/auth';
 import { EditionTag, useFollowEdition } from '../lib/edition';
 import { CharacterList } from './HomePage';
 import { MonsterList } from './MonstersPage';
+import { t, tk } from '../lib/i18n';
 
-const ENCOUNTER_STATUS = { preparing: 'Em preparação', active: 'Em andamento', ended: 'Encerrado' } as const;
+const ENCOUNTER_STATUS = {
+  preparing: tk('Em preparação'),
+  active: tk('Em andamento'),
+  ended: tk('Encerrado'),
+} as const;
 
 export function CampaignPage() {
   const { id } = useParams();
@@ -33,13 +38,13 @@ export function CampaignPage() {
   useFollowEdition(campaign?.edition);
 
   if (error) return <p className="error center">{error}</p>;
-  if (!campaign) return <p className="center muted">Carregando…</p>;
+  if (!campaign) return <p className="center muted">{t('Carregando…')}</p>;
   const isGm = campaign.role === 'gm';
 
   async function createEncounter(e: React.FormEvent) {
     e.preventDefault();
     const enc = await api<EncounterDto>('POST', `/campaigns/${id}/encounters`, {
-      name: encounterName.trim() || `Combate ${encounters.length + 1}`,
+      name: encounterName.trim() || t('Combate {n}', { n: encounters.length + 1 }),
     });
     navigate(`/combates/${enc.id}`);
   }
@@ -55,32 +60,32 @@ export function CampaignPage() {
     <>
       <div className="page-head">
         <div>
-          <span className="eyebrow accent">{isGm ? 'Você é o mestre' : 'Campanha'}</span>
+          <span className="eyebrow accent">{isGm ? t('Você é o mestre') : t('Campanha')}</span>
           <h1>{campaign.name}</h1>
           <EditionTag edition={campaign.edition} />
           {campaign.description && <p className="muted">{campaign.description}</p>}
         </div>
         {isGm && (
           <div className="invite-box">
-            <span className="eyebrow">Código de convite</span>
+            <span className="eyebrow">{t('Código de convite')}</span>
             <code className="invite">{campaign.inviteCode}</code>
-            <span className="muted small">Passe para os jogadores entrarem.</span>
+            <span className="muted small">{t('Passe para os jogadores entrarem.')}</span>
           </div>
         )}
       </div>
       {!isGm &&
         active.map((e) => (
           <Link key={e.id} to={`/combates/${e.id}`} className="turn-banner link-banner">
-            <span className="eyebrow">Combate em andamento · rodada {e.round}</span>
+            <span className="eyebrow">{t('Combate em andamento · rodada {round}', { round: e.round })}</span>
             <strong>{e.name}</strong>
-            <span className="small">Entrar →</span>
+            <span className="small">{t('Entrar →')}</span>
           </Link>
         ))}
       <div className="home">
         <section className="card">
           {isGm && (
             <>
-              <h2>Combates</h2>
+              <h2>{t('Combates')}</h2>
               {encounters.length ? (
                 <ul className="list">
                   {encounters.map((e) => (
@@ -88,51 +93,58 @@ export function CampaignPage() {
                       <Link to={`/combates/${e.id}`}>
                         <strong>{e.name}</strong>
                         <span className="muted small">
-                          {ENCOUNTER_STATUS[e.status]}
-                          {e.status === 'active' && ` · rodada ${e.round}`} · {e.combatants} combatentes
+                          {t(ENCOUNTER_STATUS[e.status])}
+                          {e.status === 'active' && ` · ${t('rodada {round}', { round: e.round })}`} ·{' '}
+                          {t(e.combatants === 1 ? '{n} combatente' : '{n} combatentes', { n: e.combatants })}
                         </span>
                       </Link>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <div className="empty-state">Nenhum combate ainda.</div>
+                <div className="empty-state">{t('Nenhum combate ainda.')}</div>
               )}
               <form className="row new-encounter" onSubmit={createEncounter}>
                 <input
                   className="grow"
-                  placeholder="Nome do combate (ex.: Emboscada na ponte)"
+                  placeholder={t('Nome do combate (ex.: Emboscada na ponte)')}
                   value={encounterName}
                   maxLength={80}
                   onChange={(e) => setEncounterName(e.target.value)}
                 />
-                <button className="primary">+ Novo combate</button>
+                <button className="primary">{t('+ Novo combate')}</button>
               </form>
               <p className="muted small">
-                O combate já começa com as fichas da campanha; depois é só adicionar os monstros. Ou{' '}
-                <Link to={`/encontros/gerar?campanha=${id}`}>gere um encontro</Link> pela dificuldade.
+                {t('O combate já começa com as fichas da campanha; depois é só adicionar os monstros. Ou')}{' '}
+                <Link to={`/encontros/gerar?campanha=${id}`}>{t('gere um encontro')}</Link> {t('pela dificuldade.')}
               </p>
             </>
           )}
-          <h2>Fichas na campanha</h2>
+          <h2>{t('Fichas na campanha')}</h2>
           <CharacterList items={campaign.characters} />
           <p className="muted small">
-            Para incluir uma ficha ({campaign.edition === '2014' ? '5e 2014' : '5.5'}, como a campanha), abra-a e marque esta campanha em “Compartilhar”. O mestre pode editar as fichas da
-            campanha; os demais jogadores só visualizam.
+            {t(
+              'Para incluir uma ficha ({edition}, como a campanha), abra-a e marque esta campanha em “Compartilhar”. O mestre pode editar as fichas da campanha; os demais jogadores só visualizam.',
+              {
+                edition: campaign.edition === '2014' ? '5e 2014' : '5.5',
+              },
+            )}
           </p>
           {isGm && (
             <>
               <div className="row between">
-                <h2>Monstros da campanha</h2>
-                <Link to="/monstros">Bestiário</Link>
+                <h2>{t('Monstros da campanha')}</h2>
+                <Link to="/monstros">{t('Bestiário')}</Link>
               </div>
               <MonsterList items={monsters} campaigns={[campaign]} />
-              <p className="muted small">Só os mestres veem os monstros. Ligue um monstro à campanha na ficha dele.</p>
+              <p className="muted small">
+                {t('Só os mestres veem os monstros. Ligue um monstro à campanha na ficha dele.')}
+              </p>
             </>
           )}
         </section>
         <section className="card">
-          <h2>Membros</h2>
+          <h2>{t('Membros')}</h2>
           <ul className="list">
             {campaign.members.map((m) => (
               <li key={m.userId} className="row between">
@@ -141,13 +153,13 @@ export function CampaignPage() {
                   <span>
                     {m.displayName}{' '}
                     <span className={`tag ${m.role === 'gm' ? 'gold' : ''}`}>
-                      {m.role === 'gm' ? 'mestre' : 'jogador'}
+                      {m.role === 'gm' ? t('mestre') : t('jogador')}
                     </span>
                   </span>
                 </span>
                 {m.role !== 'gm' && (isGm || m.userId === user!.id) && (
                   <button className="link" onClick={() => remove(m.userId)}>
-                    {m.userId === user!.id ? 'Sair' : 'Remover'}
+                    {m.userId === user!.id ? t('Sair') : t('Remover')}
                   </button>
                 )}
               </li>

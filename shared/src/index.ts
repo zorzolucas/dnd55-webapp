@@ -15,3 +15,4 @@ export * from './market';
 export * from './proficiencies';
 export * from './featChoices';
 export * from './monsterCatalog';
+export * from './glossary';

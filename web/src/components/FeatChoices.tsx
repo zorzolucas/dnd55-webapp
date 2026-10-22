@@ -12,6 +12,7 @@ import {
   type SpellGrantOption,
 } from '@dnd55/shared';
 import { CatalogList } from './CatalogList';
+import { circle, spellMeta, t, term } from '../lib/i18n';
 
 // Escolhas próprias de um talento ou espécie: opção (Magic Initiate: Cleric, Druid
 // ou Wizard; linhagem), atributo de conjuração, magias de cada escolha e aumentos
@@ -30,18 +31,25 @@ interface Props {
   optionLabel?: string;
 }
 
-const optionName = (n: string) => n.replace(/ Spells$/, '') || 'Opção';
+const optionName = (n: string) => term(n.replace(/ Spells$/, '')) || t('Opção');
+const or = () => ` ${t('ou')} `;
 
 function choiceLabel(c: SpellGrantChoice): string {
-  const lv = c.levels.length ? c.levels.map((l) => (l === 0 ? 'truque' : `${l}º círculo`)).join(' ou ') : 'magia';
-  const list = c.classes.length ? ` da lista de ${c.classes.map((x) => x[0].toUpperCase() + x.slice(1)).join(' ou ')}` : '';
-  return `${c.count} × ${lv}${list}`;
+  const lv = c.levels.length ? c.levels.map((l) => circle(l).toLowerCase()).join(or()) : t('magia');
+  const classes = c.classes.map((x) => term(x[0].toUpperCase() + x.slice(1))).join(or());
+  return c.classes.length
+    ? t('{count} × {level} da lista de {classes}', { count: c.count, level: lv, classes })
+    : `${c.count} × ${lv}`;
 }
 
 function altLabel(a: AbilityGrant): string {
-  const fixed = Object.entries(a.fixed).map(([k, v]) => `+${v} ${ABILITY_ABBR[k as keyof typeof ABILITY_ABBR]}`);
-  const ch = a.choose ? `+${a.choose.amount} em ${a.choose.count === 1 ? 'um atributo' : `${a.choose.count} atributos`}` : '';
-  return [...fixed, ch].filter(Boolean).join(' e ');
+  const fixed = Object.entries(a.fixed).map(([k, v]) => `+${v} ${t(ABILITY_ABBR[k as keyof typeof ABILITY_ABBR])}`);
+  const ch = a.choose
+    ? a.choose.count === 1
+      ? t('+{amount} em um atributo', { amount: a.choose.amount })
+      : t('+{amount} em {count} atributos', { amount: a.choose.amount, count: a.choose.count })
+    : '';
+  return [...fixed, ch].filter(Boolean).join(` ${t('e')} `);
 }
 
 export function FeatChoices({
@@ -54,7 +62,7 @@ export function FeatChoices({
   books,
   level,
   lockedOption,
-  optionLabel = 'Opção',
+  optionLabel,
 }: Props) {
   const opt = grantOption(spells, state);
   const ab = resolveAbilityGrant(abilities, state);
@@ -66,7 +74,7 @@ export function FeatChoices({
     <div className="feat-choices">
       {!!abilities?.length && (
         <>
-          <span className="field-label">Aumento de atributo (máx. {ab.max})</span>
+          <span className="field-label">{t('Aumento de atributo (máx. {max})', { max: ab.max })}</span>
           {abilities.length > 1 && (
             <div className="pills">
               {abilities.map((a, i) => (
@@ -94,7 +102,7 @@ export function FeatChoices({
                       onChange({ ...state, abilities: on ? ab.chosen.filter((x) => x !== a) : [...ab.chosen, a] })
                     }
                   >
-                    {ABILITY_NAMES[a]}
+                    {t(ABILITY_NAMES[a])}
                   </button>
                 );
               })}
@@ -107,7 +115,7 @@ export function FeatChoices({
         <>
           {spells.length > 1 && (
             <>
-              <span className="field-label">{optionLabel}</span>
+              <span className="field-label">{optionLabel ?? t('Opção')}</span>
               <div className="pills">
                 {spells.map((o, i) => (
                   <button
@@ -124,11 +132,15 @@ export function FeatChoices({
           )}
           {opt && opt.abilityChoice.length > 0 && (
             <>
-              <span className="field-label">Atributo de conjuração</span>
+              <span className="field-label">{t('Atributo de conjuração')}</span>
               <div className="pills">
                 {opt.abilityChoice.map((a) => (
-                  <button key={a} className={`pill ${state.ability === a ? 'on' : ''}`} onClick={() => onChange({ ...state, ability: a })}>
-                    {ABILITY_NAMES[a]}
+                  <button
+                    key={a}
+                    className={`pill ${state.ability === a ? 'on' : ''}`}
+                    onClick={() => onChange({ ...state, ability: a })}
+                  >
+                    {t(ABILITY_NAMES[a])}
                   </button>
                 ))}
               </div>
@@ -136,9 +148,15 @@ export function FeatChoices({
           )}
           {opt && opt.fixed.length > 0 && (
             <p className="muted small">
-              Magias:{' '}
+              {t('Magias:')}{' '}
               {opt.fixed
-                .map((f) => `${f.name.replace(/\b\w/g, (c) => c.toUpperCase())} (nível ${f.atLevel}${f.note ? `, ${f.note}` : ''})`)
+                .map(
+                  (f) =>
+                    `${term(
+                      f.name.replace(/\b\w/g, (c) => c.toUpperCase()),
+                      'spell',
+                    )} (${t('nível {level}', { level: f.atLevel })}${f.note ? `, ${spellMeta(f.note)}` : ''})`,
+                )
                 .join('; ')}
               .
             </p>
@@ -151,17 +169,17 @@ export function FeatChoices({
               return (
                 <div key={i}>
                   <span className="field-label">
-                    {choiceLabel(c)} ({sel.length}/{c.count}){c.note ? ` · ${c.note}` : ''}
+                    {choiceLabel(c)} ({sel.length}/{c.count}){c.note ? ` · ${spellMeta(c.note)}` : ''}
                   </span>
                   {!spellCatalog ? (
-                    <p className="muted small">Carregando magias…</p>
+                    <p className="muted small">{t('Carregando magias…')}</p>
                   ) : (
                     <CatalogList
                       items={items}
                       books={books}
                       selected={sel}
-                      describe={(s) => `${s.level ? `${s.level}º círculo` : 'Truque'} · ${s.school}`}
-                      details={(s) => [`${s.school} · ${s.castingTime} · ${s.range} · ${s.components} · ${s.duration}`, s.text].join('\n\n')}
+                      describe={(s) => `${circle(s.level)} · ${term(s.school)}`}
+                      details={(s) => spellDetails(s)}
                       disabled={() => sel.length >= c.count}
                       onToggle={(s) => {
                         const k = catalogKey(s);
@@ -173,9 +191,16 @@ export function FeatChoices({
                 </div>
               );
             })}
-          {!opt && <p className="muted small">Escolha uma opção acima.</p>}
+          {!opt && <p className="muted small">{t('Escolha uma opção acima.')}</p>}
         </>
       )}
     </div>
   );
 }
+
+// Texto do botão "ⓘ" de uma magia do catálogo.
+export const spellDetails = (s: CatalogSpell) =>
+  [
+    [term(s.school), spellMeta(s.castingTime), spellMeta(s.range), s.components, spellMeta(s.duration)].join(' · '),
+    s.text,
+  ].join('\n\n');

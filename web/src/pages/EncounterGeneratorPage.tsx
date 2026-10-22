@@ -33,6 +33,7 @@ import {
 import { api } from '../lib/api';
 import { useEdition, useFollowEdition } from '../lib/edition';
 import { addCatalogMonsters, loadMonsterCatalog } from '../lib/monsterCatalog';
+import { num as fmt, t, term } from '../lib/i18n';
 
 type Source = 'bestiary' | 'catalog';
 // Candidatos do catálogo levam este prefixo no id, para não confundir com o bestiário.
@@ -43,7 +44,6 @@ interface PartyRow {
   level: number;
 }
 
-const fmt = (n: number) => n.toLocaleString('pt-BR');
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.trunc(n) || lo));
 
 // Agrupa os níveis das fichas em linhas "3 personagens de nível 4".
@@ -55,7 +55,7 @@ function rowsFromLevels(levels: number[]): PartyRow[] {
 
 const encounterName = (g: GeneratedEncounter) =>
   g.monsters
-    .map((x) => (x.count > 1 ? `${x.count} ${x.monster.name}` : x.monster.name))
+    .map((x) => (x.count > 1 ? `${x.count} ${term(x.monster.name, 'monster')}` : term(x.monster.name, 'monster')))
     .join(', ')
     .slice(0, 80);
 
@@ -118,7 +118,7 @@ export function EncounterGeneratorPage() {
   const levels = party.flatMap((r) => Array.from({ length: r.count }, () => r.level));
   const partyXp = encounterDifficulty(levels, [], edition);
   const budget = partyXp.budget;
-  const hint = (d: GeneratorDifficulty) => (edition === '2014' ? DIFFICULTY_HINT_2014[d] : DIFFICULTY_HINT[d]) ?? '';
+  const hint = (d: GeneratorDifficulty) => t((edition === '2014' ? DIFFICULTY_HINT_2014[d] : DIFFICULTY_HINT[d]) ?? '');
   // Na 2014 "Baixa" não existe: vira Fácil.
   useEffect(() => {
     if (!difficultyLevels(edition).includes(difficulty)) setDifficulty('easy');
@@ -183,7 +183,7 @@ export function EncounterGeneratorPage() {
   }
 
   async function createCombat(g: GeneratedEncounter) {
-    if (!campaignId) return setError('Escolha a campanha onde o combate vai acontecer.');
+    if (!campaignId) return setError(t('Escolha a campanha onde o combate vai acontecer.'));
     setBusy(true);
     setError('');
     try {
@@ -202,20 +202,28 @@ export function EncounterGeneratorPage() {
   }
 
   const q = query.trim().toLowerCase();
-  const matches = q ? candidates.filter((m) => m.name.toLowerCase().includes(q) && !required.includes(m.id)).slice(0, 8) : [];
-  const toggleType = (t: CreatureType) => setTypes(types.includes(t) ? types.filter((x) => x !== t) : [...types, t]);
-  const toggleEnv = (e: string) => setEnvironments(environments.includes(e) ? environments.filter((x) => x !== e) : [...environments, e]);
-  const sourceName = source === 'catalog' ? 'catálogo do 5etools' : 'bestiário';
+  const matches = q
+    ? candidates
+        .filter((m) => `${m.name} ${term(m.name, 'monster')}`.toLowerCase().includes(q) && !required.includes(m.id))
+        .slice(0, 8)
+    : [];
+  const toggleType = (k: CreatureType) => setTypes(types.includes(k) ? types.filter((x) => x !== k) : [...types, k]);
+  const toggleEnv = (e: string) =>
+    setEnvironments(environments.includes(e) ? environments.filter((x) => x !== e) : [...environments, e]);
+  const sourceName = source === 'catalog' ? t('catálogo do 5etools') : t('bestiário');
 
   return (
     <>
       <div className="page-head">
         <div>
-          <span className="eyebrow accent">Mestre</span>
-          <h1>Gerar encontro</h1>
+          <span className="eyebrow accent">{t('Mestre')}</span>
+          <h1>{t('Gerar encontro')}</h1>
           <p className="muted">
-            Diga quem vai lutar e o quanto deve doer; o gerador monta opções pelo{' '}
-            {edition === '2014' ? 'XP ajustado do DMG 2014 (com o multiplicador pela quantidade de monstros)' : 'orçamento de XP de 2024'}.
+            {edition === '2014'
+              ? t(
+                  'Diga quem vai lutar e o quanto deve doer; o gerador monta opções pelo XP ajustado do DMG 2014 (com o multiplicador pela quantidade de monstros).',
+                )
+              : t('Diga quem vai lutar e o quanto deve doer; o gerador monta opções pelo orçamento de XP de 2024.')}
           </p>
         </div>
       </div>
@@ -223,11 +231,11 @@ export function EncounterGeneratorPage() {
       <div className="generator-layout">
         <div>
           <section className="card">
-            <h2>Grupo</h2>
+            <h2>{t('Grupo')}</h2>
             <label className="field">
-              <span className="field-label">Campanha</span>
+              <span className="field-label">{t('Campanha')}</span>
               <select value={campaignId} onChange={(e) => setCampaignId(e.target.value)}>
-                <option value="">Nenhuma (só simular)</option>
+                <option value="">{t('Nenhuma (só simular)')}</option>
                 {campaigns.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -236,7 +244,7 @@ export function EncounterGeneratorPage() {
               </select>
             </label>
             {campaign && !campaign.characters.length && (
-              <p className="muted small">Esta campanha ainda não tem fichas; informe o grupo abaixo.</p>
+              <p className="muted small">{t('Esta campanha ainda não tem fichas; informe o grupo abaixo.')}</p>
             )}
             <ul className="party-rows">
               {party.map((r, i) => (
@@ -246,36 +254,56 @@ export function EncounterGeneratorPage() {
                     min={1}
                     max={12}
                     value={r.count}
-                    aria-label="Quantidade de personagens"
-                    onChange={(e) => setParty(party.map((x, j) => (j === i ? { ...x, count: clamp(Number(e.target.value), 1, 12) } : x)))}
+                    aria-label={t('Quantidade de personagens')}
+                    onChange={(e) =>
+                      setParty(
+                        party.map((x, j) => (j === i ? { ...x, count: clamp(Number(e.target.value), 1, 12) } : x)),
+                      )
+                    }
                   />
-                  <span className="muted">{r.count === 1 ? 'personagem' : 'personagens'} de nível</span>
+                  <span className="muted">{r.count === 1 ? t('personagem de nível') : t('personagens de nível')}</span>
                   <input
                     type="number"
                     min={1}
                     max={20}
                     value={r.level}
-                    aria-label="Nível"
-                    onChange={(e) => setParty(party.map((x, j) => (j === i ? { ...x, level: clamp(Number(e.target.value), 1, 20) } : x)))}
+                    aria-label={t('Nível')}
+                    onChange={(e) =>
+                      setParty(
+                        party.map((x, j) => (j === i ? { ...x, level: clamp(Number(e.target.value), 1, 20) } : x)),
+                      )
+                    }
                   />
                   {party.length > 1 && (
                     <button className="link" onClick={() => setParty(party.filter((_, j) => j !== i))}>
-                      Remover
+                      {t('Remover')}
                     </button>
                   )}
                 </li>
               ))}
             </ul>
-            <button className="link" onClick={() => setParty([...party, { count: 1, level: party.at(-1)?.level ?? 1 }])}>
-              + Outro nível
+            <button
+              className="link"
+              onClick={() => setParty([...party, { count: 1, level: party.at(-1)?.level ?? 1 }])}
+            >
+              {t('+ Outro nível')}
             </button>
 
-            <h2>Dificuldade</h2>
+            <h2>{t('Dificuldade')}</h2>
             <div className="difficulty-pick">
               {difficultyLevels(edition).map((d) => (
-                <button key={d} className={`pill ${difficulty === d ? 'on' : ''}`} title={hint(d)} onClick={() => setDifficulty(d)}>
-                  <strong>{difficultyLabel(d, edition)}</strong>
-                  <span>{partyXp.thresholds ? `a partir de ${fmt(partyXp.thresholds[d])}` : `até ${fmt(budget[d])}`} XP</span>
+                <button
+                  key={d}
+                  className={`pill ${difficulty === d ? 'on' : ''}`}
+                  title={hint(d)}
+                  onClick={() => setDifficulty(d)}
+                >
+                  <strong>{t(difficultyLabel(d, edition))}</strong>
+                  <span>
+                    {partyXp.thresholds
+                      ? t('a partir de {n} XP', { n: fmt(partyXp.thresholds[d]) })
+                      : t('até {n} XP', { n: fmt(budget[d]) })}
+                  </span>
                 </button>
               ))}
             </div>
@@ -283,7 +311,7 @@ export function EncounterGeneratorPage() {
           </section>
 
           <section className="card">
-            <h2>Monstros</h2>
+            <h2>{t('Monstros')}</h2>
             {catalog && (
               <div className="pills">
                 <button
@@ -293,7 +321,7 @@ export function EncounterGeneratorPage() {
                     setRequired([]);
                   }}
                 >
-                  Catálogo do 5etools
+                  {t('Catálogo do 5etools')}
                 </button>
                 <button
                   className={`pill ${source === 'bestiary' ? 'on' : ''}`}
@@ -302,35 +330,41 @@ export function EncounterGeneratorPage() {
                     setRequired([]);
                   }}
                 >
-                  Meu bestiário
+                  {t('Meu bestiário')}
                 </button>
               </div>
             )}
             {source === 'bestiary' && bestiary && !bestiary.length && (
               <div className="callout">
-                Seu bestiário está vazio. <Link to="/monstros/importar">Importe monstros do 5etools</Link> ou crie alguns para o
-                gerador ter de onde escolher.
+                {t('Seu bestiário está vazio.')} <Link to="/monstros/importar">{t('Importe monstros do 5etools')}</Link>{' '}
+                {t('ou crie alguns para o gerador ter de onde escolher.')}
               </div>
             )}
             <div className="fields">
               <label className="field">
-                <span className="field-label">Formato</span>
+                <span className="field-label">{t('Formato')}</span>
                 <select value={shape} onChange={(e) => setShape(e.target.value as EncounterShape)}>
                   {Object.entries(ENCOUNTER_SHAPES).map(([k, v]) => (
                     <option key={k} value={k}>
-                      {v}
+                      {t(v)}
                     </option>
                   ))}
                 </select>
               </label>
               <label className="field">
-                <span className="field-label">Máx. de monstros</span>
-                <input type="number" min={1} max={20} value={maxMonsters} onChange={(e) => setMaxMonsters(clamp(Number(e.target.value), 1, 20))} />
+                <span className="field-label">{t('Máx. de monstros')}</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={20}
+                  value={maxMonsters}
+                  onChange={(e) => setMaxMonsters(clamp(Number(e.target.value), 1, 20))}
+                />
               </label>
               <label className="field">
-                <span className="field-label">ND mínimo</span>
+                <span className="field-label">{t('ND mínimo')}</span>
                 <select value={minCr} onChange={(e) => setMinCr(e.target.value)}>
-                  <option value="">Qualquer</option>
+                  <option value="">{t('Qualquer')}</option>
                   {CR_VALUES.map((c) => (
                     <option key={c} value={c}>
                       {c}
@@ -339,9 +373,9 @@ export function EncounterGeneratorPage() {
                 </select>
               </label>
               <label className="field">
-                <span className="field-label">ND máximo</span>
+                <span className="field-label">{t('ND máximo')}</span>
                 <select value={maxCr} onChange={(e) => setMaxCr(e.target.value)}>
-                  <option value="">Automático ({autoMax})</option>
+                  <option value="">{t('Automático ({autoMax})', { autoMax })}</option>
                   {CR_VALUES.map((c) => (
                     <option key={c} value={c}>
                       {c}
@@ -354,52 +388,76 @@ export function EncounterGeneratorPage() {
             {source === 'catalog' && (
               <>
                 <label className="field">
-                  <span className="field-label">Edição</span>
+                  <span className="field-label">{t('Edição')}</span>
                   <select value={editionFilter} onChange={(e) => setEditionFilter(e.target.value as EditionFilter)}>
                     {EDITION_FILTERS[edition].map(([k, label, hint]) => (
-                      <option key={k} value={k} title={hint}>
-                        {label}
+                      <option key={k} value={k} title={t(hint)}>
+                        {t(label)}
                       </option>
                     ))}
                   </select>
                 </label>
                 <label className="inline">
-                  <input type="checkbox" checked={npcs} onChange={(e) => setNpcs(e.target.checked)} /> Incluir PdMs com nome (Strahd, Maude…)
+                  <input type="checkbox" checked={npcs} onChange={(e) => setNpcs(e.target.checked)} />{' '}
+                  {t('Incluir PdMs com nome (Strahd, Maude…)')}
                 </label>
-                <span className="field-label">Ambiente</span>
+                <span className="field-label">{t('Ambiente')}</span>
                 <div className="chips">
                   {Object.entries(ENVIRONMENT_NAMES)
                     .filter(([k]) => k !== 'any')
                     .map(([k, v]) => (
-                      <button key={k} type="button" className={`chip ${environments.includes(k) ? 'on' : ''}`} onClick={() => toggleEnv(k)}>
-                        {v}
+                      <button
+                        key={k}
+                        type="button"
+                        className={`chip ${environments.includes(k) ? 'on' : ''}`}
+                        onClick={() => toggleEnv(k)}
+                      >
+                        {t(v)}
                       </button>
                     ))}
                 </div>
               </>
             )}
-            <span className="field-label">Tipos de criatura</span>
+            <span className="field-label">{t('Tipos de criatura')}</span>
             <div className="chips">
               {(Object.entries(CREATURE_TYPES) as [CreatureType, string][]).map(([k, v]) => (
-                <button key={k} type="button" className={`chip ${types.includes(k) ? 'on' : ''}`} onClick={() => toggleType(k)}>
-                  {v}
+                <button
+                  key={k}
+                  type="button"
+                  className={`chip ${types.includes(k) ? 'on' : ''}`}
+                  onClick={() => toggleType(k)}
+                >
+                  {t(v)}
                 </button>
               ))}
             </div>
 
-            <span className="field-label">Monstros que devem aparecer</span>
-            <p className="muted small">O gerador decide quantos de cada para fechar a dificuldade. Sem nenhum, ele escolhe pelos filtros.</p>
+            <span className="field-label">{t('Monstros que devem aparecer')}</span>
+            <p className="muted small">
+              {t('O gerador decide quantos de cada para fechar a dificuldade. Sem nenhum, ele escolhe pelos filtros.')}
+            </p>
             <div className="chips">
               {required.map((id) => {
                 const m = candidates.find((c) => c.id === id);
                 return (
-                  <button key={id} type="button" className="chip on" onClick={() => setRequired(required.filter((x) => x !== id))} title="Tirar">
-                    {m?.name ?? id} ✕
+                  <button
+                    key={id}
+                    type="button"
+                    className="chip on"
+                    onClick={() => setRequired(required.filter((x) => x !== id))}
+                    title={t('Tirar')}
+                  >
+                    {m ? term(m.name, 'monster') : id} ✕
                   </button>
                 );
               })}
             </div>
-            <input className="full" placeholder={`Buscar no ${sourceName} para incluir`} value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input
+              className="full"
+              placeholder={t('Buscar no {sourceName} para incluir', { sourceName })}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
             {matches.length > 0 && (
               <ul className="pick-list">
                 {matches.map((m) => (
@@ -411,9 +469,10 @@ export function EncounterGeneratorPage() {
                         setQuery('');
                       }}
                     >
-                      <strong>{m.name}</strong>
+                      <strong>{term(m.name, 'monster')}</strong>
                       <span className="muted small">
-                        ND {m.cr} · {fmt(crXp(m.cr))} XP{m.source && source === 'catalog' ? ` · ${m.source}` : ''}
+                        {t('ND {cr} · {n} XP', { cr: m.cr, n: fmt(crXp(m.cr)) })}
+                        {m.source && source === 'catalog' ? ` · ${m.source}` : ''}
                       </span>
                     </button>
                   </li>
@@ -423,7 +482,7 @@ export function EncounterGeneratorPage() {
 
             <div className="row">
               <button className="primary cta" onClick={generate} disabled={!candidates.length}>
-                {out ? 'Gerar de novo' : 'Gerar encontros'}
+                {out ? t('Gerar de novo') : t('Gerar encontros')}
               </button>
             </div>
           </section>
@@ -433,17 +492,21 @@ export function EncounterGeneratorPage() {
           {error && <p className="error">{error}</p>}
           {!out && (
             <div className="empty-state">
-              Ajuste o grupo e os monstros e clique em <strong>Gerar encontros</strong>. Você recebe três opções para escolher.
+              {t('Ajuste o grupo e os monstros e clique em')} <strong>{t('Gerar encontros')}</strong>
+              {t('. Você recebe três opções para escolher.')}
             </div>
           )}
-          {out?.message && <div className="callout">{out.message}</div>}
+          {out?.message && <div className="callout">{t(out.message)}</div>}
           {out?.options.map((g, i) => (
             <section key={i} className="card generated">
               <div className="row between">
-                <span className={`badge diff-${g.result.difficulty}`}>{difficultyLabel(g.result.difficulty, edition)}</span>
+                <span className={`badge diff-${g.result.difficulty}`}>
+                  {t(difficultyLabel(g.result.difficulty, edition))}
+                </span>
                 <span className="muted small">
-                  {fmt(g.result.xp)} de {fmt(g.target)} XP
-                  {g.result.multiplier !== undefined && ` (ajustado: ${fmt(g.result.rawXp!)} × ${g.result.multiplier.toLocaleString('pt-BR')})`}
+                  {t('{xp} de {target} XP', { xp: fmt(g.result.xp), target: fmt(g.target) })}
+                  {g.result.multiplier !== undefined &&
+                    ` ${t('(ajustado: {rawXp} × {multiplier})', { rawXp: fmt(g.result.rawXp!), multiplier: fmt(g.result.multiplier) })}`}
                 </span>
               </div>
               <div className="budget-bar">
@@ -455,23 +518,27 @@ export function EncounterGeneratorPage() {
                     <strong className="count">{x.count}×</strong>
                     {x.monster.id.startsWith(CATALOG) ? (
                       <span className="name">
-                        {x.monster.name} <span className="tag">{x.monster.source}</span>
+                        {term(x.monster.name, 'monster')} <span className="tag">{x.monster.source}</span>
                       </span>
                     ) : (
-                      <Link to={`/monstros/${x.monster.id}`}>{x.monster.name}</Link>
+                      <Link to={`/monstros/${x.monster.id}`}>{term(x.monster.name, 'monster')}</Link>
                     )}
                     <span className="muted small">
-                      ND {x.monster.cr} · {fmt(crXp(x.monster.cr) * x.count)} XP
+                      {t('ND {cr} · {n} XP', { cr: x.monster.cr, n: fmt(crXp(x.monster.cr) * x.count) })}
                     </span>
                   </li>
                 ))}
               </ul>
               <button className="primary" disabled={busy || !campaignId} onClick={() => createCombat(g)}>
-                {campaignId ? 'Criar combate com este' : 'Escolha uma campanha para criar o combate'}
+                {campaignId ? t('Criar combate com este') : t('Escolha uma campanha para criar o combate')}
               </button>
             </section>
           ))}
-          {out && out.pool > 0 && <p className="muted small">{fmt(out.pool)} monstros do {sourceName} passaram nos filtros.</p>}
+          {out && out.pool > 0 && (
+            <p className="muted small">
+              {t('{n} monstros do {sourceName} passaram nos filtros.', { n: fmt(out.pool), sourceName })}
+            </p>
+          )}
         </aside>
       </div>
     </>

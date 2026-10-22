@@ -5,14 +5,15 @@ import { MonsterEditor } from '../components/MonsterEditor';
 import { MonsterStatblock } from '../components/MonsterStatblock';
 import { ApiError, api } from '../lib/api';
 import { EditionTag, useFollowEdition } from '../lib/edition';
+import { t, term, tk } from '../lib/i18n';
 
 type SaveState = 'saved' | 'pending' | 'saving' | 'error' | 'conflict';
 const SAVE_LABEL: Record<SaveState, string> = {
-  saved: 'Salvo',
-  pending: 'Alterações não salvas…',
-  saving: 'Salvando…',
-  error: 'Erro ao salvar',
-  conflict: 'Conflito',
+  saved: tk('Salvo'),
+  pending: tk('Alterações não salvas…'),
+  saving: tk('Salvando…'),
+  error: tk('Erro ao salvar'),
+  conflict: tk('Conflito'),
 };
 
 export function MonsterPage() {
@@ -58,7 +59,11 @@ export function MonsterPage() {
           setConflict(e.body.current);
           setState('conflict');
         } else {
-          setError(e instanceof ApiError && e.status === 400 ? 'Algum campo está inválido (o nome não pode ficar vazio).' : (e as Error).message);
+          setError(
+            e instanceof ApiError && e.status === 400
+              ? t('Algum campo está inválido (o nome não pode ficar vazio).')
+              : (e as Error).message,
+          );
           setState('error');
         }
       }
@@ -77,7 +82,7 @@ export function MonsterPage() {
 
   async function duplicate() {
     const copy = await api<MonsterDto>('POST', '/monsters', {
-      data: { ...monster!, name: `${monster!.name} (cópia)`.slice(0, 120) },
+      data: { ...monster!, name: `${monster!.name} (${t('cópia')})`.slice(0, 120) },
       campaignId: dto!.campaignId,
     });
     navigate(`/monstros/${copy.id}?editar`);
@@ -89,7 +94,7 @@ export function MonsterPage() {
   }
 
   if (error && !monster) return <p className="error center">{error}</p>;
-  if (!dto || !monster) return <p className="center muted">Carregando…</p>;
+  if (!dto || !monster) return <p className="center muted">{t('Carregando…')}</p>;
   const isOwner = dto.access === 'owner';
 
   return (
@@ -97,13 +102,17 @@ export function MonsterPage() {
       <div className="toolbar">
         <EditionTag edition={monster.edition ?? '55'} />
         <span className="muted small">
-          Dono: {dto.ownerName}
-          {dto.access === 'edit' && ' · você edita como mestre da campanha'}
+          {t('Dono: {ownerName}', { ownerName: dto.ownerName })}
+          {dto.access === 'edit' && ` · ${t('você edita como mestre da campanha')}`}
         </span>
-        <span className={`save-state ${state}`}>{SAVE_LABEL[state]}</span>
+        <span className={`save-state ${state}`}>{t(SAVE_LABEL[state])}</span>
         {isOwner && (
-          <select value={dto.campaignId ?? ''} onChange={(e) => changeCampaign(e.target.value || null)} title="Campanha">
-            <option value="">Sem campanha</option>
+          <select
+            value={dto.campaignId ?? ''}
+            onChange={(e) => changeCampaign(e.target.value || null)}
+            title={t('Campanha')}
+          >
+            <option value="">{t('Sem campanha')}</option>
             {campaigns
               .filter((c) => c.role === 'gm' && c.edition === (monster.edition ?? '55'))
               .map((c) => (
@@ -114,33 +123,34 @@ export function MonsterPage() {
           </select>
         )}
         <button className={editing ? 'primary' : ''} onClick={() => setEditing(!editing)}>
-          {editing ? 'Ver ficha' : 'Editar'}
+          {editing ? t('Ver ficha') : t('Editar')}
         </button>
-        <button onClick={duplicate}>Duplicar</button>
+        <button onClick={duplicate}>{t('Duplicar')}</button>
         {isOwner && (
           <button
             className="danger"
             onClick={async () => {
-              if (!confirm(`Excluir ${monster.name}? Isso não pode ser desfeito.`)) return;
+              if (!confirm(t('Excluir {name}? Isso não pode ser desfeito.', { name: term(monster.name, 'monster') })))
+                return;
               await api('DELETE', `/monsters/${id}`);
               navigate('/monstros');
             }}
           >
-            Excluir
+            {t('Excluir')}
           </button>
         )}
       </div>
 
       {conflict && (
         <div className="banner">
-          Outra pessoa salvou este monstro enquanto você editava.
+          {t('Outra pessoa salvou este monstro enquanto você editava.')}
           <button
             onClick={() => {
               setConflict(null);
               load();
             }}
           >
-            Descartar as minhas e recarregar
+            {t('Descartar as minhas e recarregar')}
           </button>
           <button
             className="danger"
@@ -149,7 +159,7 @@ export function MonsterPage() {
               save(monster, conflict.version);
             }}
           >
-            Manter as minhas
+            {t('Manter as minhas')}
           </button>
         </div>
       )}
@@ -159,7 +169,7 @@ export function MonsterPage() {
         <div className="monster-edit-layout">
           <MonsterEditor monster={monster} onChange={onChange} />
           <aside className="monster-edit-preview">
-            <span className="eyebrow">Prévia</span>
+            <span className="eyebrow">{t('Prévia')}</span>
             <MonsterStatblock monster={monster} />
           </aside>
         </div>
