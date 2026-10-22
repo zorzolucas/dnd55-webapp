@@ -631,3 +631,57 @@ input.full { width: 100%; margin-bottom: 8px; }
 .generated-list a:hover { color: var(--accent); }
 .generated-list .muted { margin-left: auto; white-space: nowrap; }
 .generated button.primary { width: 100%; }
+/* Catálogo de monstros do 5etools */
+.mcat-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; padding-bottom: 72px; }
+.mcat-filters { position: sticky; top: 76px; margin: 0; max-height: calc(100vh - 160px); overflow: auto; }
+.mcat-filters summary { display: flex; justify-content: space-between; align-items: center; cursor: pointer; list-style: none; margin-bottom: 10px; }
+.mcat-filters summary::-webkit-details-marker { display: none; }
+.mcat-filters label.field { margin-bottom: 12px; }
+.mcat-filters .chips { margin: 6px 0 14px; }
+.mcat-filters .chip { font-size: 0.72rem; padding: 3px 9px; }
+.mcat-filters label.inline { margin: 0 0 8px; font-size: 0.85rem; }
+.mcat-toolbar { margin: 0 0 10px; }
+.mcat-toolbar select { padding: 4px 8px; }
+.mcat-section { padding: 0; margin-bottom: 10px; }
+.mcat-section > summary { display: flex; align-items: baseline; gap: 10px; padding: 12px 16px; cursor: pointer; list-style: none; }
+.mcat-section > summary::-webkit-details-marker { display: none; }
+.mcat-section > summary::before { content: '▸'; color: var(--accent); transition: transform 0.15s; }
+.mcat-section[open] > summary::before { transform: rotate(90deg); }
+.mcat-section > summary h3 { margin: 0; flex: 1; }
+.mcat-section > button.link { margin: 0 16px 12px; }
+.mcat-list { list-style: none; margin: 0; padding: 0 10px 10px; display: flex; flex-direction: column; gap: 4px; }
+.mcat-list li { display: flex; align-items: center; gap: 10px; padding: 2px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card-2); }
+.mcat-list li.on { border-color: var(--accent); }
+.mcat-list button.ghost { border: none; text-align: left; display: flex; flex-direction: column; gap: 1px; padding: 6px 0; font-weight: 400; min-width: 0; }
+.mcat-list strong { font-family: var(--serif); }
+.mcat-list .tags { margin: 0; flex: none; justify-content: flex-end; }
+.tag.ok { color: var(--ok); border-color: rgba(76, 175, 106, 0.4); }
+.ok-text { color: var(--ok); }
+.mcat-preview { position: sticky; top: 76px; max-height: calc(100vh - 160px); overflow: auto; }
+.mcat-preview > .row { margin: 0 0 8px; }
+.mcat-preview .monster-sections { columns: 1; }
+.mcat-preview .callout { margin-top: 0; }
+.mcat-actionbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; gap: 10px; align-items: center; justify-content: flex-end; flex-wrap: wrap;
+  padding: 10px 24px; background: rgba(17, 15, 14, 0.94); border-top: 1px solid var(--line); backdrop-filter: blur(8px);
+}
+.mcat-actionbar > span { margin-right: auto; }
+.mcat-actionbar label.inline { margin: 0; font-size: 0.85rem; }
+@media (max-width: 1200px) {
+  .mcat-layout { grid-template-columns: 240px minmax(0, 1fr); }
+  .mcat-preview { grid-column: 1 / -1; position: static; max-height: none; }
+}
+@media (max-width: 760px) {
+  .mcat-layout { grid-template-columns: 1fr; }
+  .mcat-filters { position: static; max-height: none; }
+  .mcat-filters details:not([open]) summary { margin-bottom: 0; }
+  .mcat-list li { flex-wrap: wrap; }
+  .mcat-list .tags { width: 100%; justify-content: flex-start; padding: 0 0 6px 26px; }
+  .mcat-actionbar { padding: 8px 16px; justify-content: stretch; }
+  .mcat-actionbar > span { width: 100%; }
+  .mcat-actionbar select, .mcat-actionbar button.primary { flex: 1; }
+}
+.mcat-preview .stat-strip, .monster-edit-preview .stat-strip, .import-preview .stat-strip { grid-template-columns: repeat(3, 1fr); }
+.mcat-preview .monster-abilities, .monster-edit-preview .monster-abilities, .import-preview .monster-abilities { grid-template-columns: repeat(3, 1fr); }
+.mcat-preview .monster-ability:nth-child(3), .monster-edit-preview .monster-ability:nth-child(3), .import-preview .monster-ability:nth-child(3) { border-right: none; }
+.mcat-preview .monster-ability:nth-child(-n + 3), .monster-edit-preview .monster-ability:nth-child(-n + 3), .import-preview .monster-ability:nth-child(-n + 3) { border-bottom: 1px solid var(--line); }

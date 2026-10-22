@@ -77,7 +77,10 @@ export function MonstersPage() {
             Gerar encontro
           </Link>
           <Link className="button" to="/monstros/importar">
-            Importar do 5etools
+            Importar JSON
+          </Link>
+          <Link className="button" to="/monstros/catalogo">
+            Catálogo 5etools
           </Link>
           <button className="primary" onClick={create}>
             + Novo monstro

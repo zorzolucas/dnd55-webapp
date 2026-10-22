@@ -133,6 +133,10 @@ describe('monstros', () => {
     expect(typeof ch.body.available).toBe('boolean');
     expect(Array.isArray(ch.body.classes)).toBe(true);
     expect((await call('GET', '/catalog/character/class/XPHB/Nada', t)).status).not.toBe(200);
+    const idx = await call('GET', '/catalog/monsters-index', t);
+    expect(idx.status).toBe(200);
+    expect(Array.isArray(idx.body.monsters)).toBe(true);
+    expect((await call('POST', '/catalog/monsters-entries', t, { keys: [] })).status).toBe(400);
   });
 });
 

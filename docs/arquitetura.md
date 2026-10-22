@@ -52,6 +52,15 @@ permissões ficam em tabelas normais.
 - Catálogo opcional do 5etools (`/api/catalog/monsters`): lê `data/5etools/bestiary`
   (baixado com `npm run dados:5etools`, fora do git) ou, se `FIVETOOLS_URL` estiver
   definido, a pasta `data` de um espelho do 5etools. Sem nenhum dos dois, a aba some.
+- Catálogo completo de monstros (`/monstros/catalogo`): o servidor monta uma vez por
+  instância um índice de todos os bestiários (`buildMonsterCatalog`, ~4.500 monstros,
+  `_copy` resolvido entre livros) e entrega em `GET /api/catalog/monsters-index`; as
+  fichas completas vêm de `POST /api/catalog/monsters-entries`. Nada vai para o banco
+  até o mestre adicionar ao bestiário. Edição de cada monstro: `55` (livros 5.5),
+  `compat` (pré-5.5 sem versão 5.5, ajustado ao adicionar) e `legacy` (pré-5.5 que já
+  tem versão 5.5); o filtro "5.5 e compatíveis" esconde só os `legacy`. No navegador,
+  `web/src/lib/monsterCatalog.ts` (`loadMonsterCatalog`, `addCatalogMonsters`) serve
+  também ao combate.
 - Monstros pré-5.5 (MM 2014 etc.) podem ser ajustados na importação para personagens
   5.5 (opção ligada por padrão): ND 5 a 10 ganham +1 em ataques, CDs e dano; ND 11 a 16,
   +3 em ataques e CDs e um dado extra de dano, sem mudar PV (`pre55Adjustment`). A nota
