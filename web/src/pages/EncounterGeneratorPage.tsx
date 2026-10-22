@@ -6,13 +6,19 @@ import {
   DIFFICULTY_HINT,
   DIFFICULTY_LABEL,
   DIFFICULTY_LEVELS,
+  EDITION_FILTERS,
   ENCOUNTER_SHAPES,
+  ENVIRONMENT_NAMES,
   crXp,
   defaultMaxCr,
+  editionVisible,
   encounterDifficulty,
   generateEncounters,
+  monsterKey,
   type CampaignDto,
+  type CatalogMonster,
   type CreatureType,
+  type EditionFilter,
   type EncounterAction,
   type EncounterDto,
   type EncounterShape,
@@ -23,6 +29,11 @@ import {
   type MonsterSummary,
 } from '@dnd55/shared';
 import { api } from '../lib/api';
+import { addCatalogMonsters, loadMonsterCatalog } from '../lib/monsterCatalog';
+
+type Source = 'bestiary' | 'catalog';
+// Candidatos do catálogo levam este prefixo no id, para não confundir com o bestiário.
+const CATALOG = 'cat:';
 
 interface PartyRow {
   count: number;
@@ -62,6 +73,10 @@ export function EncounterGeneratorPage() {
   const [required, setRequired] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const [bestiary, setBestiary] = useState<MonsterSummary[] | null>(null);
+  const [catalog, setCatalog] = useState<CatalogMonster[] | null>(null);
+  const [source, setSource] = useState<Source>('bestiary');
+  const [edition, setEdition] = useState<EditionFilter>('55compat');
+  const [environments, setEnvironments] = useState<string[]>([]);
   const [out, setOut] = useState<GeneratorOutput | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -69,6 +84,14 @@ export function EncounterGeneratorPage() {
   useEffect(() => {
     api<CampaignDto[]>('GET', '/campaigns').then((cs) => setCampaigns(cs.filter((c) => c.role === 'gm')));
     api<MonsterSummary[]>('GET', '/monsters').then(setBestiary);
+    // Com o catálogo do 5etools disponível, ele vira a fonte padrão (bem maior que o bestiário).
+    loadMonsterCatalog()
+      .then((idx) => {
+        if (!idx.available) return;
+        setCatalog(idx.monsters);
+        setSource('catalog');
+      })
+      .catch(() => {});
   }, []);
 
   // Com uma campanha, o grupo vem das fichas dela.
@@ -80,8 +103,22 @@ export function EncounterGeneratorPage() {
   const levels = party.flatMap((r) => Array.from({ length: r.count }, () => r.level));
   const budget = encounterDifficulty(levels, []).budget;
   const candidates = useMemo<MonsterCandidate[]>(
-    () => (bestiary ?? []).map((m) => ({ id: m.id, name: m.name, cr: m.cr, type: m.type, source: m.source })),
-    [bestiary],
+    () =>
+      source === 'catalog'
+        ? (catalog ?? [])
+            // Invocações têm PV que dependem de quem conjura; fora do sorteio.
+            .filter((m) => !m.summon && m.crNum >= 0 && editionVisible(m.edition, edition))
+            .map((m) => ({
+              id: CATALOG + monsterKey(m),
+              name: m.name,
+              cr: m.cr,
+              type: m.type,
+              source: m.source,
+              environments: m.environments,
+              is55: m.edition !== 'legacy',
+            }))
+        : (bestiary ?? []).map((m) => ({ id: m.id, name: m.name, cr: m.cr, type: m.type, source: m.source })),
+    [source, catalog, bestiary, edition],
   );
   const autoMax = defaultMaxCr(levels, difficulty);
 
@@ -95,6 +132,7 @@ export function EncounterGeneratorPage() {
         minCr: minCr || undefined,
         maxCr: maxCr || undefined,
         types,
+        environments: source === 'catalog' ? environments : [],
         required,
       }),
     );
@@ -106,15 +144,32 @@ export function EncounterGeneratorPage() {
     });
   }
 
+  // Monstros do catálogo entram no bestiário (convertidos e ajustados se pré-5.5);
+  // os que já foram importados antes são reaproveitados.
+  async function bestiaryIds(g: GeneratedEncounter): Promise<string[]> {
+    const ids = g.monsters.map((x) => {
+      if (!x.monster.id.startsWith(CATALOG)) return x.monster.id;
+      const known = bestiary?.find((b) => b.origin === 'import' && b.name === x.monster.name && b.source === x.monster.source);
+      return known?.id ?? null;
+    });
+    const missing = g.monsters.filter((_, i) => ids[i] === null).map((x) => ({ name: x.monster.name, source: x.monster.source! }));
+    if (missing.length) {
+      const created = await addCatalogMonsters(missing, { campaignId });
+      for (let i = 0, j = 0; i < ids.length; i++) if (ids[i] === null) ids[i] = created[j++];
+    }
+    return ids as string[];
+  }
+
   async function createCombat(g: GeneratedEncounter) {
     if (!campaignId) return setError('Escolha a campanha onde o combate vai acontecer.');
     setBusy(true);
     setError('');
     try {
       const enc = await api<EncounterDto>('POST', `/campaigns/${campaignId}/encounters`, { name: encounterName(g) });
+      const ids = await bestiaryIds(g);
       const add: EncounterAction = {
         type: 'add',
-        combatants: g.monsters.map((x) => ({ kind: 'monster', monsterId: x.monster.id, count: x.count, hpMode: 'average', hidden: false })),
+        combatants: g.monsters.map((x, i) => ({ kind: 'monster', monsterId: ids[i], count: x.count, hpMode: 'average', hidden: false })),
       };
       await api('POST', `/encounters/${enc.id}/actions`, add);
       navigate(`/combates/${enc.id}`);
@@ -127,6 +182,8 @@ export function EncounterGeneratorPage() {
   const q = query.trim().toLowerCase();
   const matches = q ? candidates.filter((m) => m.name.toLowerCase().includes(q) && !required.includes(m.id)).slice(0, 8) : [];
   const toggleType = (t: CreatureType) => setTypes(types.includes(t) ? types.filter((x) => x !== t) : [...types, t]);
+  const toggleEnv = (e: string) => setEnvironments(environments.includes(e) ? environments.filter((x) => x !== e) : [...environments, e]);
+  const sourceName = source === 'catalog' ? 'catálogo do 5etools' : 'bestiário';
 
   return (
     <>
@@ -202,7 +259,29 @@ export function EncounterGeneratorPage() {
 
           <section className="card">
             <h2>Monstros</h2>
-            {bestiary && !bestiary.length && (
+            {catalog && (
+              <div className="pills">
+                <button
+                  className={`pill ${source === 'catalog' ? 'on' : ''}`}
+                  onClick={() => {
+                    setSource('catalog');
+                    setRequired([]);
+                  }}
+                >
+                  Catálogo do 5etools
+                </button>
+                <button
+                  className={`pill ${source === 'bestiary' ? 'on' : ''}`}
+                  onClick={() => {
+                    setSource('bestiary');
+                    setRequired([]);
+                  }}
+                >
+                  Meu bestiário
+                </button>
+              </div>
+            )}
+            {source === 'bestiary' && bestiary && !bestiary.length && (
               <div className="callout">
                 Seu bestiário está vazio. <Link to="/monstros/importar">Importe monstros do 5etools</Link> ou crie alguns para o
                 gerador ter de onde escolher.
@@ -247,6 +326,30 @@ export function EncounterGeneratorPage() {
               </label>
             </div>
 
+            {source === 'catalog' && (
+              <>
+                <label className="field">
+                  <span className="field-label">Edição</span>
+                  <select value={edition} onChange={(e) => setEdition(e.target.value as EditionFilter)}>
+                    {EDITION_FILTERS.map(([k, label, hint]) => (
+                      <option key={k} value={k} title={hint}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <span className="field-label">Ambiente</span>
+                <div className="chips">
+                  {Object.entries(ENVIRONMENT_NAMES)
+                    .filter(([k]) => k !== 'any')
+                    .map(([k, v]) => (
+                      <button key={k} type="button" className={`chip ${environments.includes(k) ? 'on' : ''}`} onClick={() => toggleEnv(k)}>
+                        {v}
+                      </button>
+                    ))}
+                </div>
+              </>
+            )}
             <span className="field-label">Tipos de criatura</span>
             <div className="chips">
               {(Object.entries(CREATURE_TYPES) as [CreatureType, string][]).map(([k, v]) => (
@@ -268,7 +371,7 @@ export function EncounterGeneratorPage() {
                 );
               })}
             </div>
-            <input className="full" placeholder="Buscar no bestiário para incluir" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input className="full" placeholder={`Buscar no ${sourceName} para incluir`} value={query} onChange={(e) => setQuery(e.target.value)} />
             {matches.length > 0 && (
               <ul className="pick-list">
                 {matches.map((m) => (
@@ -282,7 +385,7 @@ export function EncounterGeneratorPage() {
                     >
                       <strong>{m.name}</strong>
                       <span className="muted small">
-                        ND {m.cr} · {fmt(crXp(m.cr))} XP
+                        ND {m.cr} · {fmt(crXp(m.cr))} XP{m.source && source === 'catalog' ? ` · ${m.source}` : ''}
                       </span>
                     </button>
                   </li>
@@ -321,7 +424,13 @@ export function EncounterGeneratorPage() {
                 {g.monsters.map((x) => (
                   <li key={x.monster.id}>
                     <strong className="count">{x.count}×</strong>
-                    <Link to={`/monstros/${x.monster.id}`}>{x.monster.name}</Link>
+                    {x.monster.id.startsWith(CATALOG) ? (
+                      <span className="name">
+                        {x.monster.name} <span className="tag">{x.monster.source}</span>
+                      </span>
+                    ) : (
+                      <Link to={`/monstros/${x.monster.id}`}>{x.monster.name}</Link>
+                    )}
                     <span className="muted small">
                       ND {x.monster.cr} · {fmt(crXp(x.monster.cr) * x.count)} XP
                     </span>
@@ -333,7 +442,7 @@ export function EncounterGeneratorPage() {
               </button>
             </section>
           ))}
-          {out && out.pool > 0 && <p className="muted small">{out.pool} monstros do bestiário passaram nos filtros.</p>}
+          {out && out.pool > 0 && <p className="muted small">{fmt(out.pool)} monstros do {sourceName} passaram nos filtros.</p>}
         </aside>
       </div>
     </>

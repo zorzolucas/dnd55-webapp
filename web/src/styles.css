@@ -685,3 +685,4 @@ input.full { width: 100%; margin-bottom: 8px; }
 .mcat-preview .monster-abilities, .monster-edit-preview .monster-abilities, .import-preview .monster-abilities { grid-template-columns: repeat(3, 1fr); }
 .mcat-preview .monster-ability:nth-child(3), .monster-edit-preview .monster-ability:nth-child(3), .import-preview .monster-ability:nth-child(3) { border-right: none; }
 .mcat-preview .monster-ability:nth-child(-n + 3), .monster-edit-preview .monster-ability:nth-child(-n + 3), .import-preview .monster-ability:nth-child(-n + 3) { border-bottom: 1px solid var(--line); }
+.generated-list .name { font-family: var(--serif); font-weight: 700; }
