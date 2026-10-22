@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { t } from '../lib/i18n';
 import { DEFAULT_DICE, DICE_MATERIALS, DICE_TEXTURES, getDiceSettings, roll3d, saveDiceSettings, type DiceSettings } from '../lib/dice3d';
 
 const COLORS = ['', '#b3261e', '#1f5fbf', '#2e7d4f', '#6b3fa0', '#d4a017', '#1c1c1c', '#f2efe8'];
@@ -31,20 +32,20 @@ export function DiceSettingsDialog({ open, onClose }: { open: boolean; onClose()
   };
 
   return (
-    <dialog ref={ref} className="dice-settings" aria-label="Dados 3D" onClose={onClose} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+    <dialog ref={ref} className="dice-settings" aria-label={t('Dados 3D')} onClose={onClose} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
       <div className="row between">
-        <h2>Dados 3D</h2>
-        <button type="button" className="link" onClick={onClose} aria-label="Fechar">
+        <h2>{t('Dados 3D')}</h2>
+        <button type="button" className="link" onClick={onClose} aria-label={t('Fechar')}>
           ✕
         </button>
       </div>
       <label className="inline">
         <input type="checkbox" checked={s.enabled} onChange={(e) => set({ enabled: e.target.checked })} />
-        Mostrar dados 3D nas rolagens
+        {t('Mostrar dados 3D nas rolagens')}
       </label>
 
       <fieldset disabled={!s.enabled}>
-        <span className="field-label">Cor do dado</span>
+        <span className="field-label">{t('Cor do dado')}</span>
         <div className="dice-swatches">
           {COLORS.map((c) => (
             <button
@@ -52,69 +53,69 @@ export function DiceSettingsDialog({ open, onClose }: { open: boolean; onClose()
               type="button"
               className={`swatch ${s.color === c ? 'on' : ''} ${c ? '' : 'theme'}`}
               style={c ? { background: c } : undefined}
-              title={c || 'Cor da edição'}
-              aria-label={c || 'Cor da edição'}
+              title={c || t('Cor da edição')}
+              aria-label={c || t('Cor da edição')}
               aria-pressed={s.color === c}
               onClick={() => set({ color: c })}
             />
           ))}
-          <input type="color" value={s.color || '#e5641c'} title="Outra cor" onChange={(e) => set({ color: e.target.value })} />
+          <input type="color" value={s.color || '#e5641c'} title={t('Outra cor')} onChange={(e) => set({ color: e.target.value })} />
         </div>
 
         <div className="grid2">
           <label className="field">
-            <span className="field-label">Números</span>
+            <span className="field-label">{t('Números')}</span>
             <input type="color" value={s.label} onChange={(e) => set({ label: e.target.value })} />
           </label>
           <label className="field">
-            <span className="field-label">Material</span>
+            <span className="field-label">{t('Material')}</span>
             <select value={s.material} onChange={(e) => set({ material: e.target.value as DiceSettings['material'] })}>
               {Object.entries(DICE_MATERIALS).map(([k, v]) => (
                 <option key={k} value={k}>
-                  {v}
+                  {t(v)}
                 </option>
               ))}
             </select>
           </label>
           <label className="field wide">
-            <span className="field-label">Textura</span>
+            <span className="field-label">{t('Textura')}</span>
             <select value={s.texture} onChange={(e) => set({ texture: e.target.value })}>
               {Object.entries(DICE_TEXTURES).map(([k, v]) => (
                 <option key={k} value={k}>
-                  {v}
+                  {t(v)}
                 </option>
               ))}
             </select>
           </label>
           <label className="field">
-            <span className="field-label">Tamanho</span>
+            <span className="field-label">{t('Tamanho')}</span>
             <input type="range" min={0.6} max={1.6} step={0.1} value={s.size} onChange={(e) => set({ size: Number(e.target.value) })} />
           </label>
           <label className="field">
-            <span className="field-label">Força do arremesso</span>
+            <span className="field-label">{t('Força do arremesso')}</span>
             <input type="range" min={0.6} max={2.4} step={0.1} value={s.strength} onChange={(e) => set({ strength: Number(e.target.value) })} />
           </label>
           <label className="field">
-            <span className="field-label">Tempo na tela ({(s.holdMs / 1000).toFixed(1)} s)</span>
+            <span className="field-label">{t('Tempo na tela ({s} s)', { s: (s.holdMs / 1000).toFixed(1) })}</span>
             <input type="range" min={500} max={6000} step={250} value={s.holdMs} onChange={(e) => set({ holdMs: Number(e.target.value) })} />
           </label>
           <label className="field">
-            <span className="field-label">Volume</span>
+            <span className="field-label">{t('Volume')}</span>
             <input type="range" min={0} max={100} step={5} value={s.volume} disabled={!s.sound} onChange={(e) => set({ volume: Number(e.target.value) })} />
           </label>
         </div>
         <label className="inline">
           <input type="checkbox" checked={s.sound} onChange={(e) => set({ sound: e.target.checked })} />
-          Som dos dados
+          {t('Som dos dados')}
         </label>
       </fieldset>
 
       <div className="row between">
         <button type="button" className="link" onClick={() => set({ ...DEFAULT_DICE, enabled: s.enabled })}>
-          Restaurar padrão
+          {t('Restaurar padrão')}
         </button>
         <button type="button" className="primary" disabled={!s.enabled} onClick={test}>
-          Testar
+          {t('Testar')}
         </button>
       </div>
     </dialog>

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import { formatModifier, rollDice, rolledDice } from '@dnd55/shared';
 import { roll3d } from '../lib/dice3d';
 import { DiceSettingsDialog } from './DiceSettings';
+import { t } from '../lib/i18n';
 
 export function SectionHead({
   icon,
@@ -75,7 +76,7 @@ export function DiceProvider({ children }: { children: ReactNode }) {
         void roll3d([{ sides: 20, value: die }]).then(() => push({
           label,
           total: die + bonus,
-          detail: `d20 (${die}) ${formatModifier(bonus)}${die === 20 ? ' · crítico!' : die === 1 ? ' · falha crítica' : ''}`,
+          detail: `d20 (${die}) ${formatModifier(bonus)}${die === 20 ? ` · ${t('crítico!')}` : die === 1 ? ` · ${t('falha crítica')}` : ''}`,
           kind: die === 20 ? 'crit' : die === 1 ? 'fumble' : 'normal',
         }));
       },
@@ -114,7 +115,7 @@ export function DiceProvider({ children }: { children: ReactNode }) {
 export function DiceSettingsButton() {
   const { settings } = useContext(DiceContext);
   return (
-    <button type="button" className="link dice-settings-button" title="Personalizar dados 3D" aria-label="Personalizar dados 3D" onClick={settings}>
+    <button type="button" className="link dice-settings-button" title={t('Personalizar dados 3D')} aria-label={t('Personalizar dados 3D')} onClick={settings}>
       🎲
     </button>
   );
@@ -124,7 +125,12 @@ export function DiceSettingsButton() {
 export function RollButton({ label, bonus, className = '' }: { label: string; bonus: number; className?: string }) {
   const roll = useRoll();
   return (
-    <button type="button" className={`roll ${className}`} title={`Rolar ${label}`} onClick={() => roll(label, bonus)}>
+    <button
+      type="button"
+      className={`roll ${className}`}
+      title={t('Rolar {label}', { label })}
+      onClick={() => roll(label, bonus)}
+    >
       {formatModifier(bonus)}
     </button>
   );
@@ -134,7 +140,12 @@ export function RollButton({ label, bonus, className = '' }: { label: string; bo
 export function DiceButton({ label, formula, className = '' }: { label: string; formula: string; className?: string }) {
   const roll = useRollDice();
   return (
-    <button type="button" className={`roll dice ${className}`} title={`Rolar ${formula}`} onClick={() => roll(label, formula)}>
+    <button
+      type="button"
+      className={`roll dice ${className}`}
+      title={t('Rolar {formula}', { formula })}
+      onClick={() => roll(label, formula)}
+    >
       {formula}
     </button>
   );

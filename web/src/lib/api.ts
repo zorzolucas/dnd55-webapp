@@ -1,3 +1,5 @@
+import { t } from './i18n';
+
 const TOKEN_KEY = 'dnd55.token';
 
 export const getToken = () => localStorage.getItem(TOKEN_KEY);
@@ -26,7 +28,9 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
   });
   if (res.status === 204) return undefined as T;
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, json.error ?? `Erro ${res.status}`, json);
+  // As mensagens do servidor vêm em português; t() traduz as conhecidas.
+  if (!res.ok)
+    throw new ApiError(res.status, json.error ? t(json.error) : t('Erro {status}', { status: res.status }), json);
   return json as T;
 }
 

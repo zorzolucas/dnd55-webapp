@@ -7,7 +7,6 @@ import {
   catalogToNewItem,
   contentVisible,
   editionMode,
-  formatPrice,
   isMagicItem,
   itemPrice,
   purseValue,
@@ -20,15 +19,16 @@ import { SectionHead } from '../components/ui';
 import { ApiError, api } from '../lib/api';
 import { useCharacterCatalog, useItemCatalog } from '../lib/catalog';
 import { useFollowEdition } from '../lib/edition';
+import { itemNotes, price as formatPrice, t, term, tk } from '../lib/i18n';
 
 // Mercado da ficha pronta: compra itens do 5etools com as moedas da ficha e
 // adiciona itens customizados. Itens mágicos só o mestre da campanha entrega.
 
 type Kind = 'all' | 'mundane' | 'magic';
 const KINDS: [Kind, string][] = [
-  ['mundane', 'Comuns'],
-  ['magic', 'Mágicos'],
-  ['all', 'Todos'],
+  ['mundane', tk('Comuns')],
+  ['magic', tk('Mágicos')],
+  ['all', tk('Todos')],
 ];
 const COINS = ['cp', 'sp', 'ep', 'gp', 'pp'] as const;
 
@@ -77,7 +77,7 @@ export function MarketPage() {
   const selected = items?.find((x) => catalogKey(x) === selKey);
 
   if (error && !dto) return <p className="error center">{error}</p>;
-  if (!dto) return <p className="center muted">Carregando…</p>;
+  if (!dto) return <p className="center muted">{t('Carregando…')}</p>;
   const sheet = dto.data;
   const readOnly = dto.access === 'view';
   const wallet = purseValue(sheet.currency);
@@ -85,7 +85,7 @@ export function MarketPage() {
   // Salva a ficha com a compra; se alguém salvou antes, recarrega e pede para repetir.
   async function commit(next: CharacterSheet | null, label: string) {
     if (!dto) return;
-    if (!next) return void setError('Dinheiro insuficiente.');
+    if (!next) return void setError(t('Dinheiro insuficiente.'));
     setBusy(true);
     setError('');
     try {
@@ -96,7 +96,7 @@ export function MarketPage() {
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) {
         setDto({ ...e.body.current, gm: dto.gm });
-        setError('A ficha mudou enquanto você comprava. Confira a bolsa e tente de novo.');
+        setError(t('A ficha mudou enquanto você comprava. Confira a bolsa e tente de novo.'));
       } else setError((e as Error).message);
     } finally {
       setBusy(false);
@@ -109,10 +109,10 @@ export function MarketPage() {
     try {
       const saved = await api<CharacterDto>('PUT', `/characters/${id}`, { version: dto.version, data: undo.before });
       setDto({ ...saved, gm: dto.gm });
-      setNotice('Compra desfeita.');
+      setNotice(t('Compra desfeita.'));
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) setDto({ ...e.body.current, gm: dto.gm });
-      setError('Não deu para desfazer: a ficha mudou desde a compra.');
+      setError(t('Não deu para desfazer: a ficha mudou desde a compra.'));
     } finally {
       setUndo(null);
       setBusy(false);
@@ -123,20 +123,28 @@ export function MarketPage() {
     const magic = isMagicItem(item);
     const unit = magic && magicPrice !== '' ? toCp(magicPrice) : itemPrice(item);
     const price = free ? 0 : unit * qty;
-    const label = `${qty > 1 ? `${qty}× ` : ''}${item.name}`;
+    const label = `${qty > 1 ? `${qty}× ` : ''}${term(item.name, 'item')}`;
     commit(
       addToInventory(sheet, catalogToNewItem(item, qty), price, item),
-      free ? `${label} entregue de graça.` : `Comprou ${label} por ${formatPrice(price)}.`,
+      free
+        ? t('{item} entregue de graça.', { item: label })
+        : t('Comprou {item} por {price}.', { item: label, price: formatPrice(price) }),
     );
   }
 
   function addCustom(pay: boolean) {
     const name = custom.name.trim();
-    if (!name) return void setError('Dê um nome ao item.');
+    if (!name) return void setError(t('Dê um nome ao item.'));
     const price = pay ? toCp(custom.price) * custom.quantity : 0;
     commit(
-      addToInventory(sheet, { name, quantity: custom.quantity, weight: custom.weight, notes: custom.notes.trim() }, price),
-      price ? `Comprou ${name} por ${formatPrice(price)}.` : `${name} adicionado ao inventário.`,
+      addToInventory(
+        sheet,
+        { name, quantity: custom.quantity, weight: custom.weight, notes: custom.notes.trim() },
+        price,
+      ),
+      price
+        ? t('Comprou {item} por {price}.', { item: name, price: formatPrice(price) })
+        : t('{item} adicionado ao inventário.', { item: name }),
     );
     setCustom({ name: '', quantity: 1, price: '', weight: 0, notes: '' });
   }
@@ -144,29 +152,35 @@ export function MarketPage() {
   return (
     <div className="market">
       <div className="toolbar">
-        <Link to={`/personagens/${id}`}>‹ Ficha de {sheet.name}</Link>
-        {dto.gm && <span className="tag gold">Você é o mestre: pode entregar itens mágicos</span>}
+        <Link to={`/personagens/${id}`}>{t('‹ Ficha de {name}', { name: sheet.name })}</Link>
+        {dto.gm && <span className="tag gold">{t('Você é o mestre: pode entregar itens mágicos')}</span>}
       </div>
 
-      <SectionHead icon="🛒" title="Mercado" hint="Compre itens com as moedas da ficha. O troco volta para a bolsa.">
+      <SectionHead
+        icon="🛒"
+        title={t('Mercado')}
+        hint={t('Compre itens com as moedas da ficha. O troco volta para a bolsa.')}
+      >
         <div className="purse">
           {COINS.map((c) => (
             <span key={c} className="coin">
-              <b>{sheet.currency[c]}</b> {COIN_LABEL[c]}
+              <b>{sheet.currency[c]}</b> {t(COIN_LABEL[c])}
             </span>
           ))}
-          <span className="muted small">Total: {formatPrice(wallet) === 'grátis' ? '0 PO' : formatPrice(wallet)}</span>
+          <span className="muted small">
+            {t('Total:')} {wallet > 0 ? formatPrice(wallet) : t('0 PO')}
+          </span>
         </div>
       </SectionHead>
 
-      {readOnly && <p className="callout">Você só pode visualizar esta ficha.</p>}
+      {readOnly && <p className="callout">{t('Você só pode visualizar esta ficha.')}</p>}
       {error && <p className="error">{error}</p>}
       {notice && (
         <p className="callout ok">
           {notice}
           {undo && undo.version === dto.version && (
             <button className="link" disabled={busy} onClick={undoLast}>
-              Desfazer
+              {t('Desfazer')}
             </button>
           )}
         </p>
@@ -178,37 +192,38 @@ export function MarketPage() {
             <div className="pills">
               {KINDS.map(([k, label]) => (
                 <button key={k} className={`pill ${kind === k ? 'on' : ''}`} onClick={() => setKind(k)}>
-                  {label}
+                  {t(label)}
                 </button>
               ))}
             </div>
           </div>
           {kind !== 'mundane' && !dto.gm && (
             <p className="callout">
-              Itens mágicos só o mestre libera: ele abre o Mercado desta ficha (numa campanha em que ela está) e entrega ou vende o
-              item. Você pode ver os detalhes aqui.
+              {t(
+                'Itens mágicos só o mestre libera: ele abre o Mercado desta ficha (numa campanha em que ela está) e entrega ou vende o item. Você pode ver os detalhes aqui.',
+              )}
             </p>
           )}
           {itemsError ? (
-            <p className="muted">O catálogo de itens não está disponível. Use o item customizado ao lado.</p>
+            <p className="muted">{t('O catálogo de itens não está disponível. Use o item customizado ao lado.')}</p>
           ) : !items ? (
-            <p className="muted small">Carregando itens…</p>
+            <p className="muted small">{t('Carregando itens…')}</p>
           ) : (
             <CatalogList
               items={list}
               books={books}
               selected={selKey ? [selKey] : []}
-              placeholder="Buscar por nome, tipo ou livro"
-              search={(i) => `${i.type} ${i.rarity}`}
+              placeholder={t('Buscar por nome, tipo ou livro')}
+              search={(i) => `${i.type} ${i.rarity} ${t(i.type)} ${t(i.rarity)}`}
               describe={(i) => {
                 const p = itemPrice(i);
                 const locked = isMagicItem(i) && !dto.gm;
                 return (
                   <>
-                    {[i.type, i.rarity].filter(Boolean).join(' · ')}
+                    {[t(i.type), t(i.rarity)].filter(Boolean).join(' · ')}
                     <span className={`price ${!locked && p > wallet ? 'short' : ''}`}>
                       {locked ? '🔒 ' : ''}
-                      {p ? formatPrice(p) : isMagicItem(i) ? 'preço a combinar' : 'sem preço'}
+                      {p ? formatPrice(p) : isMagicItem(i) ? t('preço a combinar') : t('sem preço')}
                     </span>
                   </>
                 );
@@ -243,15 +258,21 @@ export function MarketPage() {
           )}
 
           <div className="card">
-            <h3>Item customizado</h3>
-            <p className="muted small">Algo que não está no catálogo: um presente, um item da sua mesa, um tesouro.</p>
+            <h3>{t('Item customizado')}</h3>
+            <p className="muted small">
+              {t('Algo que não está no catálogo: um presente, um item da sua mesa, um tesouro.')}
+            </p>
             <label>
-              Nome
-              <input value={custom.name} maxLength={80} onChange={(e) => setCustom({ ...custom, name: e.target.value })} />
+              {t('Nome')}
+              <input
+                value={custom.name}
+                maxLength={80}
+                onChange={(e) => setCustom({ ...custom, name: e.target.value })}
+              />
             </label>
             <div className="row">
               <label className="grow">
-                Qtd.
+                {t('Qtd.')}
                 <input
                   type="number"
                   min={1}
@@ -260,7 +281,7 @@ export function MarketPage() {
                 />
               </label>
               <label className="grow">
-                PO cada
+                {t('PO cada')}
                 <input
                   inputMode="decimal"
                   placeholder="0"
@@ -269,7 +290,7 @@ export function MarketPage() {
                 />
               </label>
               <label className="grow">
-                Peso (lb)
+                {t('Peso (lb)')}
                 <input
                   type="number"
                   min={0}
@@ -280,8 +301,12 @@ export function MarketPage() {
               </label>
             </div>
             <label>
-              Notas
-              <input value={custom.notes} maxLength={500} onChange={(e) => setCustom({ ...custom, notes: e.target.value })} />
+              {t('Notas')}
+              <input
+                value={custom.notes}
+                maxLength={500}
+                onChange={(e) => setCustom({ ...custom, notes: e.target.value })}
+              />
             </label>
             <div className="row">
               {toCp(custom.price) > 0 && (
@@ -290,11 +315,11 @@ export function MarketPage() {
                   disabled={readOnly || busy || toCp(custom.price) * custom.quantity > wallet}
                   onClick={() => addCustom(true)}
                 >
-                  Comprar por {formatPrice(toCp(custom.price) * custom.quantity)}
+                  {t('Comprar por {price}', { price: formatPrice(toCp(custom.price) * custom.quantity) })}
                 </button>
               )}
               <button disabled={readOnly || busy} onClick={() => addCustom(false)}>
-                Adicionar sem pagar
+                {t('Adicionar sem pagar')}
               </button>
             </div>
           </div>
@@ -322,20 +347,28 @@ function BuyPanel(p: {
   const total = unit * p.qty;
   return (
     <div className="card buy-panel">
-      <h3>{item.name}</h3>
+      <h3>{term(item.name, 'item')}</h3>
       <p className="muted small">
-        {[item.type, item.rarity, item.attunement ? 'requer sintonização' : '', item.weight ? `${item.weight} lb` : '', item.notes]
+        {[
+          t(item.type),
+          t(item.rarity),
+          item.attunement ? t('requer sintonização') : '',
+          item.weight ? `${item.weight} lb` : '',
+          itemNotes(item.notes),
+        ]
           .filter(Boolean)
           .join(' · ')}
       </p>
-      {item.text && <RulesText title="Descrição" text={item.text} />}
+      {item.text && <RulesText title={t('Descrição')} text={item.text} />}
       {locked ? (
-        <p className="callout">🔒 Item mágico: peça ao mestre da campanha. Só ele pode entregar ou vender este item.</p>
+        <p className="callout">
+          {t('🔒 Item mágico: peça ao mestre da campanha. Só ele pode entregar ou vender este item.')}
+        </p>
       ) : (
         <>
           <div className="row">
             <label className="grow">
-              Qtd.
+              {t('Qtd.')}
               <input
                 type="number"
                 min={1}
@@ -345,7 +378,7 @@ function BuyPanel(p: {
             </label>
             {magic && (
               <label className="grow">
-                PO cada
+                {t('PO cada')}
                 <input
                   inputMode="decimal"
                   placeholder={String(itemPrice(item) / 100)}
@@ -356,19 +389,23 @@ function BuyPanel(p: {
             )}
           </div>
           {magic && !item.value && (
-            <p className="muted small">Preço sugerido do Livro do Mestre 2024 pela raridade; ajuste se quiser.</p>
+            <p className="muted small">
+              {t('Preço sugerido do Livro do Mestre 2024 pela raridade; ajuste se quiser.')}
+            </p>
           )}
           <div className="row wrap">
             <button className="primary" disabled={p.readOnly || total > p.wallet} onClick={() => p.onBuy(item, false)}>
-              {total ? `Comprar por ${formatPrice(total)}` : 'Pegar (sem preço)'}
+              {total ? t('Comprar por {price}', { price: formatPrice(total) }) : t('Pegar (sem preço)')}
             </button>
             {gm && (
               <button disabled={p.readOnly} onClick={() => p.onBuy(item, true)}>
-                Entregar de graça
+                {t('Entregar de graça')}
               </button>
             )}
           </div>
-          {total > p.wallet && <p className="error small">Faltam {formatPrice(total - p.wallet)}.</p>}
+          {total > p.wallet && (
+            <p className="error small">{t('Faltam {price}.', { price: formatPrice(total - p.wallet) })}</p>
+          )}
         </>
       )}
     </div>

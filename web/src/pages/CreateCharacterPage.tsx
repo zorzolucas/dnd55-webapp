@@ -85,12 +85,13 @@ import {
   type Skill,
 } from '@dnd55/shared';
 import { CatalogList, RulesText, SourceTag } from '../components/CatalogList';
-import { FeatChoices } from '../components/FeatChoices';
+import { FeatChoices, spellDetails } from '../components/FeatChoices';
 import { SectionHead, Tile } from '../components/ui';
 import { api } from '../lib/api';
 import { roll3d, type Die } from '../lib/dice3d';
 import { useCharacterCatalog, useClassDetail, useClassDetails, useItemCatalog, useSpellCatalog } from '../lib/catalog';
 import { EditionTag, useEdition } from '../lib/edition';
+import { circle, classLabelText, feet, num, t, term, terms, tk } from '../lib/i18n';
 
 // Assistente que segue o fluxo de criação do PHB 2024 (docs/criacao-de-ficha.md).
 // Etapas navegáveis em qualquer ordem, com prévia da ficha e pendências ao lado.
@@ -102,45 +103,50 @@ type Method = 'standardArray' | 'pointBuy' | 'roll' | 'manual';
 type Scores = Record<Ability, number>;
 type Step = 'identity' | 'class' | 'abilities' | 'prof' | 'magic' | 'equip' | 'review';
 const STEP_LABELS: Record<Step, string> = {
-  identity: 'Identidade',
-  class: 'Classe',
-  abilities: 'Atributos + Antecedente',
-  prof: 'Proficiências',
-  magic: 'Talentos e magias',
-  equip: 'Equipamento',
-  review: 'Revisão',
+  identity: tk('Identidade'),
+  class: tk('Classe'),
+  abilities: tk('Atributos + Antecedente'),
+  prof: tk('Proficiências'),
+  magic: tk('Talentos e magias'),
+  equip: tk('Equipamento'),
+  review: tk('Revisão'),
 };
 const filled = (v: number): Scores => Object.fromEntries(ABILITIES.map((a) => [a, v])) as Scores;
 
 const ALIGNMENTS = [
-  'Leal e Bom',
-  'Neutro e Bom',
-  'Caótico e Bom',
-  'Leal e Neutro',
-  'Neutro',
-  'Caótico e Neutro',
-  'Leal e Mau',
-  'Neutro e Mau',
-  'Caótico e Mau',
+  tk('Leal e Bom'),
+  tk('Neutro e Bom'),
+  tk('Caótico e Bom'),
+  tk('Leal e Neutro'),
+  tk('Neutro'),
+  tk('Caótico e Neutro'),
+  tk('Leal e Mau'),
+  tk('Neutro e Mau'),
+  tk('Caótico e Mau'),
 ];
 
 const CLASS_BLURB: Record<ClassId, [string, string]> = {
-  barbarian: ['🪓', 'Fúria e resistência na linha de frente.'],
-  bard: ['🎵', 'Inspira aliados e resolve tudo com palavras e magia.'],
-  cleric: ['✨', 'Canaliza o poder divino para curar e proteger.'],
-  druid: ['🌿', 'Magia primal e a Forma Selvagem.'],
-  fighter: ['⚔️', 'Mestre das armas, versátil em qualquer combate.'],
-  monk: ['👊', 'Golpes rápidos movidos por disciplina interior.'],
-  paladin: ['🛡️', 'Juramento sagrado, armadura pesada e Golpe Divino.'],
-  ranger: ['🏹', 'Explorador e caçador com magia da natureza.'],
-  rogue: ['🗝️', 'Furtividade, perícias e Ataque Furtivo.'],
-  sorcerer: ['🔥', 'Magia inata moldada com Metamagia.'],
-  warlock: ['👁️', 'Pacto com um patrono e Invocações Místicas.'],
-  wizard: ['📖', 'Grimório vasto e o maior repertório de magias.'],
-  artificer: ['⚙️', 'Inventor que infunde itens com magia.'],
+  barbarian: ['🪓', tk('Fúria e resistência na linha de frente.')],
+  bard: ['🎵', tk('Inspira aliados e resolve tudo com palavras e magia.')],
+  cleric: ['✨', tk('Canaliza o poder divino para curar e proteger.')],
+  druid: ['🌿', tk('Magia primal e a Forma Selvagem.')],
+  fighter: ['⚔️', tk('Mestre das armas, versátil em qualquer combate.')],
+  monk: ['👊', tk('Golpes rápidos movidos por disciplina interior.')],
+  paladin: ['🛡️', tk('Juramento sagrado, armadura pesada e Golpe Divino.')],
+  ranger: ['🏹', tk('Explorador e caçador com magia da natureza.')],
+  rogue: ['🗝️', tk('Furtividade, perícias e Ataque Furtivo.')],
+  sorcerer: ['🔥', tk('Magia inata moldada com Metamagia.')],
+  warlock: ['👁️', tk('Pacto com um patrono e Invocações Místicas.')],
+  wizard: ['📖', tk('Grimório vasto e o maior repertório de magias.')],
+  artificer: ['⚙️', tk('Inventor que infunde itens com magia.')],
 };
 
-const SIZE_NAMES: Record<string, string> = { Tiny: 'Minúsculo', Small: 'Pequeno', Medium: 'Médio', Large: 'Grande' };
+const SIZE_NAMES: Record<string, string> = {
+  Tiny: tk('Minúsculo'),
+  Small: tk('Pequeno'),
+  Medium: tk('Médio'),
+  Large: tk('Grande'),
+};
 
 interface Pending {
   text: string;
@@ -183,10 +189,23 @@ interface FeatInstance {
 const lc = (s: string) => s.toLowerCase();
 
 const KIND_SECTIONS: [ProfKind, string, string][] = [
-  ['skill', '🎯', 'Perícias'],
-  ['tool', '🧰', 'Ferramentas'],
-  ['lang', '🗣️', 'Idiomas'],
+  ['skill', '🎯', tk('Perícias')],
+  ['tool', '🧰', tk('Ferramentas')],
+  ['lang', '🗣️', tk('Idiomas')],
 ];
+const ANY_LABEL: Record<ProfKind, string> = {
+  skill: tk('Qualquer perícia'),
+  tool: tk('Qualquer ferramenta'),
+  lang: tk('Qualquer idioma'),
+};
+
+// Erro de bônus de atributo vindo de shared ("FOR não pode passar de 20.", "STR não pode…").
+function bonusErrorText(e: string): string {
+  const m = /^(\S+) não pode passar de 20\.$/.exec(e);
+  if (!m) return t(e);
+  const a = ABILITIES.find((x) => ABILITY_ABBR[x] === m[1] || x.toUpperCase() === m[1]);
+  return t('{ability} não pode passar de 20.', { ability: a ? t(ABILITY_ABBR[a]) : m[1] });
+}
 // Área mista (ex.: Skilled, perícia ou ferramenta) fica com as perícias.
 function mainKind(r: ResolvedProfSource): ProfKind {
   if (r.id.startsWith('extra:')) return r.id.slice(6) as ProfKind;
@@ -217,13 +236,19 @@ function ProfButton({
     <button
       className={`skill-toggle ${on ? 'on' : ''} ${locked ? 'locked' : ''} ${taken ? 'taken' : ''}`}
       disabled={locked || disabled}
-      title={locked ? 'Dada por esta fonte; não pode ser removida' : taken ? `Já vem de: ${taken}` : undefined}
+      title={
+        locked
+          ? t('Dada por esta fonte; não pode ser removida')
+          : taken
+            ? t('Já vem de: {taken}', { taken })
+            : undefined
+      }
       onClick={onClick}
     >
       <span>
         {locked ? '🔒 ' : expertise && on ? '⭐ ' : ''}
         {profName(k)}
-        {skill && <span className="abbr"> {ABILITY_ABBR[SKILLS[skill].ability]}</span>}
+        {skill && <span className="abbr"> {t(ABILITY_ABBR[SKILLS[skill].ability])}</span>}
         {taken && <span className="abbr"> · {taken}</span>}
       </span>
       {bonus !== undefined && <strong>{formatModifier(bonus)}</strong>}
@@ -231,7 +256,8 @@ function ProfButton({
   );
 }
 
-const profName = (k: string) => (profKind(k) === 'skill' ? SKILLS[profValue(k) as Skill]?.name ?? profValue(k) : profValue(k));
+const profName = (k: string) =>
+  profKind(k) === 'skill' ? term(SKILLS[profValue(k) as Skill]?.name ?? profValue(k)) : term(profValue(k));
 
 function toggle(list: string[], key: string, max = Infinity): string[] {
   if (list.includes(key)) return list.filter((k) => k !== key);
@@ -603,7 +629,7 @@ export function CreateCharacterPage() {
   if (backgroundName)
     addGrants(
       'background',
-      `Antecedente: ${backgroundName}`,
+      `${t('Antecedente')}: ${term(backgroundName)}`,
       background
         ? background.grants
         : mergeGrants(
@@ -611,16 +637,33 @@ export function CreateCharacterPage() {
             BACKGROUND_ORIGIN[concept.background]?.tools,
           ),
     );
-  if (speciesName) addGrants('species', `${speciesWord}: ${speciesName}`, species ? species.grants : skillGrant(SPECIES_SKILL_CHOICES[concept.species]));
+  if (speciesName)
+    addGrants(
+      'species',
+      `${t(speciesWord)}: ${term(speciesName)}`,
+      species ? species.grants : skillGrant(SPECIES_SKILL_CHOICES[concept.species]),
+    );
   if (hasClass) {
-    addGrants('class', `Classe: ${classInfo.name}`, skillGrant(cls?.skillChoices ?? CLASS_SKILL_CHOICES[classId]));
-    addGrants('class-tools', `Classe: ${classInfo.name}`, cls ? cls.toolGrants : CLASS_TOOL_GRANTS[classId]);
+    addGrants(
+      'class',
+      `${t('Classe')}: ${term(classInfo.name)}`,
+      skillGrant(cls?.skillChoices ?? CLASS_SKILL_CHOICES[classId]),
+    );
+    addGrants(
+      'class-tools',
+      `${t('Classe')}: ${term(classInfo.name)}`,
+      cls ? cls.toolGrants : CLASS_TOOL_GRANTS[classId],
+    );
   }
   // 2014: os idiomas vêm da raça e do antecedente.
-  if (!is2014) addGrants('languages', 'Idiomas de origem (Comum + 2)', ORIGIN_LANGUAGES);
+  if (!is2014) addGrants('languages', t('Idiomas de origem (Comum + 2)'), ORIGIN_LANGUAGES);
   for (const e of extraBase) {
-    const label = `${CLASSES[e.cls.classId].name} (multiclasse)`;
-    addGrants(`multi:${e.key}`, label, skillGrant(multiclassSkillChoice(e.cls.classId, e.cls.skillChoices, [...SKILL_KEYS])));
+    const label = t('{name} (multiclasse)', { name: term(CLASSES[e.cls.classId].name) });
+    addGrants(
+      `multi:${e.key}`,
+      label,
+      skillGrant(multiclassSkillChoice(e.cls.classId, e.cls.skillChoices, [...SKILL_KEYS])),
+    );
     addGrants(`multi-tools:${e.key}`, label, MULTICLASS_PROFICIENCIES[e.cls.classId].tools);
   }
   // Características de classe e subclasse (Expertise, Thieves' Cant, Deft Explorer…).
@@ -631,19 +674,29 @@ export function CreateCharacterPage() {
       ? [{ classId, level: concept.level, sub: undefined }]
       : [];
   for (const k of featureClasses) {
-    const name = CLASSES[k.classId].name;
+    const name = term(CLASSES[k.classId].name);
     [...(CLASS_FEATURE_GRANTS[k.classId] ?? []), ...((k.sub && SUBCLASS_FEATURE_GRANTS[k.sub]) || [])]
       .filter((f) => f.level <= k.level)
       .forEach((f, i) => {
         const id = `feature:${k.classId}:${i}`;
-        addGrants(id, `${name}: ${f.label}`, f.grants);
-        if (f.expertise) expertiseSources.push({ id: `exp:${id}`, label: `${name}: ${f.label}`, count: f.expertise, from: f.expertiseFrom });
+        addGrants(id, `${name}: ${term(f.label, 'feature')}`, f.grants);
+        if (f.expertise)
+          expertiseSources.push({
+            id: `exp:${id}`,
+            label: `${name}: ${term(f.label, 'feature')}`,
+            count: f.expertise,
+            from: f.expertiseFrom,
+          });
       });
   }
   for (const r of featResults) {
-    addGrants(`feat:${r.inst.key}`, `Talento: ${r.inst.label}`, r.inst.feat.grants);
+    addGrants(`feat:${r.inst.key}`, `${t('Talento')}: ${term(r.inst.label, 'feature')}`, r.inst.feat.grants);
     if (r.inst.feat.expertise)
-      expertiseSources.push({ id: `exp:feat:${r.inst.key}`, label: `Talento: ${r.inst.label}`, count: r.inst.feat.expertise });
+      expertiseSources.push({
+        id: `exp:feat:${r.inst.key}`,
+        label: `${t('Talento')}: ${term(r.inst.label, 'feature')}`,
+        count: r.inst.feat.expertise,
+      });
   }
   const profAlloc = allocate(profSources, profPicks, customAll);
   const proficientSkills = skillsOf(profAlloc.keys);
@@ -722,7 +775,7 @@ export function CreateCharacterPage() {
   }
 
   function buildSheet(scores: Scores): CharacterSheet {
-    const sheet = newCharacterSheet(concept.name.trim() || 'Personagem sem nome', classId, edition);
+    const sheet = newCharacterSheet(concept.name.trim() || t('Personagem sem nome'), classId, edition);
     sheet.playerName = concept.playerName;
     sheet.species = speciesName.slice(0, 60);
     sheet.background = backgroundName.slice(0, 60);
@@ -792,57 +845,115 @@ export function CreateCharacterPage() {
   const skillBonus = (k: string) => (profKind(k) === 'skill' ? stats.skills[profValue(k) as Skill]?.bonus : undefined);
 
   const pending: Pending[] = [];
-  if (!concept.name.trim()) pending.push({ text: 'Dê um nome ao personagem.', step: 'identity', blocking: true });
-  if (!speciesName) pending.push({ text: `Escolha uma ${speciesWord.toLowerCase()}.`, step: 'identity', blocking: false });
-  if (!hasClass) pending.push({ text: 'Escolha uma classe.', step: 'class', blocking: true });
+  if (!concept.name.trim()) pending.push({ text: t('Dê um nome ao personagem.'), step: 'identity', blocking: true });
+  if (!speciesName)
+    pending.push({
+      text: is2014 ? t('Escolha uma raça.') : t('Escolha uma espécie.'),
+      step: 'identity',
+      blocking: false,
+    });
+  if (!hasClass) pending.push({ text: t('Escolha uma classe.'), step: 'class', blocking: true });
   if (cls && concept.level >= cls.subclassLevel && cls.subclasses.length && !subclass)
-    pending.push({ text: `Escolha a subclasse (${cls.subclassTitle}).`, step: 'class', blocking: false });
-  if (!base) pending.push({ text: 'Distribua todos os valores de atributo.', step: 'abilities', blocking: true });
+    pending.push({
+      text: t('Escolha a subclasse ({title}).', { title: term(cls.subclassTitle) }),
+      step: 'class',
+      blocking: false,
+    });
+  if (!base) pending.push({ text: t('Distribua todos os valores de atributo.'), step: 'abilities', blocking: true });
   if (method === 'pointBuy' && (pbCost ?? 99) > POINT_BUY_BUDGET)
-    pending.push({ text: `Pontos acima de ${POINT_BUY_BUDGET}.`, step: 'abilities', blocking: true });
-  if (!backgroundName) pending.push({ text: 'Escolha um antecedente.', step: 'abilities', blocking: false });
-  if (bonusError) pending.push({ text: bonusError, step: 'abilities', blocking: true });
+    pending.push({ text: t('Pontos acima de {n}.', { n: POINT_BUY_BUDGET }), step: 'abilities', blocking: true });
+  if (!backgroundName) pending.push({ text: t('Escolha um antecedente.'), step: 'abilities', blocking: false });
+  if (bonusError) pending.push({ text: bonusErrorText(bonusError), step: 'abilities', blocking: true });
   else if (is2014) {
-    if (race.missing) pending.push({ text: `Aplique o bônus de atributo da raça (faltam ${race.missing}).`, step: 'abilities', blocking: false });
+    if (race.missing)
+      pending.push({
+        text: t('Aplique o bônus de atributo da raça (faltam {n}).', { n: race.missing }),
+        step: 'abilities',
+        blocking: false,
+      });
   } else if (!bonusPicks.slice(0, bonusMode === '2-1' ? 2 : 3).every(Boolean))
-    pending.push({ text: 'Aplique o bônus de atributo do antecedente.', step: 'abilities', blocking: false });
+    pending.push({ text: t('Aplique o bônus de atributo do antecedente.'), step: 'abilities', blocking: false });
   if (profAlloc.custom) {
-    if (profAlloc.missing > 0) pending.push({ text: `Proficiências: escolha mais ${profAlloc.missing}.`, step: 'prof', blocking: false });
+    if (profAlloc.missing > 0)
+      pending.push({
+        text: t('Proficiências: escolha mais {n}.', { n: profAlloc.missing }),
+        step: 'prof',
+        blocking: false,
+      });
   } else
     for (const r of profAlloc.sources)
       if (r.missing > 0)
         pending.push({
-          text: `${r.id.startsWith('extra:') ? 'Proficiência repetida' : r.label}: escolha mais ${r.missing}.`,
+          text: t('{label}: escolha mais {n}.', {
+            label: r.id.startsWith('extra:') ? t('Proficiência repetida') : r.label,
+            n: r.missing,
+          }),
           step: 'prof',
           blocking: false,
         });
   for (const r of expAlloc.sources)
-    if (r.missing > 0) pending.push({ text: `${r.label}: escolha ${r.missing} especialização(ões).`, step: 'prof', blocking: false });
+    if (r.missing > 0)
+      pending.push({
+        text: t('{label}: escolha {n} especialização(ões).', { label: r.label, n: r.missing }),
+        step: 'prof',
+        blocking: false,
+      });
   if (species?.featChoice && !speciesFeat)
-    pending.push({ text: `${speciesWord} ${species.name}: escolha o talento ${is2014 ? '' : 'de origem '}extra.`, step: 'prof', blocking: false });
+    pending.push({
+      text: t(is2014 ? '{species}: escolha o talento extra.' : '{species}: escolha o talento de origem extra.', {
+        species: `${t(speciesWord)} ${term(species.name)}`,
+      }),
+      step: 'prof',
+      blocking: false,
+    });
   for (const r of featResults) {
     const n = r.spells.missing + r.ab.missing;
-    if (n > 0) pending.push({ text: `Talento ${r.inst.label}: faltam ${n} escolha(s).`, step: r.inst.step, blocking: false });
+    if (n > 0)
+      pending.push({
+        text: t('Talento {name}: faltam {n} escolha(s).', { name: term(r.inst.label), n }),
+        step: r.inst.step,
+        blocking: false,
+      });
   }
   if (speciesSpells?.missing)
-    pending.push({ text: `${speciesWord} ${speciesName}: faltam ${speciesSpells.missing} escolha(s) de magia/linhagem.`, step: 'identity', blocking: false });
+    pending.push({
+      text: t('{species}: faltam {n} escolha(s) de magia/linhagem.', {
+        species: `${t(speciesWord)} ${term(speciesName)}`,
+        n: speciesSpells.missing,
+      }),
+      step: 'identity',
+      blocking: false,
+    });
   if (cat && !is2014 && backgroundName && !originFeatName)
-    pending.push({ text: 'Escolha o talento de origem.', step: 'prof', blocking: false });
+    pending.push({ text: t('Escolha o talento de origem.'), step: 'prof', blocking: false });
   for (const a of activePicks)
-    if ((validPicks[a.key]?.length ?? 0) < a.count) pending.push({ text: `${a.label}: escolha ${a.count}.`, step: 'magic', blocking: false });
+    if ((validPicks[a.key]?.length ?? 0) < a.count)
+      pending.push({
+        text: t('{label}: escolha {n}.', { label: term(a.label), n: a.count }),
+        step: 'magic',
+        blocking: false,
+      });
   if (masteryCount && masteries.length < masteryCount)
-    pending.push({ text: `Maestria em armas: escolha ${masteryCount}.`, step: 'magic', blocking: false });
+    pending.push({ text: t('Maestria em armas: escolha {n}.', { n: masteryCount }), step: 'magic', blocking: false });
   if (spellCatalog)
     for (const k of casters) {
       const mine = chosenFor(k.key);
       const cantrips = mine.filter((s) => s.level === 0).length;
       const leveled = mine.length - cantrips;
-      const who = casters.length > 1 ? ` (${CLASSES[k.cls.classId].name})` : '';
+      const who = casters.length > 1 ? ` (${term(CLASSES[k.cls.classId].name)})` : '';
       if (k.sc.cantrips && cantrips < k.sc.cantrips)
-        pending.push({ text: `Truques${who}: ${cantrips} de ${k.sc.cantrips}.`, step: 'magic', blocking: false });
+        pending.push({
+          text: t('Truques{who}: {have} de {total}.', { who, have: cantrips, total: k.sc.cantrips }),
+          step: 'magic',
+          blocking: false,
+        });
       if (k.sc.spells && leveled < k.sc.spells)
-        pending.push({ text: `Magias${who}: ${leveled} de ${k.sc.spells}.`, step: 'magic', blocking: false });
-  }
+        pending.push({
+          text: t('Magias{who}: {have} de {total}.', { who, have: leveled, total: k.sc.spells }),
+          step: 'magic',
+          blocking: false,
+        });
+    }
   const blocking = pending.filter((p) => p.blocking);
 
   function go(s: Step) {
@@ -887,8 +998,11 @@ export function CreateCharacterPage() {
     <>
       <SectionHead
         icon="🔀"
-        title="Multiclasse"
-        hint={`Nível de personagem ${charLevel}. Cada classe nova pede 13 no atributo principal dela e no da classe inicial; as salvaguardas vêm só da classe inicial.`}
+        title={t('Multiclasse')}
+        hint={t(
+          'Nível de personagem {charLevel}. Cada classe nova pede 13 no atributo principal dela e no da classe inicial; as salvaguardas vêm só da classe inicial.',
+          { charLevel },
+        )}
       />
       {extraClasses.map((e, i) => {
         const subs = visible(e.cls.subclasses);
@@ -896,17 +1010,17 @@ export function CreateCharacterPage() {
           <div key={e.key}>
             <div className="multi-row">
               <label className="field">
-                <span className="field-label">Classe</span>
+                <span className="field-label">{t('Classe')}</span>
                 <select value={e.key} onChange={(ev) => updateMulti(i, { cls: ev.target.value, sub: '' })}>
                   {[e.cls, ...freeClasses].map((c) => (
                     <option key={catalogKey(c)} value={catalogKey(c)}>
-                      {CLASSES[c.classId].name} ({c.source})
+                      {term(CLASSES[c.classId].name)} ({c.source})
                     </option>
                   ))}
                 </select>
               </label>
               <label className="field">
-                <span className="field-label">Nível</span>
+                <span className="field-label">{t('Nível')}</span>
                 <span className="stepper">
                   <button disabled={e.level <= 1} onClick={() => updateMulti(i, { level: e.level - 1 })}>
                     −
@@ -918,17 +1032,21 @@ export function CreateCharacterPage() {
                 </span>
               </label>
               <label className="field">
-                <span className="field-label">{e.cls.subclassTitle || 'Subclasse'}</span>
+                <span className="field-label">{e.cls.subclassTitle || t('Subclasse')}</span>
                 <select
                   value={multi[i].sub}
                   disabled={!subs.length}
                   onChange={(ev) => updateMulti(i, { sub: ev.target.value })}
                 >
-                  <option value="">{e.level < e.cls.subclassLevel ? `A partir do nível ${e.cls.subclassLevel}` : '—'}</option>
+                  <option value="">
+                    {e.level < e.cls.subclassLevel
+                      ? t('A partir do nível {subclassLevel}', { subclassLevel: e.cls.subclassLevel })
+                      : '—'}
+                  </option>
                   {subs.map((sc) => (
                     <option key={catalogKey(sc)} value={catalogKey(sc)}>
-                      {sc.name} ({sc.source}
-                      {sc.legacy && !is2014 ? ', pré-5.5' : ''})
+                      {term(sc.name)} ({sc.source}
+                      {sc.legacy && !is2014 ? t(', pré-5.5') : ''})
                     </option>
                   ))}
                 </select>
@@ -939,24 +1057,30 @@ export function CreateCharacterPage() {
                   setMulti(multi.filter((_, j) => j !== i));
                 }}
               >
-                Remover
+                {t('Remover')}
               </button>
             </div>
             {finalAbilities && !meetsMulticlass(e.cls.classId, finalAbilities) && (
-              <p className="muted small">⚠ {CLASSES[e.cls.classId].name} pede 13 no atributo principal (o mestre pode liberar).</p>
+              <p className="muted small">
+                {t('⚠ {name} pede 13 no atributo principal (o mestre pode liberar).', {
+                  name: term(CLASSES[e.cls.classId].name),
+                })}
+              </p>
             )}
           </div>
         );
       })}
       {extraClasses.length > 0 && finalAbilities && !meetsMulticlass(cls.classId, finalAbilities) && (
-        <p className="muted small">⚠ Para multiclasse, {classInfo.name} também pede 13 no atributo principal.</p>
+        <p className="muted small">
+          {t('⚠ Para multiclasse, {name} também pede 13 no atributo principal.', { name: term(classInfo.name) })}
+        </p>
       )}
       {freeClasses.length > 0 && (
         <button
           disabled={charLevel >= 20}
           onClick={() => setMulti([...multi, { cls: catalogKey(freeClasses[0]), sub: '', level: 1 }])}
         >
-          + Adicionar classe
+          {t('+ Adicionar classe')}
         </button>
       )}
     </>
@@ -969,7 +1093,7 @@ export function CreateCharacterPage() {
           <li key={s} className={s === step ? 'active' : stepDone(s) ? 'done' : ''}>
             <button onClick={() => go(s)}>
               <span className="num">{stepDone(s) ? '✓' : i + 1}</span>
-              {STEP_LABELS[s]}
+              {t(STEP_LABELS[s])}
             </button>
           </li>
         ))}
@@ -980,9 +1104,9 @@ export function CreateCharacterPage() {
           <div className="builder-title">
             <div>
               <span className="eyebrow accent">
-                Etapa {stepIndex + 1} de {STEPS.length}
+                {t('Etapa {n} de {steps}', { n: stepIndex + 1, steps: STEPS.length })}
               </span>
-              <h1>{STEP_LABELS[step]}</h1>
+              <h1>{t(STEP_LABELS[step])}</h1>
             </div>
             <div className="content-filter">
               <EditionTag edition={edition} />
@@ -993,30 +1117,30 @@ export function CreateCharacterPage() {
             <>
               <SectionHead
                 icon="📜"
-                title="Quem é o seu personagem"
-                hint="Comece pelo essencial. Tudo pode ser ajustado depois."
+                title={t('Quem é o seu personagem')}
+                hint={t('Comece pelo essencial. Tudo pode ser ajustado depois.')}
               />
               <div className="grid2">
                 <label>
-                  <span className="field-label">Nome do personagem</span>
+                  <span className="field-label">{t('Nome do personagem')}</span>
                   <input
-                    placeholder="Ex.: Kaela Brasafria"
+                    placeholder={t('Ex.: Kaela Brasafria')}
                     value={concept.name}
                     onChange={(e) => setConcept({ ...concept, name: e.target.value })}
                     autoFocus
                   />
                 </label>
                 <label>
-                  <span className="field-label">Jogador</span>
+                  <span className="field-label">{t('Jogador')}</span>
                   <input
-                    placeholder="Seu nome"
+                    placeholder={t('Seu nome')}
                     value={concept.playerName}
                     onChange={(e) => setConcept({ ...concept, playerName: e.target.value })}
                   />
                 </label>
               </div>
-              <span className="field-label">Tendência</span>{' '}
-              <span className="muted small">No PHB 2024 o alinhamento é opcional.</span>
+              <span className="field-label">{t('Tendência')}</span>{' '}
+              <span className="muted small">{t('No PHB 2024 o alinhamento é opcional.')}</span>
               <div className="pills" style={{ marginTop: 8 }}>
                 {ALIGNMENTS.map((a) => (
                   <button
@@ -1024,14 +1148,18 @@ export function CreateCharacterPage() {
                     className={`pill ${concept.alignment === a ? 'on' : ''}`}
                     onClick={() => setConcept({ ...concept, alignment: concept.alignment === a ? '' : a })}
                   >
-                    {a}
+                    {t(a)}
                   </button>
                 ))}
               </div>
               <SectionHead
                 icon="🧝"
-                title={speciesWord}
-                hint={is2014 ? 'Define tamanho, deslocamento, traços e os aumentos de atributo.' : 'Define tamanho, deslocamento e traços inatos.'}
+                title={t(speciesWord)}
+                hint={
+                  is2014
+                    ? t('Define tamanho, deslocamento, traços e os aumentos de atributo.')
+                    : t('Define tamanho, deslocamento e traços inatos.')
+                }
               />
               {cat ? (
                 <>
@@ -1041,23 +1169,36 @@ export function CreateCharacterPage() {
                     books={books}
                     selected={pick.species ? [pick.species] : []}
                     onToggle={chooseSpecies}
-                    describe={(s) => `${s.size.map((z) => SIZE_NAMES[z] ?? z).join(' ou ')} · ${s.speed} pés`}
+                    describe={(s) =>
+                      `${s.size.map((z) => t(SIZE_NAMES[z] ?? z)).join(` ${t('ou')} `)} · ${feet(s.speed)}`
+                    }
                   />
                   {species && (
                     <div className="catalog-detail">
                       <h3>
-                        {species.name} <SourceTag item={species} books={books} />
+                        {term(species.name)} <SourceTag item={species} books={books} />
                       </h3>
                       <p className="muted small">
-                        {species.size.map((z) => SIZE_NAMES[z] ?? z).join(' ou ')} · Deslocamento {species.speedText}
-                        {species.darkvision ? ` · Visão no escuro ${species.darkvision} pés` : ''}
-                        {species.skillText ? ` · Perícia: ${species.skillText}` : ''}
+                        {t('{size} · Deslocamento {speedText}', {
+                          size: species.size.map((z) => t(SIZE_NAMES[z] ?? z)).join(` ${t('ou')} `),
+                          speedText: terms(species.speedText),
+                        })}
+                        {species.darkvision
+                          ? ` ${t('· Visão no escuro {darkvision} pés', { darkvision: species.darkvision })}`
+                          : ''}
+                        {species.skillText ? ` ${t('· Perícia: {skillText}', { skillText: species.skillText })}` : ''}
                       </p>
-                      {is2014 && species.abilityText && <p className="small">Aumentos de atributo: {species.abilityText}</p>}
+                      {is2014 && species.abilityText && (
+                        <p className="small">
+                          {t('Aumentos de atributo: {abilityText}', { abilityText: species.abilityText })}
+                        </p>
+                      )}
                       {!is2014 && species.abilityText && (
                         <div className="callout">
-                          No livro original esta espécie dava {species.abilityText}. Nas regras 5.5 isso não se aplica: os
-                          aumentos de atributo vêm do antecedente.
+                          {t(
+                            'No livro original esta espécie dava {abilityText}. Nas regras 5.5 isso não se aplica: os aumentos de atributo vêm do antecedente.',
+                            { abilityText: species.abilityText },
+                          )}
                         </div>
                       )}
                       {species.size.length > 1 && (
@@ -1068,18 +1209,20 @@ export function CreateCharacterPage() {
                               className={`pill ${(pick.size || preview.size) === z ? 'on' : ''}`}
                               onClick={() => setPick({ ...pick, size: z })}
                             >
-                              {SIZE_NAMES[z] ?? z}
+                              {t(SIZE_NAMES[z] ?? z)}
                             </button>
                           ))}
                         </div>
                       )}
-                      {species.traits.map((t) => (
-                        <RulesText key={t.name} title={t.name} text={t.text} />
+                      {species.traits.map((tr) => (
+                        <RulesText key={tr.name} title={term(tr.name, 'feature')} text={tr.text} />
                       ))}
                       {species.spells && (
                         <>
                           <span className="field-label" style={{ marginTop: 12 }}>
-                            {species.spells.length > 1 ? 'Linhagem / legado e magias' : `Magias da ${speciesWord.toLowerCase()}`}
+                            {species.spells.length > 1
+                              ? t('Linhagem / legado e magias')
+                              : t('Magias da {speciesWord}', { speciesWord: t(speciesWord).toLowerCase() })}
                           </span>
                           <FeatChoices
                             spells={species.spells}
@@ -1089,7 +1232,7 @@ export function CreateCharacterPage() {
                             visibleSpell={(x) => contentVisible(x, mode)}
                             books={books}
                             level={charLevel}
-                            optionLabel="Linhagem / legado"
+                            optionLabel={t('Linhagem / legado')}
                           />
                         </>
                       )}
@@ -1105,14 +1248,16 @@ export function CreateCharacterPage() {
                         className={`choice ${concept.species === s ? 'on' : ''}`}
                         onClick={() => setConcept({ ...concept, species: s })}
                       >
-                        <strong>{s}</strong>
+                        <strong>{term(s)}</strong>
                       </button>
                     ))}
                   </div>
                   <label style={{ marginTop: 12 }}>
-                    <span className="field-label">Outra {speciesWord.toLowerCase()}</span>
+                    <span className="field-label">
+                      {t('Outra {speciesWord}', { speciesWord: t(speciesWord).toLowerCase() })}
+                    </span>
                     <input
-                      placeholder="Digite se não estiver na lista"
+                      placeholder={t('Digite se não estiver na lista')}
                       value={speciesList.includes(concept.species) ? '' : concept.species}
                       onChange={(e) => setConcept({ ...concept, species: e.target.value })}
                     />
@@ -1126,8 +1271,8 @@ export function CreateCharacterPage() {
             <>
               <SectionHead
                 icon="⚔️"
-                title="Classe"
-                hint="A classe define o papel do personagem, o dado de vida e as salvaguardas."
+                title={t('Classe')}
+                hint={t('A classe define o papel do personagem, o dado de vida e as salvaguardas.')}
               />
               <div className="choice-grid">
                 {cat
@@ -1141,15 +1286,23 @@ export function CreateCharacterPage() {
                         >
                           <span className="emoji">{emoji}</span>
                           <span>
-                            <strong>{CLASSES[c.classId].name}</strong>
-                            <span className="desc">{blurb}</span>
+                            <strong>{term(CLASSES[c.classId].name)}</strong>
+                            <span className="desc">{t(blurb)}</span>
                             <span className="tags">
-                              <span className="tag">d{c.hitDie}</span>
-                              <span className="tag">Salv. {c.saves.map((a) => ABILITY_ABBR[a]).join(' · ')}</span>
+                              <span className="tag">{t('d{hitDie}', { hitDie: c.hitDie })}</span>
+                              <span className="tag">
+                                {t('Salv. {saves}', { saves: c.saves.map((a) => t(ABILITY_ABBR[a])).join(' · ') })}
+                              </span>
                               {c.spellcasting?.ability && (
-                                <span className="tag gold">Magia · {ABILITY_ABBR[c.spellcasting.ability]}</span>
+                                <span className="tag gold">
+                                  {t('Magia · {ability_abbr}', {
+                                    ability_abbr: t(ABILITY_ABBR[c.spellcasting.ability]),
+                                  })}
+                                </span>
                               )}
-                              <span className="tag">{c.subclasses.filter((s) => contentVisible(s, mode)).length} subclasses</span>
+                              <span className="tag">
+                                {c.subclasses.filter((s) => contentVisible(s, mode)).length} {t('subclasses')}
+                              </span>
                               <SourceTag item={c} books={books} />
                             </span>
                           </span>
@@ -1167,13 +1320,17 @@ export function CreateCharacterPage() {
                         >
                           <span className="emoji">{emoji}</span>
                           <span>
-                            <strong>{info.name}</strong>
-                            <span className="desc">{blurb}</span>
+                            <strong>{term(info.name)}</strong>
+                            <span className="desc">{t(blurb)}</span>
                             <span className="tags">
-                              <span className="tag">Dado de vida d{info.hitDie}</span>
-                              <span className="tag">Salv. {info.saves.map((a) => ABILITY_ABBR[a]).join(' · ')}</span>
+                              <span className="tag">{t('Dado de vida d{hitDie}', { hitDie: info.hitDie })}</span>
+                              <span className="tag">
+                                {t('Salv. {saves}', { saves: info.saves.map((a) => t(ABILITY_ABBR[a])).join(' · ') })}
+                              </span>
                               {'spellcasting' in info && (
-                                <span className="tag gold">Magia · {ABILITY_ABBR[info.spellcasting]}</span>
+                                <span className="tag gold">
+                                  {t('Magia · {ability_abbr}', { ability_abbr: t(ABILITY_ABBR[info.spellcasting]) })}
+                                </span>
                               )}
                             </span>
                           </span>
@@ -1184,18 +1341,22 @@ export function CreateCharacterPage() {
 
               <SectionHead
                 icon="🎓"
-                title="Nível e subclasse"
+                title={t('Nível e subclasse')}
                 hint={
                   cls
-                    ? `Subclasse a partir do nível ${cls.subclassLevel}.`
+                    ? t('Subclasse a partir do nível {subclassLevel}.', { subclassLevel: cls.subclassLevel })
                     : is2014
-                      ? 'No PHB 2014 cada classe escolhe a subclasse num nível próprio (Clérigo, Feiticeiro e Bruxo no 1; Druida e Mago no 2; as demais no 3).'
-                      : 'No PHB 2024 todas as classes escolhem a subclasse no nível 3.'
+                      ? t(
+                          'No PHB 2014 cada classe escolhe a subclasse num nível próprio (Clérigo, Feiticeiro e Bruxo no 1; Druida e Mago no 2; as demais no 3).',
+                        )
+                      : t('No PHB 2024 todas as classes escolhem a subclasse no nível 3.')
                 }
               />
               <div className="grid2">
                 <label>
-                  <span className="field-label">{extraClasses.length ? `Nível em ${classInfo.name}` : 'Nível'}</span>
+                  <span className="field-label">
+                    {extraClasses.length ? t('Nível em {name}', { name: term(classInfo.name) }) : t('Nível')}
+                  </span>
                   <span className="stepper">
                     <button
                       disabled={concept.level <= 1}
@@ -1214,9 +1375,9 @@ export function CreateCharacterPage() {
                 </label>
                 {!cls && (
                   <label>
-                    <span className="field-label">Subclasse</span>
+                    <span className="field-label">{t('Subclasse')}</span>
                     <input
-                      placeholder={concept.level < 3 ? 'A partir do nível 3' : 'Ex.: Campeão'}
+                      placeholder={concept.level < 3 ? t('A partir do nível 3') : t('Ex.: Campeão')}
                       value={concept.subclass}
                       onChange={(e) => setConcept({ ...concept, subclass: e.target.value })}
                     />
@@ -1226,7 +1387,11 @@ export function CreateCharacterPage() {
               {cls && (
                 <>
                   {concept.level < cls.subclassLevel && (
-                    <p className="muted small">Você já pode escolher, mas as características só entram no nível {cls.subclassLevel}.</p>
+                    <p className="muted small">
+                      {t('Você já pode escolher, mas as características só entram no nível {subclassLevel}.', {
+                        subclassLevel: cls.subclassLevel,
+                      })}
+                    </p>
                   )}
                   <CatalogList
                     items={visible(cls.subclasses)}
@@ -1237,14 +1402,18 @@ export function CreateCharacterPage() {
                       setPick({ ...pick, sub: pick.sub === catalogKey(s) ? '' : catalogKey(s) });
                       setPicks(Object.fromEntries(Object.entries(picks).filter(([k]) => cls.picks.some((p) => p.name === k))));
                     }}
-                    describe={(s) => (s.adapted ? 'Pré-5.5, adaptada às regras 5.5' : '')}
+                    describe={(s) => (s.adapted ? t('Pré-5.5, adaptada às regras 5.5') : '')}
                   />
                   {multiclassEditor}
                   <SectionHead
                     icon="📘"
-                    title={extraClasses.length ? `Características (nível de personagem ${charLevel})` : `Características até o nível ${concept.level}`}
+                    title={
+                      extraClasses.length
+                        ? t('Características (nível de personagem {charLevel})', { charLevel })
+                        : t('Características até o nível {level}', { level: concept.level })
+                    }
                   />
-                  {!detail && <p className="muted small">Carregando características…</p>}
+                  {!detail && <p className="muted small">{t('Carregando características…')}</p>}
                   {detail && (
                     <div className="feature-list">
                       {allClasses
@@ -1261,7 +1430,8 @@ export function CreateCharacterPage() {
                             key={`${f.name}-${f.level}-${i}`}
                             title={
                               <>
-                                <span className="lvl">Nv {f.level}</span> {f.name} <span className="muted small">· {f.from}</span>
+                                <span className="lvl">{t('Nv {level}', { level: f.level })}</span>{' '}
+                                {term(f.name, 'feature')} <span className="muted small">· {term(f.from)}</span>
                               </>
                             }
                             text={f.text}
@@ -1278,31 +1448,35 @@ export function CreateCharacterPage() {
             <>
               <SectionHead
                 icon="🎲"
-                title="Atributos"
-                hint={`Modificadores e bônus ${is2014 ? 'da raça' : 'do antecedente'} atualizam a prévia na hora.`}
+                title={t('Atributos')}
+                hint={
+                  is2014
+                    ? t('Modificadores e bônus da raça atualizam a prévia na hora.')
+                    : t('Modificadores e bônus do antecedente atualizam a prévia na hora.')
+                }
               />
               <div className="pills">
                 {(
                   [
-                    ['standardArray', 'Array padrão'],
-                    ['pointBuy', 'Compra de pontos'],
-                    ['roll', 'Rolar 4d6'],
-                    ['manual', 'Manual'],
+                    ['standardArray', tk('Array padrão')],
+                    ['pointBuy', tk('Compra de pontos')],
+                    ['roll', tk('Rolar 4d6')],
+                    ['manual', tk('Manual')],
                   ] as const
                 ).map(([m, label]) => (
                   <button key={m} className={`pill ${method === m ? 'on' : ''}`} onClick={() => chooseMethod(m)}>
-                    {label}
+                    {t(label)}
                   </button>
                 ))}
               </div>
               {(method === 'standardArray' || method === 'roll') && (
                 <p className="muted small">
-                  {method === 'roll' ? 'Rolagens' : 'Array padrão'}:{' '}
-                  <strong style={{ color: 'var(--gold)' }}>{pool.join(', ')}</strong>. Toque num valor para atribuir;
-                  tocar num valor já usado troca os dois.{' '}
+                  {method === 'roll' ? t('Rolagens') : t('Array padrão')}:{' '}
+                  <strong style={{ color: 'var(--gold)' }}>{pool.join(', ')}</strong>
+                  {t('. Toque num valor para atribuir; tocar num valor já usado troca os dois.')}{' '}
                   {method === 'roll' && (
                     <button className="link" onClick={() => chooseMethod('roll')}>
-                      rolar de novo
+                      {t('rolar de novo')}
                     </button>
                   )}
                 </p>
@@ -1310,7 +1484,7 @@ export function CreateCharacterPage() {
               {method === 'pointBuy' && (
                 <>
                   <span className="budget">
-                    Pontos gastos <strong>{pbCost}</strong> / {POINT_BUY_BUDGET}
+                    {t('Pontos gastos')} <strong>{pbCost}</strong> / {POINT_BUY_BUDGET}
                   </span>
                   <div className="budget-bar">
                     <div style={{ width: `${Math.min(100, ((pbCost ?? 0) / POINT_BUY_BUDGET) * 100)}%` }} />
@@ -1324,11 +1498,15 @@ export function CreateCharacterPage() {
                   const score = partialBase[a] + (bonus[a] ?? 0);
                   return (
                     <div key={a} className="ability-card">
-                      <span className="field-label">{ABILITY_NAMES[a]}</span>
+                      <span className="field-label">{t(ABILITY_NAMES[a])}</span>
                       <div className="top">
                         <span>
                           <span className={`score ${assigned ? '' : 'empty'}`}>{assigned ? score : '—'}</span>
-                          {bonus[a] ? <span className="bonus">{formatModifier(bonus[a]!)} {is2014 ? 'raça' : 'antec.'}</span> : null}
+                          {bonus[a] ? (
+                            <span className="bonus">
+                              {formatModifier(bonus[a]!)} {is2014 ? t('raça') : t('antec.')}
+                            </span>
+                          ) : null}
                         </span>
                         <span className="mod">{assigned ? formatModifier(abilityModifier(score)) : ''}</span>
                       </div>
@@ -1340,7 +1518,11 @@ export function CreateCharacterPage() {
                               <button
                                 key={i}
                                 className={assign[a] === i ? 'on' : takenBy ? 'taken' : ''}
-                                title={takenBy ? `Em uso por ${ABILITY_ABBR[takenBy]}` : undefined}
+                                title={
+                                  takenBy
+                                    ? t('Em uso por {ability_abbr}', { ability_abbr: t(ABILITY_ABBR[takenBy]) })
+                                    : undefined
+                                }
                                 onClick={() => assignValue(a, i)}
                               >
                                 {v}
@@ -1382,7 +1564,10 @@ export function CreateCharacterPage() {
 
               {is2014 && (
                 <>
-                  <span className="field-label">Bônus da raça{species ? ` (${species.name})` : ''}</span>
+                  <span className="field-label">
+                    {t('Bônus da raça')}
+                    {species ? ` (${term(species.name)})` : ''}
+                  </span>
                   {species && raceOptions.length > 1 && !tasha && (
                     <div className="pills" style={{ marginTop: 8 }}>
                       {raceOptions.map((o, i) => (
@@ -1405,7 +1590,7 @@ export function CreateCharacterPage() {
                       <div className="value-chips">
                         {slot.fixed ? (
                           <button className="on" disabled>
-                            {ABILITY_ABBR[slot.fixed]}
+                            {t(ABILITY_ABBR[slot.fixed])}
                           </button>
                         ) : (
                           slot.from.map((a) => (
@@ -1419,14 +1604,16 @@ export function CreateCharacterPage() {
                                 setRacePicks(next);
                               }}
                             >
-                              {ABILITY_ABBR[a]}
+                              {t(ABILITY_ABBR[a])}
                             </button>
                           ))
                         )}
                       </div>
                     </div>
                   ))}
-                  {species && !raceSlots.length && <p className="muted small">Esta raça não dá aumentos de atributo.</p>}
+                  {species && !raceSlots.length && (
+                    <p className="muted small">{t('Esta raça não dá aumentos de atributo.')}</p>
+                  )}
                   {species && (
                     <label className="check-row small">
                       <input
@@ -1437,27 +1624,33 @@ export function CreateCharacterPage() {
                           setRacePicks([]);
                         }}
                       />
-                      Origem customizada (Tasha&apos;s Cauldron of Everything): os mesmos aumentos, em quaisquer atributos.
+                      {t(
+                        "Origem customizada (Tasha's Cauldron of Everything): os mesmos aumentos, em quaisquer atributos.",
+                      )}
                     </label>
                   )}
                   {bonusError ? (
-                    <div className="callout">⚠ {bonusError}</div>
+                    <div className="callout">⚠ {bonusErrorText(bonusError)}</div>
                   ) : (
                     <p className="muted small">
                       {species
-                        ? 'Nas regras 2014 os aumentos de atributo vêm da raça; nenhum valor pode passar de 20.'
-                        : 'Sem raça do catálogo: distribua +2 e +1 (regra do Tasha). Nenhum valor pode passar de 20.'}
+                        ? t('Nas regras 2014 os aumentos de atributo vêm da raça; nenhum valor pode passar de 20.')
+                        : t(
+                            'Sem raça do catálogo: distribua +2 e +1 (regra do Tasha). Nenhum valor pode passar de 20.',
+                          )}
                     </p>
                   )}
                 </>
               )}
               <SectionHead
                 icon="📚"
-                title="Antecedente"
+                title={t('Antecedente')}
                 hint={
                   is2014
-                    ? 'Nas regras 2014 o antecedente dá perícias, ferramentas, idiomas, equipamento e uma característica.'
-                    : 'No D&D 5.5 é o antecedente que dá os aumentos de atributo e um talento de origem.'
+                    ? t(
+                        'Nas regras 2014 o antecedente dá perícias, ferramentas, idiomas, equipamento e uma característica.',
+                      )
+                    : t('No D&D 5.5 é o antecedente que dá os aumentos de atributo e um talento de origem.')
                 }
               />
               {cat ? (
@@ -1469,39 +1662,41 @@ export function CreateCharacterPage() {
                     onToggle={chooseBackground}
                     describe={(b) =>
                       is2014
-                        ? b.skills.map((k) => SKILLS[k].name).join(' · ') || b.skillText
+                        ? b.skills.map((k) => term(SKILLS[k].name)).join(' · ') || b.skillText
                         : b.abilities.length
-                          ? b.abilities.map((a) => ABILITY_ABBR[a]).join(' · ')
-                          : 'Atributos à escolha'
+                          ? b.abilities.map((a) => t(ABILITY_ABBR[a])).join(' · ')
+                          : t('Atributos à escolha')
                     }
                   />
                   {background && (
                     <div className="catalog-detail">
                       <h3>
-                        {background.name} <SourceTag item={background} books={books} />
+                        {term(background.name)} <SourceTag item={background} books={books} />
                       </h3>
                       <p className="muted small">
                         {[
                           background.abilities.length
-                            ? `Atributos: ${background.abilities.map((a) => ABILITY_NAMES[a]).join(', ')}`
-                            : 'Atributos: três à sua escolha',
-                          background.feat && `Talento: ${background.feat}`,
-                          background.skills.length && `Perícias: ${background.skills.map((s) => SKILLS[s].name).join(', ')}`,
-                          background.skillText && `Perícias à escolha: ${background.skillText}`,
-                          background.tools && `Ferramentas: ${background.tools}`,
-                          background.languages && `Idiomas: ${background.languages}`,
+                            ? `${t('Atributos')}: ${background.abilities.map((a) => t(ABILITY_NAMES[a])).join(', ')}`
+                            : t('Atributos: três à sua escolha'),
+                          background.feat && `${t('Talento')}: ${term(background.feat, 'feature')}`,
+                          background.skills.length &&
+                            `${t('Perícias')}: ${background.skills.map((x) => term(SKILLS[x].name)).join(', ')}`,
+                          background.skillText && `${t('Perícias à escolha')}: ${background.skillText}`,
+                          background.tools && `${t('Ferramentas')}: ${terms(background.tools)}`,
+                          background.languages && `${t('Idiomas')}: ${terms(background.languages)}`,
                         ]
                           .filter(Boolean)
                           .join(' · ')}
                       </p>
                       {!is2014 && !background.abilities.length && (
                         <div className="callout">
-                          Antecedente pré-5.5: bônus de atributo antigos são ignorados. Distribua +2/+1 ou +1/+1/+1 entre
-                          quaisquer atributos e escolha um talento de origem adequado à história do personagem.
+                          {t(
+                            'Antecedente pré-5.5: bônus de atributo antigos são ignorados. Distribua +2/+1 ou +1/+1/+1 entre quaisquer atributos e escolha um talento de origem adequado à história do personagem.',
+                          )}
                         </div>
                       )}
-                      {background.traits.map((t) => (
-                        <RulesText key={t.name} title={t.name} text={t.text} />
+                      {background.traits.map((tr) => (
+                        <RulesText key={tr.name} title={term(tr.name, 'feature')} text={tr.text} />
                       ))}
                     </div>
                   )}
@@ -1515,14 +1710,14 @@ export function CreateCharacterPage() {
                         className={`choice ${concept.background === b ? 'on' : ''}`}
                         onClick={() => setConcept({ ...concept, background: b })}
                       >
-                        <strong>{b}</strong>
+                        <strong>{term(b)}</strong>
                       </button>
                     ))}
                   </div>
                   <label style={{ marginTop: 12 }}>
-                    <span className="field-label">Outro antecedente</span>
+                    <span className="field-label">{t('Outro antecedente')}</span>
                     <input
-                      placeholder="Digite se não estiver na lista"
+                      placeholder={t('Digite se não estiver na lista')}
                       value={backgroundList.includes(concept.background) ? '' : concept.background}
                       onChange={(e) => setConcept({ ...concept, background: e.target.value })}
                     />
@@ -1532,48 +1727,50 @@ export function CreateCharacterPage() {
 
               {!is2014 && (
                 <>
-                <span className="field-label">Bônus do antecedente</span>
-                <div className="pills" style={{ marginTop: 8 }}>
-                  {(
-                    [
-                      ['2-1', '+2 e +1'],
-                      ['1-1-1', '+1, +1 e +1'],
-                    ] as const
-                  ).map(([m, label]) => (
-                    <button
-                      key={m}
-                      className={`pill ${bonusMode === m ? 'on' : ''}`}
-                      onClick={() => {
-                        setBonusMode(m);
-                        setBonusPicks(['', '', '']);
-                      }}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                {(bonusMode === '2-1' ? ['+2', '+1'] : ['+1', '+1', '+1']).map((label, i) => (
-                  <div key={i} className="row wrap">
-                    <strong style={{ width: 28, color: 'var(--gold)' }}>{label}</strong>
-                    <div className="value-chips">
-                      {bonusAbilities.map((a) => (
-                        <button
-                          key={a}
-                          className={bonusPicks[i] === a ? 'on' : ''}
-                          disabled={bonusPicks.some((p, j) => j !== i && p === a)}
-                          onClick={() => setBonusPicks(bonusPicks.map((p, j) => (j === i ? (p === a ? '' : a) : p)))}
-                        >
-                          {ABILITY_ABBR[a]}
-                        </button>
-                      ))}
-                    </div>
+                  <span className="field-label">{t('Bônus do antecedente')}</span>
+                  <div className="pills" style={{ marginTop: 8 }}>
+                    {(
+                      [
+                        ['2-1', tk('+2 e +1')],
+                        ['1-1-1', tk('+1, +1 e +1')],
+                      ] as const
+                    ).map(([m, label]) => (
+                      <button
+                        key={m}
+                        className={`pill ${bonusMode === m ? 'on' : ''}`}
+                        onClick={() => {
+                          setBonusMode(m);
+                          setBonusPicks(['', '', '']);
+                        }}
+                      >
+                        {t(label)}
+                      </button>
+                    ))}
                   </div>
-                ))}
-                {bonusError ? (
-                  <div className="callout">⚠ {bonusError}</div>
-                ) : (
-                  <p className="muted small">O antecedente lista três atributos; nenhum valor pode passar de 20.</p>
-                )}
+                  {(bonusMode === '2-1' ? ['+2', '+1'] : ['+1', '+1', '+1']).map((label, i) => (
+                    <div key={i} className="row wrap">
+                      <strong style={{ width: 28, color: 'var(--gold)' }}>{label}</strong>
+                      <div className="value-chips">
+                        {bonusAbilities.map((a) => (
+                          <button
+                            key={a}
+                            className={bonusPicks[i] === a ? 'on' : ''}
+                            disabled={bonusPicks.some((p, j) => j !== i && p === a)}
+                            onClick={() => setBonusPicks(bonusPicks.map((p, j) => (j === i ? (p === a ? '' : a) : p)))}
+                          >
+                            {t(ABILITY_ABBR[a])}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                  {bonusError ? (
+                    <div className="callout">⚠ {bonusErrorText(bonusError)}</div>
+                  ) : (
+                    <p className="muted small">
+                      {t('O antecedente lista três atributos; nenhum valor pode passar de 20.')}
+                    </p>
+                  )}
                 </>
               )}
             </>
@@ -1583,8 +1780,14 @@ export function CreateCharacterPage() {
             <>
               <SectionHead
                 icon="🎯"
-                title="Perícias"
-                hint={`Salvaguardas de ${classInfo.name}: ${classInfo.saves.map((a) => ABILITY_NAMES[a]).join(' e ')} (automáticas). Tudo nesta etapa vem da classe, espécie, antecedente e talentos: cada área tem seu limite e o que já veio de uma área fica travado nas outras.`}
+                title={t('Perícias')}
+                hint={t(
+                  'Salvaguardas de {name}: {saves} (automáticas). Tudo nesta etapa vem da classe, espécie, antecedente e talentos: cada área tem seu limite e o que já veio de uma área fica travado nas outras.',
+                  {
+                    name: term(classInfo.name),
+                    saves: classInfo.saves.map((a) => t(ABILITY_NAMES[a])).join(` ${t('e')} `),
+                  },
+                )}
               />
               <label className="check-row small">
                 <input
@@ -1599,10 +1802,13 @@ export function CreateCharacterPage() {
                     setCustomAll(e.target.checked);
                   }}
                 />
-                Customização completa (regra opcional do mestre): mesmo total de perícias, ferramentas e idiomas, escolhidos
-                livremente, e armas, armaduras e talento editáveis
+                {t(
+                  'Customização completa (regra opcional do mestre): mesmo total de perícias, ferramentas e idiomas, escolhidos livremente, e armas, armaduras e talento editáveis',
+                )}
               </label>
-              {!profSources.length && <p className="muted small">Escolha classe, espécie e antecedente para ver as perícias.</p>}
+              {!profSources.length && (
+                <p className="muted small">{t('Escolha classe, espécie e antecedente para ver as perícias.')}</p>
+              )}
               {customAll
                 ? KIND_SECTIONS.map(([kind, icon, title]) => {
                     const total = profAlloc.total[kind];
@@ -1611,10 +1817,10 @@ export function CreateCharacterPage() {
                     const all = kind === 'lang' ? ALL_LANGUAGE_KEYS : ALL_KEYS[kind];
                     return (
                       <div key={kind} className={kind === 'skill' ? '' : 'prof-section'}>
-                        {kind !== 'skill' && <SectionHead icon={icon} title={title} />}
+                        {kind !== 'skill' && <SectionHead icon={icon} title={t(title)} />}
                         <div className="skill-area">
                           <div className="row between">
-                            <strong>Qualquer {title.toLowerCase().replace(/s$/, '')}</strong>
+                            <strong>{t(ANY_LABEL[kind])}</strong>
                             <span className={`tag ${mine.length >= total ? 'gold' : ''}`}>
                               {mine.length}/{total}
                             </span>
@@ -1645,14 +1851,14 @@ export function CreateCharacterPage() {
                     if (!areas.length) return null;
                     return (
                       <div key={kind} className={kind === 'skill' ? '' : 'prof-section'}>
-                        {kind !== 'skill' && <SectionHead icon={icon} title={title} />}
+                        {kind !== 'skill' && <SectionHead icon={icon} title={t(title)} />}
                         {areas.map((r) => {
                           const count = r.fixed.length + (r.choice?.count ?? 0);
                           const have = r.fixed.length + r.chosen.length;
                           return (
                             <div className="skill-area" key={r.id}>
                               <div className="row between">
-                                <strong>{r.id.startsWith('extra:') ? 'Repetida: escolha outra' : r.label}</strong>
+                                <strong>{r.id.startsWith('extra:') ? t('Repetida: escolha outra') : r.label}</strong>
                                 {count > 0 && (
                                   <span className={`tag ${have >= count ? 'gold' : ''}`}>
                                     {have}/{count}
@@ -1661,11 +1867,17 @@ export function CreateCharacterPage() {
                               </div>
                               <p className="muted small">
                                 {r.id.startsWith('extra:')
-                                  ? 'Duas fontes deram a mesma proficiência; escolha outra livremente.'
+                                  ? t('Duas fontes deram a mesma proficiência; escolha outra livremente.')
                                   : [
-                                      r.fixed.length ? `Já dá ${r.fixed.map(profName).join(', ')} (travadas).` : '',
-                                      r.repeated.length ? `${r.repeated.map(profName).join(', ')} já vem de outra fonte e virou escolha livre.` : '',
-                                      r.choice ? `Escolha ${r.choice.count}.` : '',
+                                      r.fixed.length
+                                        ? t('Já dá {list} (travadas).', { list: r.fixed.map(profName).join(', ') })
+                                        : '',
+                                      r.repeated.length
+                                        ? t('{list} já vem de outra fonte e virou escolha livre.', {
+                                            list: r.repeated.map(profName).join(', '),
+                                          })
+                                        : '',
+                                      r.choice ? t('Escolha {n}.', { n: r.choice.count }) : '',
                                     ]
                                       .filter(Boolean)
                                       .join(' ')}
@@ -1679,7 +1891,7 @@ export function CreateCharacterPage() {
                                   .map((k) => {
                                     const on = r.chosen.includes(k);
                                     const owner = profAlloc.owner[k];
-                                    const taken = !on && owner ? sourceLabel(owner) || 'outra área' : '';
+                                    const taken = !on && owner ? sourceLabel(owner) || t('outra área') : '';
                                     return (
                                       <ProfButton
                                         key={k}
@@ -1702,7 +1914,11 @@ export function CreateCharacterPage() {
 
               {expAlloc.sources.length > 0 && (
                 <div className="prof-section">
-                  <SectionHead icon="⭐" title="Especialização" hint="Dobra o bônus de proficiência em perícias que você já tem." />
+                  <SectionHead
+                    icon="⭐"
+                    title={t('Especialização')}
+                    hint={t('Dobra o bônus de proficiência em perícias que você já tem.')}
+                  />
                   {expAlloc.sources.map((r) => (
                     <div className="skill-area" key={r.id}>
                       <div className="row between">
@@ -1711,11 +1927,11 @@ export function CreateCharacterPage() {
                           {r.chosen.length}/{r.count}
                         </span>
                       </div>
-                      {!r.options.length && <p className="muted small">Escolha as perícias acima primeiro.</p>}
+                      {!r.options.length && <p className="muted small">{t('Escolha as perícias acima primeiro.')}</p>}
                       <div className="skills-pick">
                         {r.options.map((k) => {
                           const on = r.chosen.includes(k);
-                          const taken = !on && expAlloc.skills.includes(k) ? 'outra especialização' : '';
+                          const taken = !on && expAlloc.skills.includes(k) ? t('outra especialização') : '';
                           return (
                             <ProfButton
                               key={k}
@@ -1741,16 +1957,21 @@ export function CreateCharacterPage() {
                     <>
                       <SectionHead
                         icon="🌟"
-                        title="Talento de origem"
+                        title={t('Talento de origem')}
                         hint={
                           background?.feat
-                            ? `${background.name} dá ${background.feat}.`
-                            : 'Escolha um talento de origem (antecedentes antigos não definem um).'
+                            ? t('{name} dá {feat}.', {
+                                name: term(background.name),
+                                feat: term(background.feat, 'feature'),
+                              })
+                            : t('Escolha um talento de origem (antecedentes antigos não definem um).')
                         }
                       />
                       {background?.featRef && !customAll ? (
                         <p className="muted small">
-                          Definido pelo antecedente. Para trocar, ligue a customização completa no topo desta etapa.
+                          {t(
+                            'Definido pelo antecedente. Para trocar, ligue a customização completa no topo desta etapa.',
+                          )}
                         </p>
                       ) : (
                         <CatalogList
@@ -1764,7 +1985,7 @@ export function CreateCharacterPage() {
                           }}
                         />
                       )}
-                      {originFeat && <RulesText title={originFeatName} text={originFeat.text} />}
+                      {originFeat && <RulesText title={term(originFeatName, 'feature')} text={originFeat.text} />}
                       {featResults
                         .filter((r) => r.inst.key === 'origin')
                         .map((r) => (
@@ -1779,7 +2000,7 @@ export function CreateCharacterPage() {
                             books={books}
                             level={charLevel}
                             lockedOption={r.inst.presetOption !== undefined && r.inst.presetOption >= 0}
-                            optionLabel="Lista de magias"
+                            optionLabel={t('Lista de magias')}
                           />
                         ))}
                     </>
@@ -1788,8 +2009,15 @@ export function CreateCharacterPage() {
                     <>
                       <SectionHead
                         icon="🧑"
-                        title={`Talento da ${speciesWord.toLowerCase()} (${species.name})`}
-                        hint={is2014 ? 'Esta raça dá um talento à sua escolha.' : 'Esta espécie dá mais um talento de origem (Versatile).'}
+                        title={t('Talento da {speciesWord} ({name})', {
+                          speciesWord: t(speciesWord).toLowerCase(),
+                          name: term(species.name),
+                        })}
+                        hint={
+                          is2014
+                            ? t('Esta raça dá um talento à sua escolha.')
+                            : t('Esta espécie dá mais um talento de origem (Versatile).')
+                        }
                       />
                       <CatalogList
                         items={visible(cat.feats).filter(
@@ -1820,50 +2048,56 @@ export function CreateCharacterPage() {
                             visibleSpell={(x) => contentVisible(x, mode)}
                             books={books}
                             level={charLevel}
-                            optionLabel="Lista de magias"
+                            optionLabel={t('Lista de magias')}
                           />
                         ))}
                     </>
                   )}
                   {featResults.some((r) => !isEmptyGrant(r.inst.feat.grants)) && (
-                    <p className="muted small">As perícias, ferramentas e idiomas dos talentos aparecem nas áreas acima.</p>
+                    <p className="muted small">
+                      {t('As perícias, ferramentas e idiomas dos talentos aparecem nas áreas acima.')}
+                    </p>
                   )}
                 </>
               )}
 
               <SectionHead
                 icon="🛡️"
-                title={cat ? 'Armas e armaduras' : 'Talento, armas e armaduras'}
-                hint={customAll ? 'Customização completa: edite à vontade.' : 'Calculado pela classe, multiclasse e talentos.'}
+                title={cat ? t('Armas e armaduras') : t('Talento, armas e armaduras')}
+                hint={
+                  customAll
+                    ? t('Customização completa: edite à vontade.')
+                    : t('Calculado pela classe, multiclasse e talentos.')
+                }
               />
               <div className="grid2">
                 {!cat && (
                   <label>
-                    <span className="field-label">Talento de origem</span>
+                    <span className="field-label">{t('Talento de origem')}</span>
                     {customAll ? (
                       <input value={originFeatName} onChange={(e) => setProf({ ...prof, originFeat: e.target.value })} />
                     ) : (
-                      <span>{originFeatName || '—'}</span>
+                      <span>{term(originFeatName, 'feature') || '—'}</span>
                     )}
                   </label>
                 )}
                 <label>
-                  <span className="field-label">Armas</span>
+                  <span className="field-label">{t('Armas')}</span>
                   {customAll ? (
                     <input value={weaponsText} onChange={(e) => setProf({ ...prof, weaponProficiencies: e.target.value })} />
                   ) : (
-                    <span>{weaponsText || '—'}</span>
+                    <span>{terms(weaponsText) || '—'}</span>
                   )}
                 </label>
               </div>
-              <span className="field-label">Treinamento em armaduras</span>
+              <span className="field-label">{t('Treinamento em armaduras')}</span>
               <div className="pills" style={{ marginTop: 8 }}>
                 {(
                   [
-                    ['light', 'Leve'],
-                    ['medium', 'Média'],
-                    ['heavy', 'Pesada'],
-                    ['shields', 'Escudos'],
+                    ['light', tk('Leve')],
+                    ['medium', tk('Média')],
+                    ['heavy', tk('Pesada')],
+                    ['shields', tk('Escudos')],
                   ] as const
                 ).map(([k, label]) => (
                   <button
@@ -1872,7 +2106,7 @@ export function CreateCharacterPage() {
                     disabled={!customAll}
                     onClick={() => setProf({ ...prof, armor: { ...prof.armor, [k]: !prof.armor[k] } })}
                   >
-                    {label}
+                    {t(label)}
                   </button>
                 ))}
               </div>
@@ -1881,7 +2115,7 @@ export function CreateCharacterPage() {
 
           {step === 'magic' && cat && (
             <>
-              {!cls && <div className="callout">Escolha uma classe primeiro.</div>}
+              {!cls && <div className="callout">{t('Escolha uma classe primeiro.')}</div>}
               {activePicks.map((a) => {
                 const n = a.count;
                 const chosen = validPicks[a.key] ?? [];
@@ -1891,13 +2125,17 @@ export function CreateCharacterPage() {
                   <div key={a.key}>
                     <SectionHead
                       icon={a.pick.kind === 'feat' ? '🌟' : '✦'}
-                      title={`${a.label} (${chosen.length}/${n})`}
+                      title={`${term(a.label)} (${chosen.length}/${n})`}
                       hint={
                         a.pick.categories.includes('G') && is2014
-                          ? 'Escolha "Ability Score Improvement" (+2 em um atributo ou +1 em dois) ou um talento, se o mestre usar talentos.'
+                          ? t(
+                              'Escolha "Ability Score Improvement" (+2 em um atributo ou +1 em dois) ou um talento, se o mestre usar talentos.',
+                            )
                           : a.pick.categories.includes('G')
-                          ? 'O PHB 2024 trata o Aumento de Atributo como um talento: escolha "Ability Score Improvement" e os atributos logo abaixo.'
-                          : 'Só aparecem as opções cujos pré-requisitos o personagem já cumpre.'
+                            ? t(
+                                'O PHB 2024 trata o Aumento de Atributo como um talento: escolha "Ability Score Improvement" e os atributos logo abaixo.',
+                              )
+                            : t('Só aparecem as opções cujos pré-requisitos o personagem já cumpre.')
                       }
                     />
                     <CatalogList
@@ -1916,7 +2154,7 @@ export function CreateCharacterPage() {
                         const r = featResults.find((x) => x.inst.key === `${a.key}|${catalogKey(o)}`);
                         return (
                           <div key={catalogKey(o)}>
-                            <RulesText title={o.name} text={o.text} />
+                            <RulesText title={term(o.name, 'feature')} text={o.text} />
                             {r && (
                               <FeatChoices
                                 spells={r.inst.feat.spells}
@@ -1927,11 +2165,15 @@ export function CreateCharacterPage() {
                                 visibleSpell={(x) => contentVisible(x, mode)}
                                 books={books}
                                 level={charLevel}
-                                optionLabel="Lista de magias"
+                                optionLabel={t('Lista de magias')}
                               />
                             )}
                             {r && !isEmptyGrant(r.inst.feat.grants) && (
-                              <p className="muted small">As perícias, ferramentas ou idiomas deste talento são escolhidos na etapa Proficiências.</p>
+                              <p className="muted small">
+                                {t(
+                                  'As perícias, ferramentas ou idiomas deste talento são escolhidos na etapa Proficiências.',
+                                )}
+                              </p>
                             )}
                           </div>
                         );
@@ -1944,10 +2186,13 @@ export function CreateCharacterPage() {
                 <>
                   <SectionHead
                     icon="🗡️"
-                    title={`Maestria em armas (${masteries.length}/${masteryCount})`}
-                    hint="Você usa a propriedade de maestria das armas escolhidas."
+                    title={t('Maestria em armas ({masteries}/{masteryCount})', {
+                      masteries: masteries.length,
+                      masteryCount,
+                    })}
+                    hint={t('Você usa a propriedade de maestria das armas escolhidas.')}
                   />
-                  {!itemCatalog && <p className="muted small">Carregando armas…</p>}
+                  {!itemCatalog && <p className="muted small">{t('Carregando armas…')}</p>}
                   <div className="pills">
                     {masteryWeapons.map((w) => (
                       <button
@@ -1956,7 +2201,7 @@ export function CreateCharacterPage() {
                         disabled={!masteries.includes(w) && masteries.length >= masteryCount}
                         onClick={() => setMasteries(toggle(masteries, w, masteryCount))}
                       >
-                        {w}
+                        {term(w, 'item')}
                       </button>
                     ))}
                   </div>
@@ -1968,44 +2213,53 @@ export function CreateCharacterPage() {
                 const sel = spellSel[k.key] ?? [];
                 const mine = chosenFor(k.key);
                 const setSel = (next: string[]) => setSpellSel({ ...spellSel, [k.key]: next });
-                const spellDetails = (x: CatalogSpell) =>
-                  [`${x.school} · ${x.castingTime} · ${x.range} · ${x.components} · ${x.duration}`, x.text].join('\n\n');
                 return (
                   <div key={k.key}>
                     <SectionHead
                       icon="🪄"
-                      title={casters.length > 1 ? `Magias de ${CLASSES[k.cls.classId].name}` : 'Magias'}
+                      title={
+                        casters.length > 1
+                          ? t('Magias de {name}', { name: term(CLASSES[k.cls.classId].name) })
+                          : t('Magias')
+                      }
                       hint={[
-                        k.sc.cantrips ? `Truques: ${k.sc.cantrips}` : '',
-                        k.sc.spells ? `Magias: ${k.sc.spells}` : '',
-                        k.sc.maxLevel ? `até o ${k.sc.maxLevel}º círculo` : 'ainda sem espaços de magia',
-                        k.sc.ability ? `atributo ${ABILITY_NAMES[k.sc.ability]}` : '',
+                        k.sc.cantrips ? t('Truques: {n}', { n: k.sc.cantrips }) : '',
+                        k.sc.spells ? t('Magias: {n}', { n: k.sc.spells }) : '',
+                        k.sc.maxLevel ? t('até o {n}º círculo', { n: k.sc.maxLevel }) : t('ainda sem espaços de magia'),
+                        k.sc.ability ? t('atributo {name}', { name: t(ABILITY_NAMES[k.sc.ability]) }) : '',
                       ]
                         .filter(Boolean)
                         .join(' · ')}
                     >
                       <label className="row small">
                         <input type="checkbox" checked={allSpells} onChange={(e) => setAllSpells(e.target.checked)} />
-                        Todas as magias
+                        {t('Todas as magias')}
                       </label>
                     </SectionHead>
                     {k.subclass && alwaysPrepared.length > 0 && k.key === allClasses[0]?.key && (
-                      <p className="muted small">Sempre preparadas: {alwaysPrepared.map((x) => x.name).join(', ')}.</p>
+                      <p className="muted small">
+                        {t('Sempre preparadas: {alwaysPrepared}.', {
+                          alwaysPrepared: alwaysPrepared.map((x) => term(x.name, 'spell')).join(', '),
+                        })}
+                      </p>
                     )}
                     {!spellCatalog ? (
-                      <p className="muted small">Carregando magias…</p>
+                      <p className="muted small">{t('Carregando magias…')}</p>
                     ) : (
                       <>
                         {(k.sc.cantrips > 0 || allSpells) && (
                           <>
                             <span className="field-label">
-                              Truques ({mine.filter((x) => x.level === 0).length}/{k.sc.cantrips})
+                              {t('Truques ({have}/{total})', {
+                                have: mine.filter((x) => x.level === 0).length,
+                                total: k.sc.cantrips,
+                              })}
                             </span>
                             <CatalogList
                               items={list.filter((x) => x.level === 0)}
                               books={books}
                               selected={sel}
-                              describe={(x) => x.school}
+                              describe={(x) => term(x.school)}
                               details={spellDetails}
                               disabled={() => !allSpells && mine.filter((x) => x.level === 0).length >= k.sc.cantrips}
                               onToggle={(x) => setSel(toggle(sel, catalogKey(x)))}
@@ -2013,13 +2267,18 @@ export function CreateCharacterPage() {
                           </>
                         )}
                         <span className="field-label">
-                          Magias ({mine.filter((x) => x.level > 0).length}/{k.sc.spells})
+                          {t('Magias ({have}/{total})', {
+                            have: mine.filter((x) => x.level > 0).length,
+                            total: k.sc.spells,
+                          })}
                         </span>
                         <CatalogList
                           items={list.filter((x) => x.level > 0)}
                           books={books}
                           selected={sel}
-                          describe={(x) => `${x.level}º círculo · ${x.school}${x.concentration ? ' · C' : ''}${x.ritual ? ' · R' : ''}`}
+                          describe={(x) =>
+                            `${circle(x.level)} · ${term(x.school)}${x.concentration ? ' · C' : ''}${x.ritual ? ' · R' : ''}`
+                          }
                           details={spellDetails}
                           disabled={() => !allSpells && k.sc.spells > 0 && mine.filter((x) => x.level > 0).length >= k.sc.spells}
                           onToggle={(x) => setSel(toggle(sel, catalogKey(x)))}
@@ -2029,7 +2288,7 @@ export function CreateCharacterPage() {
                             key={catalogKey(x)}
                             title={
                               <>
-                                {x.name} <span className="muted small">· {x.level ? `${x.level}º círculo` : 'Truque'}</span>
+                                {term(x.name, 'spell')} <span className="muted small">· {circle(x.level)}</span>
                               </>
                             }
                             text={spellDetails(x)}
@@ -2041,7 +2300,7 @@ export function CreateCharacterPage() {
                 );
               })}
               {cls && !casters.length && !activePicks.length && !masteryCount && (
-                <p className="muted">Nada para escolher aqui neste nível.</p>
+                <p className="muted">{t('Nada para escolher aqui neste nível.')}</p>
               )}
             </>
           )}
@@ -2050,15 +2309,19 @@ export function CreateCharacterPage() {
             <>
               <SectionHead
                 icon="🎒"
-                title="Equipamento inicial"
-                hint="Escolha entre os pacotes da classe e do antecedente (ou o ouro). Armas viram ataques e a armadura define a CA."
+                title={t('Equipamento inicial')}
+                hint={t(
+                  'Escolha entre os pacotes da classe e do antecedente (ou o ouro). Armas viram ataques e a armadura define a CA.',
+                )}
               />
-              {!equipGroups.length && <p className="muted">Escolha classe e antecedente para ver o equipamento.</p>}
+              {!equipGroups.length && (
+                <p className="muted">{t('Escolha classe e antecedente para ver o equipamento.')}</p>
+              )}
               {equipGroups.map((g) => {
                 const sel = equipSel[g.id] ?? g.options[0].key;
                 return (
                   <div key={g.id} className="equip-group">
-                    <span className="field-label">{g.label}</span>
+                    <span className="field-label">{term(g.label)}</span>
                     {g.options.length > 1 && (
                       <div className="pills" style={{ marginTop: 6 }}>
                         {g.options.map((o) => (
@@ -2076,7 +2339,12 @@ export function CreateCharacterPage() {
                       .filter((o) => o.key === sel)
                       .map((o) => (
                         <p key={o.key} className="small">
-                          {[...o.items.map((it) => `${it.quantity > 1 ? `${it.quantity} ` : ''}${it.name}`), o.gp ? `${o.gp} PO` : '']
+                          {[
+                            ...o.items.map(
+                              (it) => `${it.quantity > 1 ? `${it.quantity} ` : ''}${term(it.name, 'item')}`,
+                            ),
+                            o.gp ? `${num(o.gp)} ${t('PO')}` : '',
+                          ]
                             .filter(Boolean)
                             .join(', ') || '—'}
                         </p>
@@ -2084,9 +2352,11 @@ export function CreateCharacterPage() {
                   </div>
                 );
               })}
-              {cls?.equipmentText && <RulesText title="Texto original da classe" text={cls.equipmentText} />}
+              {cls?.equipmentText && <RulesText title={t('Texto original da classe')} text={cls.equipmentText} />}
 
-              <p className="muted small">Outros itens você compra no Mercado da ficha, depois de criá-la, com o ouro que sobrar.</p>
+              <p className="muted small">
+                {t('Outros itens você compra no Mercado da ficha, depois de criá-la, com o ouro que sobrar.')}
+              </p>
             </>
           )}
 
@@ -2094,57 +2364,61 @@ export function CreateCharacterPage() {
             <>
               <SectionHead
                 icon="🔍"
-                title="Revisão final"
+                title={t('Revisão final')}
                 hint={
                   cat
-                    ? 'Confira antes de criar. Tudo continua editável na ficha.'
-                    : 'Confira antes de criar. Equipamento, características e magias você completa na ficha.'
+                    ? t('Confira antes de criar. Tudo continua editável na ficha.')
+                    : t('Confira antes de criar. Equipamento, características e magias você completa na ficha.')
                 }
               />
               {pending.length > 0 && (
                 <div className="callout">
                   ⚠{' '}
                   {blocking.length
-                    ? `Faltam ${blocking.length} item(ns) obrigatório(s) para criar a ficha.`
-                    : 'Há itens opcionais em aberto, mas já dá para criar.'}
+                    ? t('Faltam {blocking} item(ns) obrigatório(s) para criar a ficha.', { blocking: blocking.length })
+                    : t('Há itens opcionais em aberto, mas já dá para criar.')}
                 </div>
               )}
               <div className="choice-grid">
                 {(
                   [
-                    ['Personagem', concept.name || '—', 'identity'],
-                    [speciesWord, speciesName || '—', 'identity'],
-                    ['Classe', hasClass ? classSummary : '—', 'class'],
-                    ['Subclasse', subclassName || '—', 'class'],
-                    ['Antecedente', backgroundName || '—', 'abilities'],
-                    ['Talento de origem', originFeatName || '—', 'prof'],
+                    [tk('Personagem'), concept.name || '—', 'identity'],
+                    [speciesWord, term(speciesName) || '—', 'identity'],
+                    [tk('Classe'), hasClass ? classLabelText(classSummary) : '—', 'class'],
+                    [tk('Subclasse'), term(subclassName) || '—', 'class'],
+                    [tk('Antecedente'), term(backgroundName) || '—', 'abilities'],
+                    [tk('Talento de origem'), term(originFeatName, 'feature') || '—', 'prof'],
                     ...(cat
                       ? ([
-                          ['Características e talentos', `${preview.features.length}`, 'magic'],
-                          ['Magias', `${preview.spellcasting.spells.length}`, 'magic'],
-                          ['Itens', `${preview.inventory.length} · ${preview.currency.gp} PO`, 'equip'],
+                          [tk('Características e talentos'), `${preview.features.length}`, 'magic'],
+                          [tk('Magias'), `${preview.spellcasting.spells.length}`, 'magic'],
+                          [
+                            tk('Itens'),
+                            `${preview.inventory.length} · ${num(preview.currency.gp)} ${t('PO')}`,
+                            'equip',
+                          ],
                         ] as const)
                       : []),
                   ] as const
                 ).map(([label, value, s]) => (
                   <button key={label} className="choice" onClick={() => go(s)}>
                     <span className="grow">
-                      <span className="field-label">{label}</span>
+                      <span className="field-label">{t(label)}</span>
                       <strong style={{ marginTop: 4 }}>{value}</strong>
                     </span>
                     <span className="muted">→</span>
                   </button>
                 ))}
               </div>
-              <SectionHead icon="📊" title="Estatísticas derivadas" />
+              <SectionHead icon="📊" title={t('Estatísticas derivadas')} />
               <div className="stat-tiles" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))' }}>
-                <Tile label="Pontos de vida" value={preview.hp.max} />
-                <Tile label="Classe de armadura" value={preview.armorClass} />
-                <Tile label="Iniciativa" value={formatModifier(stats.initiative)} />
-                <Tile label="Deslocamento" value={`${stats.speed} pés`} />
-                <Tile label="Proficiência" value={formatModifier(stats.proficiencyBonus)} />
-                <Tile label="Percepção passiva" value={stats.passivePerception} />
-                {stats.spellSaveDc !== undefined && <Tile label="CD de magia" value={stats.spellSaveDc} />}
+                <Tile label={t('Pontos de vida')} value={preview.hp.max} />
+                <Tile label={t('Classe de armadura')} value={preview.armorClass} />
+                <Tile label={t('Iniciativa')} value={formatModifier(stats.initiative)} />
+                <Tile label={t('Deslocamento')} value={feet(stats.speed)} />
+                <Tile label={t('Proficiência')} value={formatModifier(stats.proficiencyBonus)} />
+                <Tile label={t('Percepção passiva')} value={stats.passivePerception} />
+                {stats.spellSaveDc !== undefined && <Tile label={t('CD de magia')} value={stats.spellSaveDc} />}
               </div>
             </>
           )}
@@ -2152,17 +2426,17 @@ export function CreateCharacterPage() {
           {error && <p className="error">{error}</p>}
           <div className="builder-nav">
             {stepIndex > 0 ? (
-              <button onClick={() => go(STEPS[stepIndex - 1])}>‹ {STEP_LABELS[STEPS[stepIndex - 1]]}</button>
+              <button onClick={() => go(STEPS[stepIndex - 1])}>‹ {t(STEP_LABELS[STEPS[stepIndex - 1]])}</button>
             ) : (
               <span />
             )}
             {stepIndex < STEPS.length - 1 ? (
               <button className="primary cta" onClick={() => go(STEPS[stepIndex + 1])}>
-                {STEP_LABELS[STEPS[stepIndex + 1]]} ›
+                {t(STEP_LABELS[STEPS[stepIndex + 1]])} ›
               </button>
             ) : (
               <button className="primary cta" onClick={create}>
-                Criar ficha
+                {t('Criar ficha')}
               </button>
             )}
           </div>
@@ -2174,28 +2448,28 @@ export function CreateCharacterPage() {
               <div className="preview-hero">
                 <span className="avatar">{concept.name.trim()[0]?.toUpperCase() ?? '?'}</span>
                 <div>
-                  <h3>{concept.name.trim() || 'Personagem sem nome'}</h3>
+                  <h3>{concept.name.trim() || t('Personagem sem nome')}</h3>
                   <p>
-                    {[speciesName, hasClass && classSummary].filter(Boolean).join(' · ') || '—'}
+                    {[term(speciesName), hasClass && classLabelText(classSummary)].filter(Boolean).join(' · ') || '—'}
                   </p>
-                  {subclassName && <p>{subclassName}</p>}
-                  <p>{[backgroundName, concept.alignment].filter(Boolean).join(' · ')}</p>
+                  {subclassName && <p>{term(subclassName)}</p>}
+                  <p>{[term(backgroundName), concept.alignment && t(concept.alignment)].filter(Boolean).join(' · ')}</p>
                 </div>
               </div>
               <div className="preview-section">
                 <div className="stat-tiles">
-                  <Tile icon="♥" label="PV" value={hasClass ? preview.hp.max : '—'} />
-                  <Tile icon="⛨" label="CA" value={preview.armorClass} />
-                  <Tile icon="⚡" label="Ini" value={formatModifier(stats.initiative)} />
-                  <Tile icon="➜" label="Desl" value={`${stats.speed}`} />
+                  <Tile icon="♥" label={t('PV')} value={hasClass ? preview.hp.max : '—'} />
+                  <Tile icon="⛨" label={t('CA')} value={preview.armorClass} />
+                  <Tile icon="⚡" label={t('Ini')} value={formatModifier(stats.initiative)} />
+                  <Tile icon="➜" label={t('Desl')} value={`${stats.speed}`} />
                 </div>
               </div>
               <div className="preview-section">
-                <span className="eyebrow">Atributos</span>
+                <span className="eyebrow">{t('Atributos')}</span>
                 <div className="mini-abilities">
                   {ABILITIES.map((a) => (
                     <div key={a} className="mini-ability">
-                      <span className="a">{ABILITY_ABBR[a]}</span>
+                      <span className="a">{t(ABILITY_ABBR[a])}</span>
                       <span className="s">{preview.abilities[a]}</span>
                       <span className={`m ${stats.modifiers[a] >= 0 ? 'pos' : ''}`}>
                         {formatModifier(stats.modifiers[a])}
@@ -2205,13 +2479,13 @@ export function CreateCharacterPage() {
                 </div>
               </div>
               <div className="preview-section">
-                <span className="eyebrow">Salvaguardas</span>
+                <span className="eyebrow">{t('Salvaguardas')}</span>
                 <div className="save-list">
                   {ABILITIES.map((a) => (
                     <span key={a} className={hasClass && stats.saves[a].proficient ? 'prof' : ''}>
                       <span>
                         <i className="dot" />
-                        {ABILITY_ABBR[a]}
+                        {t(ABILITY_ABBR[a])}
                       </span>
                       <b>{formatModifier(stats.saves[a].bonus)}</b>
                     </span>
@@ -2219,14 +2493,14 @@ export function CreateCharacterPage() {
                 </div>
               </div>
               <div className="preview-section">
-                <span className="eyebrow">Perícias</span>
+                <span className="eyebrow">{t('Perícias')}</span>
                 {proficientSkills.length ? (
                   <div className="save-list">
                     {proficientSkills.map((s) => (
                       <span key={s} className="prof">
                         <span>
                           <i className="dot" />
-                          {SKILLS[s as keyof typeof SKILLS].name}
+                          {term(SKILLS[s as keyof typeof SKILLS].name)}
                         </span>
                         <b>{formatModifier(stats.skills[s as keyof typeof SKILLS].bonus)}</b>
                       </span>
@@ -2234,15 +2508,15 @@ export function CreateCharacterPage() {
                   </div>
                 ) : (
                   <span className="muted small">
-                    <i>Nenhuma ainda.</i>
+                    <i>{t('Nenhuma ainda.')}</i>
                   </span>
                 )}
                 <div className="row between small muted" style={{ marginTop: 10 }}>
                   <span>
-                    PB <b style={{ color: 'var(--gold)' }}>{formatModifier(stats.proficiencyBonus)}</b>
+                    {t('PB')} <b style={{ color: 'var(--gold)' }}>{formatModifier(stats.proficiencyBonus)}</b>
                   </span>
                   <span>
-                    Perc. passiva <b style={{ color: 'var(--ink)' }}>{stats.passivePerception}</b>
+                    {t('Perc. passiva')} <b style={{ color: 'var(--ink)' }}>{stats.passivePerception}</b>
                   </span>
                 </div>
               </div>
@@ -2251,15 +2525,15 @@ export function CreateCharacterPage() {
             <div className="preview-card">
               <div className="preview-section status-row">
                 <span className="eyebrow" style={{ margin: 0 }}>
-                  Status
+                  {t('Status')}
                 </span>
                 <span className={`badge ${blocking.length ? 'warn' : 'ok'}`}>
-                  {blocking.length ? 'Rascunho' : 'Pronta'}
+                  {blocking.length ? t('Rascunho') : t('Pronta')}
                 </span>
               </div>
               {pending.length > 0 && (
                 <div className="preview-section">
-                  <span className="eyebrow accent">Pendências ({pending.length})</span>
+                  <span className="eyebrow accent">{t('Pendências ({pending})', { pending: pending.length })}</span>
                   <ul className="pending">
                     {pending.map((p) => (
                       <li key={p.text}>
@@ -2268,11 +2542,11 @@ export function CreateCharacterPage() {
                             {p.text}
                             {!p.blocking && (
                               <span className="muted small" style={{ display: 'block' }}>
-                                Opcional
+                                {t('Opcional')}
                               </span>
                             )}
                           </span>
-                          <span className="go">{STEP_LABELS[p.step]} →</span>
+                          <span className="go">{t(STEP_LABELS[p.step])} →</span>
                         </button>
                       </li>
                     ))}
@@ -2281,7 +2555,7 @@ export function CreateCharacterPage() {
               )}
             </div>
             <button className="primary cta" disabled={blocking.length > 0} onClick={create}>
-              Criar ficha
+              {t('Criar ficha')}
             </button>
           </div>
         </aside>

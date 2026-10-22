@@ -7,6 +7,7 @@ import {
   type MonsterCatalogIndex,
 } from '@dnd55/shared';
 import { api } from './api';
+import { t } from './i18n';
 
 // Catálogo de monstros do 5etools: índice carregado uma vez por página e fichas
 // completas buscadas sob demanda. Também usado pelo combate (gerador de encontros).
@@ -44,7 +45,8 @@ export async function addCatalogMonsters(
     adjustPre55: opts.adjustPre55 ?? true,
     published: index.published,
   });
-  if (errors.length) throw new Error(`Não foi possível converter ${errors.map((e) => e.name).join(', ')}.`);
+  if (errors.length)
+    throw new Error(t('Não foi possível converter {names}.', { names: errors.map((e) => e.name).join(', ') }));
   const ids: string[] = [];
   for (let i = 0; i < monsters.length; i += MONSTER_IMPORT_BATCH) {
     const res = await api<{ ids: string[] }>('POST', '/monsters/import', {

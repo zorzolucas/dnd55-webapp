@@ -1,6 +1,7 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { catalogKey, type CatalogOrigin } from '@dnd55/shared';
 import { useEdition } from '../lib/edition';
+import { getLocale, t, term } from '../lib/i18n';
 
 // Lista pesquisável de opções do catálogo do 5etools, com o livro de origem (e
 // a marca pré-5.5) em cada opção. Serve para escolha única (espécie, antecedente) ou múltipla
@@ -13,7 +14,7 @@ export function SourceTag({ item, books }: { item: CatalogOrigin; books: Record<
   return (
     <span className={`tag ${old ? '' : 'gold'}`} title={books[item.source] ?? item.source}>
       {item.source}
-      {old ? ' · pré-5.5' : ''}
+      {old ? t(' · pré-5.5') : ''}
     </span>
   );
 }
@@ -45,7 +46,7 @@ export function CatalogList<T extends CatalogOrigin>({
   onToggle,
   describe,
   search,
-  placeholder = 'Buscar por nome ou livro',
+  placeholder,
   disabled,
   compact = true,
   details,
@@ -57,10 +58,11 @@ export function CatalogList<T extends CatalogOrigin>({
     const words = norm(q).split(/\s+/).filter(Boolean);
     if (!words.length) return items;
     return items.filter((it) => {
-      const hay = norm(`${it.name} ${it.source} ${books[it.source] ?? ''} ${search?.(it) ?? ''}`);
+      const hay = norm(`${it.name} ${term(it.name)} ${it.source} ${books[it.source] ?? ''} ${search?.(it) ?? ''}`);
       return words.every((w) => hay.includes(w));
     });
-  }, [items, q, books, search]);
+    // getLocale: o nome traduzido também entra na busca.
+  }, [items, q, books, search, getLocale()]);
   // Selecionados aparecem primeiro, para não sumirem na paginação.
   const ordered = useMemo(
     () => [...matches.filter((x) => selected.includes(catalogKey(x))), ...matches.filter((x) => !selected.includes(catalogKey(x)))],
@@ -71,7 +73,7 @@ export function CatalogList<T extends CatalogOrigin>({
     <div className="catalog-list">
       <input
         type="search"
-        placeholder={placeholder}
+        placeholder={placeholder ?? t('Buscar por nome ou livro')}
         value={q}
         onChange={(e) => {
           setQ(e.target.value);
@@ -79,7 +81,7 @@ export function CatalogList<T extends CatalogOrigin>({
         }}
       />
       <span className="muted small">
-        {matches.length} {matches.length === 1 ? 'opção' : 'opções'}
+        {matches.length} {matches.length === 1 ? t('opção') : t('opções')}
       </span>
       <div className={`choice-grid ${compact ? 'compact' : ''}`}>
         {ordered.slice(0, shown).map((it) => {
@@ -93,7 +95,7 @@ export function CatalogList<T extends CatalogOrigin>({
               onClick={() => onToggle(it)}
             >
               <span>
-                <strong>{it.name}</strong>
+                <strong>{term(it.name)}</strong>
                 {describe && <span className="desc">{describe(it)}</span>}
                 <span className="tags">
                   <SourceTag item={it} books={books} />
@@ -108,21 +110,21 @@ export function CatalogList<T extends CatalogOrigin>({
                 {card}
                 <button
                   className="info"
-                  title={open === key ? 'Esconder descrição' : 'Ver descrição'}
+                  title={open === key ? t('Esconder descrição') : t('Ver descrição')}
                   aria-expanded={open === key}
                   onClick={() => setOpen(open === key ? '' : key)}
                 >
                   ⓘ
                 </button>
               </div>
-              {open === key && <div className="choice-details">{details(it) || 'Sem descrição.'}</div>}
+              {open === key && <div className="choice-details">{details(it) || t('Sem descrição.')}</div>}
             </Fragment>
           );
         })}
       </div>
       {ordered.length > shown && (
         <button className="link" onClick={() => setShown(shown + PAGE * 2)}>
-          Mostrar mais ({ordered.length - shown})
+          {t('Mostrar mais ({n})', { n: ordered.length - shown })}
         </button>
       )}
     </div>

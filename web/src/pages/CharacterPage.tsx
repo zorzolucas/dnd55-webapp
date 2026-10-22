@@ -4,14 +4,15 @@ import type { CampaignDto, CharacterDto, CharacterSheet as Sheet } from '@dnd55/
 import { CharacterSheet } from '../components/CharacterSheet';
 import { ApiError, api } from '../lib/api';
 import { EditionTag, useFollowEdition } from '../lib/edition';
+import { t, tk } from '../lib/i18n';
 
 type SaveState = 'saved' | 'pending' | 'saving' | 'error' | 'conflict';
 const SAVE_LABEL: Record<SaveState, string> = {
-  saved: 'Salvo',
-  pending: 'Alterações não salvas…',
-  saving: 'Salvando…',
-  error: 'Erro ao salvar',
-  conflict: 'Conflito',
+  saved: tk('Salvo'),
+  pending: tk('Alterações não salvas…'),
+  saving: tk('Salvando…'),
+  error: tk('Erro ao salvar'),
+  conflict: tk('Conflito'),
 };
 
 export function CharacterPage() {
@@ -85,7 +86,7 @@ export function CharacterPage() {
   }
 
   if (error && !sheet) return <p className="error center">{error}</p>;
-  if (!dto || !sheet) return <p className="center muted">Carregando…</p>;
+  if (!dto || !sheet) return <p className="center muted">{t('Carregando…')}</p>;
   const readOnly = dto.access === 'view';
 
   return (
@@ -93,41 +94,41 @@ export function CharacterPage() {
       <div className="toolbar">
         <EditionTag edition={sheet.edition ?? '55'} />
         <span className="muted small">
-          Dono: {dto.ownerName}
-          {dto.access === 'edit' && ' · você edita como mestre'}
-          {readOnly && ' · somente leitura'}
+          {t('Dono: {ownerName}', { ownerName: dto.ownerName })}
+          {dto.access === 'edit' && ` · ${t('você edita como mestre')}`}
+          {readOnly && ` · ${t('somente leitura')}`}
         </span>
-        {!readOnly && <span className={`save-state ${state}`}>{SAVE_LABEL[state]}</span>}
+        {!readOnly && <span className={`save-state ${state}`}>{t(SAVE_LABEL[state])}</span>}
         {!readOnly && (
           <Link className="button" to={`/personagens/${id}/mercado`}>
-            🛒 Mercado
+            {t('🛒 Mercado')}
           </Link>
         )}
-        {dto.access === 'owner' && <button onClick={() => setShowShare(!showShare)}>Compartilhar</button>}
+        {dto.access === 'owner' && <button onClick={() => setShowShare(!showShare)}>{t('Compartilhar')}</button>}
         {dto.access === 'owner' && (
           <button
             className="danger"
             onClick={async () => {
-              if (!confirm(`Excluir a ficha de ${sheet.name}? Isso não pode ser desfeito.`)) return;
+              if (!confirm(t('Excluir a ficha de {name}? Isso não pode ser desfeito.', { name: sheet.name }))) return;
               await api('DELETE', `/characters/${id}`);
               navigate('/');
             }}
           >
-            Excluir
+            {t('Excluir')}
           </button>
         )}
       </div>
 
       {conflict && (
         <div className="banner">
-          Outra pessoa salvou esta ficha enquanto você editava.
+          {t('Outra pessoa salvou esta ficha enquanto você editava.')}
           <button
             onClick={() => {
               setConflict(null);
               load();
             }}
           >
-            Descartar as minhas e recarregar
+            {t('Descartar as minhas e recarregar')}
           </button>
           <button
             className="danger"
@@ -136,7 +137,7 @@ export function CharacterPage() {
               save(sheet, conflict.version);
             }}
           >
-            Manter as minhas
+            {t('Manter as minhas')}
           </button>
         </div>
       )}
@@ -166,7 +167,7 @@ function SharePanel({ dto, onChange }: { dto: CharacterDto; onChange(d: Characte
 
   return (
     <div className="card share">
-      <h3>Campanhas</h3>
+      <h3>{t('Campanhas')}</h3>
       {campaigns.length ? (
         campaigns.map((c) => (
           <label key={c.id} className="inline">
@@ -175,14 +176,14 @@ function SharePanel({ dto, onChange }: { dto: CharacterDto; onChange(d: Characte
           </label>
         ))
       ) : (
-        <p className="muted small">Você não está em nenhuma campanha desta edição.</p>
+        <p className="muted small">{t('Você não está em nenhuma campanha desta edição.')}</p>
       )}
-      <p className="muted small">O mestre da campanha pode editar; os outros jogadores só visualizam.</p>
-      <h3>Link público (só leitura)</h3>
+      <p className="muted small">{t('O mestre da campanha pode editar; os outros jogadores só visualizam.')}</p>
+      <h3>{t('Link público (só leitura)')}</h3>
       {link ? (
         <div className="row">
           <input readOnly value={link} onFocus={(e) => e.target.select()} />
-          <button onClick={() => navigator.clipboard.writeText(link)}>Copiar</button>
+          <button onClick={() => navigator.clipboard.writeText(link)}>{t('Copiar')}</button>
           <button
             className="link"
             onClick={async () => {
@@ -190,7 +191,7 @@ function SharePanel({ dto, onChange }: { dto: CharacterDto; onChange(d: Characte
               onChange({ ...dto, shareToken: null });
             }}
           >
-            Revogar
+            {t('Revogar')}
           </button>
         </div>
       ) : (
@@ -200,7 +201,7 @@ function SharePanel({ dto, onChange }: { dto: CharacterDto; onChange(d: Characte
             onChange({ ...dto, shareToken });
           }}
         >
-          Gerar link
+          {t('Gerar link')}
         </button>
       )}
     </div>

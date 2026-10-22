@@ -16,24 +16,30 @@ import {
 import { Avatar } from '../components/ui';
 import { api } from '../lib/api';
 import { useEdition } from '../lib/edition';
+import { getLocale, t, term, terms, tk } from '../lib/i18n';
 
 export function MonsterList({ items, campaigns = [] }: { items: MonsterSummary[]; campaigns?: CampaignDto[] }) {
-  if (!items.length) return <div className="empty-state">Nenhum monstro ainda.</div>;
+  if (!items.length) return <div className="empty-state">{t('Nenhum monstro ainda.')}</div>;
   const campaignName = (id: string | null) => campaigns.find((c) => c.id === id)?.name;
   return (
     <ul className="char-grid">
       {items.map((m) => (
         <li key={m.id}>
           <Link to={`/monstros/${m.id}`} className="char-card">
-            <Avatar name={m.name} />
+            <Avatar name={term(m.name, 'monster')} />
             <span className="grow">
-              <strong>{m.name}</strong>
+              <strong>{term(m.name, 'monster')}</strong>
               <span className="muted small">
-                {m.size} {m.type} · ND {m.cr}
+                {t('{size} {type} · ND {cr}', { size: terms(m.size), type: terms(m.type), cr: m.cr })}
               </span>
               <span className="tags">
                 {campaignName(m.campaignId) && <span className="tag gold">{campaignName(m.campaignId)}</span>}
-                {m.origin === 'import' && <span className="tag">5etools{m.source && ` · ${m.source}`}</span>}
+                {m.origin === 'import' && (
+                  <span className="tag">
+                    {t('5etools')}
+                    {m.source && ` · ${m.source}`}
+                  </span>
+                )}
                 {m.access === 'edit' && <span className="tag">{m.ownerName}</span>}
               </span>
             </span>
@@ -51,16 +57,17 @@ const norm = (s: string) =>
     .replace(/[\u0300-\u036f]/g, '');
 
 const SORTS = {
-  name: (a: MonsterSummary, b: MonsterSummary) => a.name.localeCompare(b.name, 'pt-BR'),
+  name: (a: MonsterSummary, b: MonsterSummary) =>
+    term(a.name, 'monster').localeCompare(term(b.name, 'monster'), 'pt-BR'),
   cr: (a: MonsterSummary, b: MonsterSummary) => crToNumber(a.cr) - crToNumber(b.cr) || SORTS.name(a, b),
 };
 
 type Origin = '' | 'custom' | '55' | 'pre55';
 const ORIGINS: [Origin, string][] = [
-  ['', 'Todos'],
-  ['custom', 'Criados no app'],
-  ['55', '5.5 (importados)'],
-  ['pre55', 'Pré-5.5 (importados)'],
+  ['', tk('Todos')],
+  ['custom', tk('Criados no app')],
+  ['55', tk('5.5 (importados)')],
+  ['pre55', tk('Pré-5.5 (importados)')],
 ];
 
 interface Filters {
@@ -137,7 +144,9 @@ export function MonstersPage() {
     return (monsters ?? [])
       .filter(
         (m) =>
-          (!q || norm(m.name).includes(q) || norm(m.type).includes(q)) &&
+          (!q ||
+            norm(`${m.name} ${term(m.name, 'monster')}`).includes(q) ||
+            norm(`${m.type} ${terms(m.type)}`).includes(q)) &&
           (!campaign || (campaign === 'none' ? !m.campaignId : m.campaignId === campaign)) &&
           (!f.origin || m.sourceEdition === f.origin) &&
           crToNumber(m.cr) >= lo &&
@@ -149,7 +158,7 @@ export function MonstersPage() {
           (!f.spellcaster || m.spellcaster),
       )
       .sort(SORTS[f.sort]);
-  }, [monsters, f, campaign]);
+  }, [monsters, f, campaign, getLocale()]);
 
   // Só oferece tipos, tamanhos e livros que existem no bestiário.
   const present = useMemo(() => {
@@ -173,7 +182,7 @@ export function MonstersPage() {
 
   async function create() {
     const m = await api<MonsterDto>('POST', '/monsters', {
-      data: newMonster('Novo monstro', edition),
+      data: newMonster(t('Novo monstro'), edition),
       campaignId: campaign && campaign !== 'none' ? campaign : null,
     });
     navigate(`/monstros/${m.id}?editar`);
@@ -185,31 +194,36 @@ export function MonstersPage() {
     <>
       <div className="page-head">
         <div>
-          <span className="eyebrow accent">Mestre</span>
-          <h1>Bestiário {EDITIONS[edition].short}</h1>
-          <p className="muted">Seus monstros e os das campanhas em que você é mestre. Jogadores não veem.</p>
+          <span className="eyebrow accent">{t('Mestre')}</span>
+          <h1>{t('Bestiário {short}', { short: t(EDITIONS[edition].short) })}</h1>
+          <p className="muted">{t('Seus monstros e os das campanhas em que você é mestre. Jogadores não veem.')}</p>
         </div>
         <div className="row">
           <Link className="button" to="/encontros/gerar">
-            Gerar encontro
+            {t('Gerar encontro')}
           </Link>
           <Link className="button" to="/monstros/importar">
-            Importar JSON
+            {t('Importar JSON')}
           </Link>
           <Link className="button" to="/monstros/catalogo">
-            Catálogo 5etools
+            {t('Catálogo 5etools')}
           </Link>
           <button className="primary" onClick={create}>
-            + Novo monstro
+            {t('+ Novo monstro')}
           </button>
         </div>
       </div>
       <section className="card">
         <div className="row wrap filters">
-          <input className="grow" placeholder="Buscar por nome ou tipo" value={f.query} onChange={(e) => setF({ query: e.target.value })} />
+          <input
+            className="grow"
+            placeholder={t('Buscar por nome ou tipo')}
+            value={f.query}
+            onChange={(e) => setF({ query: e.target.value })}
+          />
           <select value={campaign} onChange={(e) => setF({ campaign: e.target.value })}>
-            <option value="">Todas as campanhas</option>
-            <option value="none">Sem campanha</option>
+            <option value="">{t('Todas as campanhas')}</option>
+            <option value="none">{t('Sem campanha')}</option>
             {gmCampaigns.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -217,29 +231,30 @@ export function MonstersPage() {
             ))}
           </select>
           <select value={f.sort} onChange={(e) => setF({ sort: e.target.value as keyof typeof SORTS })}>
-            <option value="name">Nome</option>
-            <option value="cr">Nível de desafio</option>
+            <option value="name">{t('Nome')}</option>
+            <option value="cr">{t('Nível de desafio')}</option>
           </select>
           <button className={showFilters || active ? 'primary' : ''} onClick={() => setShowFilters(!showFilters)}>
-            Filtros{active ? ` (${active})` : ''}
+            {t('Filtros')}
+            {active ? ` (${active})` : ''}
           </button>
         </div>
 
         {showFilters && (
           <div className="bestiary-filters">
             <div>
-              <span className="field-label">Origem</span>
+              <span className="field-label">{t('Origem')}</span>
               <div className="chips">
                 {ORIGINS.map(([o, label]) => (
                   <button key={o} className={`chip ${f.origin === o ? 'on' : ''}`} onClick={() => setF({ origin: o })}>
-                    {label}
+                    {t(label)}
                   </button>
                 ))}
               </div>
             </div>
             <div className="row">
               <label className="field">
-                <span className="field-label">ND mínimo</span>
+                <span className="field-label">{t('ND mínimo')}</span>
                 <select value={f.crMin} onChange={(e) => setF({ crMin: e.target.value })}>
                   {CR_VALUES.map((c) => (
                     <option key={c}>{c}</option>
@@ -247,7 +262,7 @@ export function MonstersPage() {
                 </select>
               </label>
               <label className="field">
-                <span className="field-label">ND máximo</span>
+                <span className="field-label">{t('ND máximo')}</span>
                 <select value={f.crMax} onChange={(e) => setF({ crMax: e.target.value })}>
                   {CR_VALUES.map((c) => (
                     <option key={c}>{c}</option>
@@ -256,9 +271,9 @@ export function MonstersPage() {
               </label>
               {present.sources.length > 0 && (
                 <label className="field">
-                  <span className="field-label">Livro</span>
+                  <span className="field-label">{t('Livro')}</span>
                   <select value={f.source} onChange={(e) => setF({ source: e.target.value })}>
-                    <option value="">Todos</option>
+                    <option value="">{t('Todos')}</option>
                     {present.sources.map((s) => (
                       <option key={s}>{s}</option>
                     ))}
@@ -268,11 +283,15 @@ export function MonstersPage() {
             </div>
             {present.types.length > 0 && (
               <div>
-                <span className="field-label">Tipo</span>
+                <span className="field-label">{t('Tipo')}</span>
                 <div className="chips">
-                  {present.types.map((t) => (
-                    <button key={t} className={`chip ${f.types.includes(t) ? 'on' : ''}`} onClick={() => setF({ types: toggled(f.types, t) })}>
-                      {MONSTER_TYPE_NAMES[t][0]}
+                  {present.types.map((k) => (
+                    <button
+                      key={k}
+                      className={`chip ${f.types.includes(k) ? 'on' : ''}`}
+                      onClick={() => setF({ types: toggled(f.types, k) })}
+                    >
+                      {t(MONSTER_TYPE_NAMES[k][0])}
                     </button>
                   ))}
                 </div>
@@ -280,11 +299,15 @@ export function MonstersPage() {
             )}
             {present.sizes.length > 0 && (
               <div>
-                <span className="field-label">Tamanho</span>
+                <span className="field-label">{t('Tamanho')}</span>
                 <div className="chips">
                   {present.sizes.map((s) => (
-                    <button key={s} className={`chip ${f.sizes.includes(s) ? 'on' : ''}`} onClick={() => setF({ sizes: toggled(f.sizes, s) })}>
-                      {SIZE_NAMES[s]}
+                    <button
+                      key={s}
+                      className={`chip ${f.sizes.includes(s) ? 'on' : ''}`}
+                      onClick={() => setF({ sizes: toggled(f.sizes, s) })}
+                    >
+                      {t(SIZE_NAMES[s])}
                     </button>
                   ))}
                 </div>
@@ -293,29 +316,36 @@ export function MonstersPage() {
             <div className="row wrap">
               <label className="inline">
                 <input type="checkbox" checked={f.legendary} onChange={(e) => setF({ legendary: e.target.checked })} />
-                Só lendários
+                {t('Só lendários')}
               </label>
               <label className="inline">
-                <input type="checkbox" checked={f.spellcaster} onChange={(e) => setF({ spellcaster: e.target.checked })} />
-                Só conjuradores
+                <input
+                  type="checkbox"
+                  checked={f.spellcaster}
+                  onChange={(e) => setF({ spellcaster: e.target.checked })}
+                />
+                {t('Só conjuradores')}
               </label>
-              <button className="link" onClick={() => setFilters({ ...INITIAL, query: f.query, campaign: f.campaign, sort: f.sort })}>
-                limpar filtros
+              <button
+                className="link"
+                onClick={() => setFilters({ ...INITIAL, query: f.query, campaign: f.campaign, sort: f.sort })}
+              >
+                {t('limpar filtros')}
               </button>
             </div>
           </div>
         )}
 
         {monsters === null ? (
-          <p className="muted">Carregando…</p>
+          <p className="muted">{t('Carregando…')}</p>
         ) : monsters.length && !shown.length ? (
-          <div className="empty-state">Nenhum monstro com esses filtros.</div>
+          <div className="empty-state">{t('Nenhum monstro com esses filtros.')}</div>
         ) : (
           <MonsterList items={shown} campaigns={campaigns} />
         )}
         {monsters && monsters.length > 0 && (
           <p className="muted small">
-            {shown.length} de {monsters.length} monstros
+            {t('{shown} de {total} monstros', { shown: shown.length, total: monsters.length })}
           </p>
         )}
       </section>

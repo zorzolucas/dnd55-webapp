@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '../lib/auth';
+import { t } from '../lib/i18n';
 
 export function LoginPage() {
   const { login, register } = useAuth();
@@ -22,19 +23,19 @@ export function LoginPage() {
 
   return (
     <form className="card auth" onSubmit={submit}>
-      <h1>{mode === 'login' ? 'Entrar' : 'Criar conta'}</h1>
+      <h1>{mode === 'login' ? t('Entrar') : t('Criar conta')}</h1>
       <label>
-        E-mail
+        {t('E-mail')}
         <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
       </label>
       {mode === 'register' && (
         <label>
-          Nome de exibição
+          {t('Nome de exibição')}
           <input value={name} onChange={(e) => setName(e.target.value)} required />
         </label>
       )}
       <label>
-        Senha
+        {t('Senha')}
         <input
           type="password"
           value={password}
@@ -44,9 +45,9 @@ export function LoginPage() {
         />
       </label>
       {error && <p className="error">{error}</p>}
-      <button className="primary">{mode === 'login' ? 'Entrar' : 'Criar conta'}</button>
+      <button className="primary">{mode === 'login' ? t('Entrar') : t('Criar conta')}</button>
       <button type="button" className="link" onClick={() => setMode(mode === 'login' ? 'register' : 'login')}>
-        {mode === 'login' ? 'Não tem conta? Cadastre-se' : 'Já tenho conta'}
+        {mode === 'login' ? t('Não tem conta? Cadastre-se') : t('Já tenho conta')}
       </button>
     </form>
   );

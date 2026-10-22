@@ -5,15 +5,16 @@ import { Avatar } from '../components/ui';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useEdition } from '../lib/edition';
+import { classLabelText, t, term, tk } from '../lib/i18n';
 
 const ACCESS_LABEL = {
   owner: '',
-  edit: 'mestre: pode editar',
-  view: 'só leitura',
+  edit: tk('mestre: pode editar'),
+  view: tk('só leitura'),
 };
 
 export function CharacterList({ items }: { items: CharacterSummary[] }) {
-  if (!items.length) return <div className="empty-state">Nenhuma ficha ainda.</div>;
+  if (!items.length) return <div className="empty-state">{t('Nenhuma ficha ainda.')}</div>;
   return (
     <ul className="char-grid">
       {items.map((c) => (
@@ -23,12 +24,12 @@ export function CharacterList({ items }: { items: CharacterSummary[] }) {
             <span className="grow">
               <strong>{c.name}</strong>
               <span className="muted small">
-                {c.species && `${c.species} · `}
-                {c.classLabel}
+                {c.species && `${term(c.species)} · `}
+                {classLabelText(c.classLabel)}
               </span>
               <span className="tags">
                 {c.access !== 'owner' && <span className="tag">{c.ownerName}</span>}
-                {ACCESS_LABEL[c.access] && <span className="tag gold">{ACCESS_LABEL[c.access]}</span>}
+                {ACCESS_LABEL[c.access] && <span className="tag gold">{t(ACCESS_LABEL[c.access])}</span>}
               </span>
             </span>
           </Link>
@@ -82,36 +83,45 @@ export function HomePage() {
     <>
       <div className="page-head">
         <div>
-          <span className="eyebrow accent">Taverna · {EDITIONS[edition].name}</span>
-          <h1>Olá, {user!.displayName}</h1>
+          <span className="eyebrow accent">{t('Taverna · {name}', { name: t(EDITIONS[edition].name) })}</span>
+          <h1>{t('Olá, {displayName}', { displayName: user!.displayName })}</h1>
           <p className="muted small">
-            {EDITIONS[edition].rules}.
-            {elsewhere > 0 && ` Você tem ${elsewhere} ${elsewhere === 1 ? 'item' : 'itens'} na ${EDITIONS[other].name}: troque a edição no topo.`}
+            {t(EDITIONS[edition].rules)}.{' '}
+            {elsewhere > 0 &&
+              t(
+                elsewhere === 1
+                  ? 'Você tem {n} item na {edition}: troque a edição no topo.'
+                  : 'Você tem {n} itens na {edition}: troque a edição no topo.',
+                {
+                  n: elsewhere,
+                  edition: t(EDITIONS[other].name),
+                },
+              )}
           </p>
         </div>
         <div className="row">
           <Link className="button" to="/monstros">
-            Bestiário
+            {t('Bestiário')}
           </Link>
           <Link className="button primary" to="/personagens/novo">
-            + Nova ficha
+            {t('+ Nova ficha')}
           </Link>
         </div>
       </div>
       <div className="home">
         <section className="card">
-          <h2>Minhas fichas</h2>
+          <h2>{t('Minhas fichas')}</h2>
           <CharacterList items={mine} />
           {shared.length > 0 && (
             <>
-              <h3>Compartilhadas comigo</h3>
+              <h3>{t('Compartilhadas comigo')}</h3>
               <CharacterList items={shared} />
             </>
           )}
         </section>
 
         <section className="card">
-          <h2>Campanhas</h2>
+          <h2>{t('Campanhas')}</h2>
           {tables.length ? (
             <ul className="list">
               {tables.map((c) => (
@@ -119,32 +129,35 @@ export function HomePage() {
                   <Link to={`/campanhas/${c.id}`}>
                     <strong>{c.name}</strong>
                     <span className="muted">
-                      {c.role === 'gm' ? 'Você é o mestre' : 'Jogador'} · {c.members.length} membros
+                      {c.role === 'gm' ? t('Você é o mestre') : t('Jogador')} ·{' '}
+                      {t(c.members.length === 1 ? '{n} membro' : '{n} membros', { n: c.members.length })}
                     </span>
                   </Link>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="muted">Você ainda não está em nenhuma campanha {EDITIONS[edition].name}.</p>
+            <p className="muted">
+              {t('Você ainda não está em nenhuma campanha {name}.', { name: t(EDITIONS[edition].name) })}
+            </p>
           )}
           <form className="row" onSubmit={createCampaign}>
             <input
-              placeholder={`Nome da nova campanha ${EDITIONS[edition].short}`}
+              placeholder={t('Nome da nova campanha {short}', { short: t(EDITIONS[edition].short) })}
               value={campaignName}
               onChange={(e) => setCampaignName(e.target.value)}
               required
             />
-            <button>Criar (sou mestre)</button>
+            <button>{t('Criar (sou mestre)')}</button>
           </form>
           <form className="row" onSubmit={join}>
             <input
-              placeholder="Código de convite"
+              placeholder={t('Código de convite')}
               value={invite}
               onChange={(e) => setInvite(e.target.value)}
               required
             />
-            <button>Entrar</button>
+            <button>{t('Entrar')}</button>
           </form>
           {error && <p className="error">{error}</p>}
         </section>

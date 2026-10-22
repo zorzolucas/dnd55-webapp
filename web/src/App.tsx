@@ -15,19 +15,20 @@ import { MonsterCatalogPage } from './pages/MonsterCatalogPage';
 import { MonsterPage } from './pages/MonsterPage';
 import { MonstersPage } from './pages/MonstersPage';
 import { SharedCharacterPage } from './pages/SharedCharacterPage';
+import { LanguageSwitch, t, useLocale } from './lib/i18n';
 
 function crumb(path: string): string | null {
-  if (path === '/personagens/novo') return 'Nova ficha';
-  if (path.endsWith('/mercado')) return 'Mercado';
-  if (path.startsWith('/personagens/')) return 'Ficha';
-  if (path === '/monstros') return 'Bestiário';
-  if (path === '/monstros/importar') return 'Importar monstros';
-  if (path === '/monstros/catalogo') return 'Catálogo de monstros';
-  if (path.startsWith('/monstros/')) return 'Monstro';
-  if (path.startsWith('/campanhas/')) return 'Campanha';
-  if (path.startsWith('/combates/')) return 'Combate';
-  if (path === '/encontros/gerar') return 'Gerar encontro';
-  if (path.startsWith('/s/')) return 'Ficha compartilhada';
+  if (path === '/personagens/novo') return t('Nova ficha');
+  if (path.endsWith('/mercado')) return t('Mercado');
+  if (path.startsWith('/personagens/')) return t('Ficha');
+  if (path === '/monstros') return t('Bestiário');
+  if (path === '/monstros/importar') return t('Importar monstros');
+  if (path === '/monstros/catalogo') return t('Catálogo de monstros');
+  if (path.startsWith('/monstros/')) return t('Monstro');
+  if (path.startsWith('/campanhas/')) return t('Campanha');
+  if (path.startsWith('/combates/')) return t('Combate');
+  if (path === '/encontros/gerar') return t('Gerar encontro');
+  if (path.startsWith('/s/')) return t('Ficha compartilhada');
   return null;
 }
 
@@ -35,7 +36,9 @@ export function App() {
   const { user, loading, logout } = useAuth();
   const { pathname } = useLocation();
   const { edition } = useEdition();
-  if (loading) return <p className="center muted">Carregando…</p>;
+  // Trocar o idioma renderiza o app inteiro de novo.
+  useLocale();
+  if (loading) return <p className="center muted">{t('Carregando…')}</p>;
   const here = crumb(pathname);
 
   return (
@@ -53,17 +56,20 @@ export function App() {
             </>
           )}
         </div>
-        {user && (
-          <nav>
-            <EditionSwitch />
-            <DiceSettingsButton />
-            <Link to="/monstros">Bestiário</Link>
-            <span className="muted small">{user.displayName}</span>
-            <button className="link" onClick={logout}>
-              Sair
-            </button>
-          </nav>
-        )}
+        <nav>
+          <LanguageSwitch />
+          {user && (
+            <>
+              <EditionSwitch />
+              <DiceSettingsButton />
+              <Link to="/monstros">{t('Bestiário')}</Link>
+              <span className="muted small">{user.displayName}</span>
+              <button className="link" onClick={logout}>
+                {t('Sair')}
+              </button>
+            </>
+          )}
+        </nav>
       </header>
       <main>
         <Routes>

@@ -22,6 +22,7 @@ export interface DiceSettings {
   holdMs: number; // tempo que os dados ficam parados na tela
 }
 
+// Nomes mostrados com t() (dicionário em web/src/i18n/en.ts).
 export const DICE_TEXTURES: Record<string, string> = {
   none: 'Liso',
   marble: 'Mármore',

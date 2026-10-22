@@ -10,8 +10,6 @@ import {
   MONSTER_TYPE_NAMES,
   SIZES,
   SIZE_NAMES,
-  catalogSizeLabel,
-  catalogTypeLabel,
   crToNumber,
   editionVisible,
   groupCatalogMonsters,
@@ -30,15 +28,16 @@ import { MonsterStatblock } from '../components/MonsterStatblock';
 import { api } from '../lib/api';
 import { useEdition } from '../lib/edition';
 import { addCatalogMonsters, fetchCatalogEntries, loadMonsterCatalog } from '../lib/monsterCatalog';
+import { getLocale, num, t, term, tk } from '../lib/i18n';
 
 // Catálogo completo do 5etools: todos os monstros disponíveis sem importar nada.
 // Só vão para o banco os que o mestre adiciona ao bestiário (ou usa no combate).
 
 const GROUPINGS: [MonsterGrouping, string][] = [
-  ['type', 'Tipo'],
-  ['cr', 'Faixa de ND'],
-  ['source', 'Livro'],
-  ['none', 'Sem seções'],
+  ['type', tk('Tipo')],
+  ['cr', tk('Faixa de ND')],
+  ['source', tk('Livro')],
+  ['none', tk('Sem seções')],
 ];
 const SECTION_PAGE = 40;
 // No celular os filtros começam fechados.
@@ -147,10 +146,10 @@ export function MonsterCatalogPage() {
     const q = norm(f.query.trim());
     const lo = crToNumber(f.crMin);
     const hi = crToNumber(f.crMax);
-    return index.monsters.filter(
+    const list = index.monsters.filter(
       (m) =>
         editionVisible(m, f.edition) &&
-        (!q || norm(m.name).includes(q) || norm(m.tags).includes(q)) &&
+        (!q || norm(`${m.name} ${term(m.name, 'monster')}`).includes(q) || norm(m.tags).includes(q)) &&
         (m.crNum < 0 ? lo === 0 : m.crNum >= lo && m.crNum <= hi) &&
         (!f.types.length || f.types.includes(m.type)) &&
         (!f.sizes.length || m.sizes.some((s) => f.sizes.includes(s))) &&
@@ -160,7 +159,11 @@ export function MonsterCatalogPage() {
         (!f.spellcaster || m.spellcaster) &&
         (!f.hideSummons || !m.summon),
     );
-  }, [index, f]);
+    // Em ordem alfabética do nome mostrado (no português, o nome traduzido).
+    if (getLocale() === 'en') return list;
+    const names = new Map(list.map((m) => [m, term(m.name, 'monster')]));
+    return list.sort((a, b) => names.get(a)!.localeCompare(names.get(b)!, 'pt-BR'));
+  }, [index, f, getLocale()]);
 
   const groups = useMemo(() => groupCatalogMonsters(shown, grouping, index?.books), [shown, grouping, index]);
   const sources = useMemo(
@@ -188,13 +191,13 @@ export function MonsterCatalogPage() {
   async function add(items: CatalogMonster[]) {
     setError('');
     setDone('');
-    setBusy(`Adicionando ${items.length} ${items.length === 1 ? 'monstro' : 'monstros'}…`);
+    setBusy(t(items.length === 1 ? 'Adicionando {n} monstro…' : 'Adicionando {n} monstros…', { n: items.length }));
     try {
       const ids = await addCatalogMonsters(items, { edition, campaignId: campaignId || null, adjustPre55: adjust });
       setBestiary(await api<MonsterSummary[]>('GET', '/monsters'));
       if (ids.length === 1) return navigate(`/monstros/${ids[0]}`);
       setSelected(new Set());
-      setDone(`${ids.length} monstros adicionados ao bestiário.`);
+      setDone(t('{n} monstros adicionados ao bestiário.', { n: ids.length }));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -203,12 +206,12 @@ export function MonsterCatalogPage() {
   }
 
   if (error && !index) return <p className="error center">{error}</p>;
-  if (!index) return <p className="center muted">Carregando o catálogo do 5etools…</p>;
+  if (!index) return <p className="center muted">{t('Carregando o catálogo do 5etools…')}</p>;
   if (!index.available) {
     return (
       <div className="empty-state center">
-        O catálogo do 5etools não está configurado neste servidor. Você ainda pode{' '}
-        <Link to="/monstros/importar">importar colando o JSON</Link>.
+        {t('O catálogo do 5etools não está configurado neste servidor. Você ainda pode')}{' '}
+        <Link to="/monstros/importar">{t('importar colando o JSON')}</Link>.
       </div>
     );
   }
@@ -220,23 +223,30 @@ export function MonsterCatalogPage() {
     <>
       <div className="page-head">
         <div>
-          <span className="eyebrow accent">Bestiário</span>
-          <h1>Catálogo de monstros</h1>
-          <p className="muted small">Adicionados ao bestiário {EDITIONS[edition].name}.</p>
+          <span className="eyebrow accent">{t('Bestiário')}</span>
+          <h1>{t('Catálogo de monstros')}</h1>
+          <p className="muted small">{t('Adicionados ao bestiário {name}.', { name: t(EDITIONS[edition].name) })}</p>
           <p className="muted">
-            Todos os {index.monsters.length.toLocaleString('pt-BR')} monstros do 5etools. Abra qualquer um para ver a ficha;
-            adicione ao bestiário para editar ou usar no combate.
+            {t(
+              'Todos os {monsters} monstros do 5etools. Abra qualquer um para ver a ficha; adicione ao bestiário para editar ou usar no combate.',
+              { monsters: num(index.monsters.length) },
+            )}
           </p>
         </div>
         <Link className="button" to="/monstros">
-          Voltar ao bestiário
+          {t('Voltar ao bestiário')}
         </Link>
       </div>
 
       <div className="pills content-mode">
         {editionFilters.map(([key, label, hint]) => (
-          <button key={key} title={hint} className={`pill ${f.edition === key ? 'on' : ''}`} onClick={() => setF({ edition: key, source: '' })}>
-            {label}
+          <button
+            key={key}
+            title={t(hint)}
+            className={`pill ${f.edition === key ? 'on' : ''}`}
+            onClick={() => setF({ edition: key, source: '' })}
+          >
+            {t(label)}
           </button>
         ))}
       </div>
@@ -245,7 +255,7 @@ export function MonsterCatalogPage() {
         <aside className="card mcat-filters">
           <details open={WIDE}>
             <summary>
-              <span className="field-label">Filtros</span>
+              <span className="field-label">{t('Filtros')}</span>
               <button
                 className="link"
                 onClick={(e) => {
@@ -253,16 +263,20 @@ export function MonsterCatalogPage() {
                   setState((s) => ({ ...s, filters: { ...INITIAL, edition: s.filters.edition } }));
                 }}
               >
-                limpar
+                {t('limpar')}
               </button>
             </summary>
             <label className="field">
-              <span className="field-label">Busca</span>
-              <input placeholder="Nome ou subtipo (ex.: goblinoid)" value={f.query} onChange={(e) => setF({ query: e.target.value })} />
+              <span className="field-label">{t('Busca')}</span>
+              <input
+                placeholder={t('Nome ou subtipo (ex.: goblinoid)')}
+                value={f.query}
+                onChange={(e) => setF({ query: e.target.value })}
+              />
             </label>
             <div className="row">
               <label className="field grow">
-                <span className="field-label">ND mínimo</span>
+                <span className="field-label">{t('ND mínimo')}</span>
                 <select value={f.crMin} onChange={(e) => setF({ crMin: e.target.value })}>
                   {CR_VALUES.map((c) => (
                     <option key={c}>{c}</option>
@@ -270,7 +284,7 @@ export function MonsterCatalogPage() {
                 </select>
               </label>
               <label className="field grow">
-                <span className="field-label">ND máximo</span>
+                <span className="field-label">{t('ND máximo')}</span>
                 <select value={f.crMax} onChange={(e) => setF({ crMax: e.target.value })}>
                   {CR_VALUES.map((c) => (
                     <option key={c}>{c}</option>
@@ -278,19 +292,21 @@ export function MonsterCatalogPage() {
                 </select>
               </label>
             </div>
-            <span className="field-label">Tipo</span>
+            <span className="field-label">{t('Tipo')}</span>
             <div className="chips">
               {Object.entries(MONSTER_TYPE_NAMES).map(([key, [name]]) => (
                 <button
                   key={key}
                   className={`chip ${f.types.includes(key) ? 'on' : ''}`}
-                  onClick={() => setF({ types: f.types.includes(key) ? f.types.filter((t) => t !== key) : [...f.types, key] })}
+                  onClick={() =>
+                    setF({ types: f.types.includes(key) ? f.types.filter((x) => x !== key) : [...f.types, key] })
+                  }
                 >
-                  {name}
+                  {t(name)}
                 </button>
               ))}
             </div>
-            <span className="field-label">Tamanho</span>
+            <span className="field-label">{t('Tamanho')}</span>
             <div className="chips">
               {SIZES.map((s) => (
                 <button
@@ -298,27 +314,27 @@ export function MonsterCatalogPage() {
                   className={`chip ${f.sizes.includes(s) ? 'on' : ''}`}
                   onClick={() => setF({ sizes: f.sizes.includes(s) ? f.sizes.filter((x) => x !== s) : [...f.sizes, s] })}
                 >
-                  {SIZE_NAMES[s]}
+                  {t(SIZE_NAMES[s])}
                 </button>
               ))}
             </div>
             <label className="field">
-              <span className="field-label">Ambiente</span>
+              <span className="field-label">{t('Ambiente')}</span>
               <select value={f.environment} onChange={(e) => setF({ environment: e.target.value })}>
-                <option value="">Qualquer</option>
+                <option value="">{t('Qualquer')}</option>
                 {Object.entries(ENVIRONMENT_NAMES)
                   .filter(([k]) => k !== 'any')
                   .map(([k, name]) => (
                     <option key={k} value={k}>
-                      {name}
+                      {t(name)}
                     </option>
                   ))}
               </select>
             </label>
             <label className="field">
-              <span className="field-label">Livro</span>
+              <span className="field-label">{t('Livro')}</span>
               <select value={f.source} onChange={(e) => setF({ source: e.target.value })}>
-                <option value="">Todos</option>
+                <option value="">{t('Todos')}</option>
                 {sources.map((s) => (
                   <option key={s} value={s}>
                     {index.books[s] ? `${index.books[s]} (${s})` : s}
@@ -328,15 +344,23 @@ export function MonsterCatalogPage() {
             </label>
             <label className="inline">
               <input type="checkbox" checked={f.legendary} onChange={(e) => setF({ legendary: e.target.checked })} />
-              Só lendários
+              {t('Só lendários')}
             </label>
             <label className="inline">
-              <input type="checkbox" checked={f.spellcaster} onChange={(e) => setF({ spellcaster: e.target.checked })} />
-              Só conjuradores
+              <input
+                type="checkbox"
+                checked={f.spellcaster}
+                onChange={(e) => setF({ spellcaster: e.target.checked })}
+              />
+              {t('Só conjuradores')}
             </label>
             <label className="inline">
-              <input type="checkbox" checked={f.hideSummons} onChange={(e) => setF({ hideSummons: e.target.checked })} />
-              Ocultar invocações de magias
+              <input
+                type="checkbox"
+                checked={f.hideSummons}
+                onChange={(e) => setF({ hideSummons: e.target.checked })}
+              />
+              {t('Ocultar invocações de magias')}
             </label>
           </details>
         </aside>
@@ -344,18 +368,21 @@ export function MonsterCatalogPage() {
         <section className="mcat-results">
           <div className="row wrap between mcat-toolbar">
             <span className="muted small">
-              {shown.length.toLocaleString('pt-BR')} monstros · seções por{' '}
-              <select value={grouping} onChange={(e) => setState((s) => ({ ...s, grouping: e.target.value as MonsterGrouping }))}>
+              {t('{n} monstros · seções por', { n: num(shown.length) })}{' '}
+              <select
+                value={grouping}
+                onChange={(e) => setState((s) => ({ ...s, grouping: e.target.value as MonsterGrouping }))}
+              >
                 {GROUPINGS.map(([g, label]) => (
                   <option key={g} value={g}>
-                    {label}
+                    {t(label)}
                   </option>
                 ))}
               </select>
             </span>
           </div>
 
-          {!shown.length && <div className="empty-state">Nenhum monstro com esses filtros.</div>}
+          {!shown.length && <div className="empty-state">{t('Nenhum monstro com esses filtros.')}</div>}
           {groups.map((g, i) => {
             const limit = open[g.key] ?? SECTION_PAGE;
             const keys = g.items.map(monsterKey);
@@ -363,7 +390,7 @@ export function MonsterCatalogPage() {
             return (
               <details key={g.key} className="card mcat-section" open={i === 0 || groups.length <= 6 || g.items.length <= 12}>
                 <summary>
-                  <h3>{g.title}</h3>
+                  <h3>{t(g.title)}</h3>
                   <span className="muted small">{g.items.length}</span>
                   <button
                     className="link"
@@ -372,7 +399,7 @@ export function MonsterCatalogPage() {
                       toggle(keys, !allOn);
                     }}
                   >
-                    {allOn ? 'desmarcar seção' : 'marcar seção'}
+                    {allOn ? t('desmarcar seção') : t('marcar seção')}
                   </button>
                 </summary>
                 <ul className="mcat-list">
@@ -382,9 +409,11 @@ export function MonsterCatalogPage() {
                       <li key={key} className={preview && monsterKey(preview) === key ? 'on' : ''}>
                         <input type="checkbox" checked={selected.has(key)} onChange={(e) => toggle([key], e.target.checked)} />
                         <button className="ghost grow" onClick={() => show(m)}>
-                          <strong>{m.name}</strong>
+                          <strong>{term(m.name, 'monster')}</strong>
                           <span className="muted small">
-                            {catalogSizeLabel(m)} {catalogTypeLabel(m)} · ND {m.cr}
+                            {m.sizes.map((s) => t(SIZE_NAMES[s])).join(` ${t('ou')} `)}{' '}
+                            {t(MONSTER_TYPE_NAMES[m.type]?.[0] ?? 'Outro')}
+                            {m.tags ? ` (${m.tags})` : ''} · {t('ND {cr}', { cr: m.cr })}
                           </span>
                         </button>
                         <span className="tags">
@@ -392,14 +421,21 @@ export function MonsterCatalogPage() {
                             {m.source}
                           </span>
                           {edition === '2014' && m.edition === '55' && <span className="tag">5.5</span>}
-                          {edition === '2014' && m.supersededLegacy && <span className="tag">Substituído</span>}
+                          {edition === '2014' && m.supersededLegacy && <span className="tag">{t('Substituído')}</span>}
                           {adjustable && m.edition !== '55' && (
-                            <span className="tag" title={m.reprintedAs ? `Versão 5.5: ${m.reprintedAs.replace('|', ', ')}` : 'Ajustado ao adicionar'}>
-                              {MONSTER_EDITIONS[m.edition]}
+                            <span
+                              className="tag"
+                              title={
+                                m.reprintedAs
+                                  ? t('Versão 5.5: {name}', { name: m.reprintedAs.replace('|', ', ') })
+                                  : t('Ajustado ao adicionar')
+                              }
+                            >
+                              {t(MONSTER_EDITIONS[m.edition])}
                             </span>
                           )}
-                          {m.legendary && <span className="tag">lendário</span>}
-                          {inBestiary.has(key) && <span className="tag ok">no bestiário</span>}
+                          {m.legendary && <span className="tag">{t('lendário')}</span>}
+                          {inBestiary.has(key) && <span className="tag ok">{t('no bestiário')}</span>}
                         </span>
                       </li>
                     );
@@ -407,7 +443,10 @@ export function MonsterCatalogPage() {
                 </ul>
                 {g.items.length > limit && (
                   <button className="link" onClick={() => setOpen({ ...open, [g.key]: limit + SECTION_PAGE * 3 })}>
-                    mostrar mais {Math.min(SECTION_PAGE * 3, g.items.length - limit)} de {g.items.length - limit}
+                    {t('mostrar mais {n} de {rest}', {
+                      n: Math.min(SECTION_PAGE * 3, g.items.length - limit),
+                      rest: g.items.length - limit,
+                    })}
                   </button>
                 )}
               </details>
@@ -419,14 +458,14 @@ export function MonsterCatalogPage() {
           {preview ? (
             <>
               <div className="row wrap between">
-                <span className="eyebrow">Prévia</span>
+                <span className="eyebrow">{t('Prévia')}</span>
                 <button className="primary" disabled={!!busy} onClick={() => add([preview])}>
-                  Adicionar ao bestiário
+                  {t('Adicionar ao bestiário')}
                 </button>
               </div>
               {preview.reprintedAs && (
                 <p className="callout small">
-                  Este monstro tem versão 5.5:{' '}
+                  {t('Este monstro tem versão 5.5:')}{' '}
                   <button
                     className="link"
                     onClick={() => {
@@ -434,42 +473,46 @@ export function MonsterCatalogPage() {
                       if (r) show(r);
                     }}
                   >
-                    {preview.reprintedAs.replace('|', ' (')})
+                    {term(preview.reprintedAs.split('|')[0], 'monster')} ({preview.reprintedAs.split('|')[1]})
                   </button>
                 </p>
               )}
-              {previewData ? <MonsterStatblock monster={previewData} /> : <p className="muted">Carregando ficha…</p>}
+              {previewData ? (
+                <MonsterStatblock monster={previewData} />
+              ) : (
+                <p className="muted">{t('Carregando ficha…')}</p>
+              )}
             </>
           ) : (
-            <div className="empty-state">Escolha um monstro para ver a ficha.</div>
+            <div className="empty-state">{t('Escolha um monstro para ver a ficha.')}</div>
           )}
         </aside>
       </div>
 
       <div className="mcat-actionbar">
         <span className="muted small">
-          {selected.size ? `${selected.size} selecionados` : 'Marque monstros para adicionar em lote'}
+          {selected.size ? t('{n} selecionados', { n: selected.size }) : t('Marque monstros para adicionar em lote')}
           {busy && ` · ${busy}`}
           {done && <span className="ok-text"> · {done}</span>}
           {error && <span className="error"> · {error}</span>}
         </span>
         {adjustable && (
-          <label className="inline" title="Monstros pré-5.5 de ND 5 a 16 ganham bônus em ataques, CDs e dano">
+          <label className="inline" title={t('Monstros pré-5.5 de ND 5 a 16 ganham bônus em ataques, CDs e dano')}>
             <input type="checkbox" checked={adjust} onChange={(e) => setAdjust(e.target.checked)} />
-            Ajustar pré-5.5
+            {t('Ajustar pré-5.5')}
           </label>
         )}
         <select value={campaignId} onChange={(e) => setCampaignId(e.target.value)}>
-          <option value="">Sem campanha</option>
+          <option value="">{t('Sem campanha')}</option>
           {campaigns.map((c) => (
             <option key={c.id} value={c.id}>
-              Campanha: {c.name}
+              {t('Campanha: {name}', { name: c.name })}
             </option>
           ))}
         </select>
-        {selected.size > 0 && <button onClick={() => setSelected(new Set())}>Limpar</button>}
+        {selected.size > 0 && <button onClick={() => setSelected(new Set())}>{t('Limpar')}</button>}
         <button className="primary" disabled={!selected.size || !!busy} onClick={() => add(selectedItems)}>
-          Adicionar {selected.size || ''} ao bestiário
+          {selected.size ? t('Adicionar {n} ao bestiário', { n: selected.size }) : t('Adicionar ao bestiário')}
         </button>
       </div>
     </>
