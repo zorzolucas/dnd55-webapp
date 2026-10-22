@@ -46,6 +46,7 @@ export interface CharacterDto {
   access: Access;
   shareToken: string | null;
   campaignIds: string[];
+  gm?: boolean; // quem pede é mestre de uma campanha da ficha (libera itens mágicos no Mercado)
   data: CharacterSheet;
   updatedAt: string;
 }

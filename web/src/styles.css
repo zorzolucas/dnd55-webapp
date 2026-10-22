@@ -592,3 +592,17 @@ input.full { width: 100%; margin-bottom: 8px; }
   .builder-title { flex-direction: column; align-items: flex-start; gap: 8px; }
   .content-filter { align-items: flex-start; }
 }
+
+/* ---- Mercado ---- */
+.market-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+.market-grid aside { position: sticky; top: 12px; }
+.market-grid aside label { display: block; margin-bottom: 8px; }
+.market-grid aside input { width: 100%; }
+@media (max-width: 900px) { .market-grid { grid-template-columns: 1fr; } .market-grid aside { position: static; } }
+.purse { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
+.purse .coin { border: 1px solid var(--line); background: var(--card-2); border-radius: 8px; padding: 4px 8px; font-size: 0.8rem; color: var(--muted); }
+.purse .coin b { color: var(--gold); font-family: var(--serif); }
+.market .choice .price { display: block; margin-top: 4px; color: var(--gold); font-weight: 600; }
+.market .choice .price.short { color: var(--danger); }
+.callout.ok { border-color: rgba(76, 175, 106, 0.4); color: var(--ok); background: transparent; display: flex; gap: 8px; align-items: center; }
+.buy-panel h3 { margin-top: 0; }

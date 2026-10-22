@@ -8,12 +8,14 @@ import { EncounterPage } from './pages/EncounterPage';
 import { HomePage } from './pages/HomePage';
 import { ImportMonstersPage } from './pages/ImportMonstersPage';
 import { LoginPage } from './pages/LoginPage';
+import { MarketPage } from './pages/MarketPage';
 import { MonsterPage } from './pages/MonsterPage';
 import { MonstersPage } from './pages/MonstersPage';
 import { SharedCharacterPage } from './pages/SharedCharacterPage';
 
 function crumb(path: string): string | null {
   if (path === '/personagens/novo') return 'Nova ficha';
+  if (path.endsWith('/mercado')) return 'Mercado';
   if (path.startsWith('/personagens/')) return 'Ficha';
   if (path === '/monstros') return 'Bestiário';
   if (path === '/monstros/importar') return 'Importar monstros';
@@ -63,6 +65,7 @@ export function App() {
               <Route path="/" element={<HomePage />} />
               <Route path="/personagens/novo" element={<CreateCharacterPage />} />
               <Route path="/personagens/:id" element={<CharacterPage />} />
+              <Route path="/personagens/:id/mercado" element={<MarketPage />} />
               <Route path="/campanhas/:id" element={<CampaignPage />} />
               <Route path="/combates/:id" element={<EncounterPage />} />
               <Route path="/monstros" element={<MonstersPage />} />

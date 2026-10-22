@@ -10,3 +10,4 @@ export * from './catalogSheet';
 export * from './skillChoice';
 export * from './prerequisites';
 export * from './multiclass';
+export * from './market';

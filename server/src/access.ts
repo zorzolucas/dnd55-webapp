@@ -19,6 +19,18 @@ export async function characterAccess(db: Db, characterId: string, userId: strin
   return null;
 }
 
+// Mestre de alguma campanha onde a ficha está (mesmo sendo o dono dela).
+export async function isCharacterGm(db: Db, characterId: string, userId: string): Promise<boolean> {
+  const row = await db.get(
+    `SELECT 1 FROM campaign_characters cc
+     JOIN campaign_members m ON m.campaign_id = cc.campaign_id
+     WHERE cc.character_id = ? AND m.user_id = ? AND m.role = 'gm'`,
+    characterId,
+    userId,
+  );
+  return !!row;
+}
+
 export async function campaignRole(db: Db, campaignId: string, userId: string): Promise<'gm' | 'player' | null> {
   const row = await db.get<{ role: 'gm' | 'player' }>(
     'SELECT role FROM campaign_members WHERE campaign_id = ? AND user_id = ?',
