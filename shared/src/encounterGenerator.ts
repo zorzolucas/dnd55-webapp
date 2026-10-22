@@ -1,4 +1,4 @@
-import { encounterDifficulty, type Difficulty, type EncounterDifficulty } from './encounter';
+import { DIFFICULTY_LEVELS, encounterDifficulty, type DifficultyLevel, type EncounterDifficulty } from './encounter';
 import { crToNumber, crXp } from './monster';
 
 // Gerador de encontros pelo orçamento de XP do Dungeon Master's Guide 2024:
@@ -17,7 +17,7 @@ export interface MonsterCandidate {
   is55?: boolean;
 }
 
-export type GeneratorDifficulty = Exclude<Difficulty, 'trivial' | 'deadly'>;
+export type GeneratorDifficulty = DifficultyLevel;
 
 // Formato do encontro: um chefe sozinho, chefe com capangas, grupo misto ou horda.
 export const ENCOUNTER_SHAPES = {
@@ -105,12 +105,12 @@ export interface GeneratorOutput {
   message?: string; // por que não deu (ou não deu exatamente)
 }
 
-const ORDER: GeneratorDifficulty[] = ['low', 'moderate', 'high'];
 
 // ND máximo padrão: monstros muito acima do grupo derrubam um personagem num turno.
 export function defaultMaxCr(levels: number[], difficulty: GeneratorDifficulty): number {
   const avg = levels.reduce((a, b) => a + b, 0) / Math.max(1, levels.length);
-  return Math.max(1, Math.round(avg) + ORDER.indexOf(difficulty));
+  // Fácil: nível − 1; Baixa: nível; Moderada: +1 ... Épica: +4.
+  return Math.max(1, Math.round(avg) + DIFFICULTY_LEVELS.indexOf(difficulty) - 1);
 }
 
 export function filterCandidates(pool: MonsterCandidate[], o: GeneratorOptions): MonsterCandidate[] {
@@ -199,7 +199,8 @@ export function generateEncounters(
   const budget = encounterDifficulty(o.levels, []).budget;
   const target = budget[o.difficulty];
   // Abaixo disso o encontro cai para a dificuldade anterior.
-  const floor = o.difficulty === 'low' ? target / 2 : budget[ORDER[ORDER.indexOf(o.difficulty) - 1]];
+  const i = DIFFICULTY_LEVELS.indexOf(o.difficulty);
+  const floor = i === 0 ? target / 2 : budget[DIFFICULTY_LEVELS[i - 1]];
 
   const required = (o.required ?? [])
     .map((id) => candidates.find((m) => m.id === id))

@@ -3,7 +3,9 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   CREATURE_TYPES,
   CR_VALUES,
+  DIFFICULTY_HINT,
   DIFFICULTY_LABEL,
+  DIFFICULTY_LEVELS,
   ENCOUNTER_SHAPES,
   crXp,
   defaultMaxCr,
@@ -27,7 +29,6 @@ interface PartyRow {
   level: number;
 }
 
-const DIFFICULTIES: GeneratorDifficulty[] = ['low', 'moderate', 'high'];
 const fmt = (n: number) => n.toLocaleString('pt-BR');
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.trunc(n) || lo));
 
@@ -189,13 +190,14 @@ export function EncounterGeneratorPage() {
 
             <h2>Dificuldade</h2>
             <div className="difficulty-pick">
-              {DIFFICULTIES.map((d) => (
-                <button key={d} className={`pill ${difficulty === d ? 'on' : ''}`} onClick={() => setDifficulty(d)}>
+              {DIFFICULTY_LEVELS.map((d) => (
+                <button key={d} className={`pill ${difficulty === d ? 'on' : ''}`} title={DIFFICULTY_HINT[d]} onClick={() => setDifficulty(d)}>
                   <strong>{DIFFICULTY_LABEL[d]}</strong>
                   <span>até {fmt(budget[d])} XP</span>
                 </button>
               ))}
             </div>
+            <p className="muted small">{DIFFICULTY_HINT[difficulty]}</p>
           </section>
 
           <section className="card">

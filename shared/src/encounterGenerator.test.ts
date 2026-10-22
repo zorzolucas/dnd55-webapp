@@ -50,6 +50,19 @@ describe('gerador de encontros', () => {
     expect(out.options.every((o) => o.monsters.every((x) => x.monster.type.startsWith('Gigante')))).toBe(true);
   });
 
+  it('gera nas dificuldades além do DMG', () => {
+    const out = generateEncounters(POOL, { levels: [3, 3, 3, 3], difficulty: 'deadly', shape: 'any', maxMonsters: 10 }, 3, seeded(11));
+    for (const o of out.options) {
+      expect(o.target).toBe(2400);
+      expect(o.result.xp).toBeGreaterThan(1600);
+      expect(o.result.xp).toBeLessThanOrEqual(2400);
+      expect(o.result.difficulty).toBe('deadly');
+    }
+    const easy = generateEncounters(POOL, { levels: [3, 3, 3, 3], difficulty: 'easy', shape: 'any', maxMonsters: 10 }, 3, seeded(2));
+    expect(easy.options[0].result.difficulty).toBe('easy');
+    expect(defaultMaxCr([3, 3, 3, 3], 'extreme')).toBe(7);
+  });
+
   it('usa os monstros escolhidos e decide as quantidades', () => {
     const out = generateEncounters(POOL, { levels: [2, 2, 2, 2], difficulty: 'high', shape: 'any', maxMonsters: 10, required: ['Goblin', 'Bugbear'] }, 3, seeded(5));
     const best = out.options[0];

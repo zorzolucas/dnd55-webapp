@@ -555,9 +555,9 @@ input.full { width: 100%; margin-bottom: 8px; }
 .pick-list button.on { border-color: var(--accent); background: var(--accent-soft); }
 .pick-list strong { font-family: var(--serif); }
 .difficulty { margin: 4px 0 6px; }
-.badge.diff-low, .badge.diff-trivial { color: var(--ok); border-color: rgba(76, 175, 106, 0.4); }
+.badge.diff-low, .badge.diff-easy, .badge.diff-trivial { color: var(--ok); border-color: rgba(76, 175, 106, 0.4); }
 .badge.diff-moderate { color: var(--gold); border-color: rgba(230, 200, 122, 0.4); }
-.badge.diff-high, .badge.diff-deadly { color: var(--danger); border-color: rgba(226, 85, 63, 0.4); }
+.badge.diff-high, .badge.diff-deadly, .badge.diff-extreme { color: var(--danger); border-color: rgba(226, 85, 63, 0.4); }
 .new-encounter { margin: 4px 0 6px; }
 .new-encounter input { min-width: 0; }
 
@@ -621,6 +621,7 @@ input.full { width: 100%; margin-bottom: 8px; }
 .difficulty-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .difficulty-pick .pill { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; border-radius: 10px; }
 .difficulty-pick .pill span { font-size: 0.75rem; opacity: 0.8; }
+.badge.diff-extreme { background: rgba(226, 85, 63, 0.12); }
 .generator-layout > div > .card > .field-label { display: block; margin: 8px 0 6px; }
 .generated .budget-bar { margin: 8px 0 10px; max-width: none; }
 .generated-list { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
