@@ -42,6 +42,33 @@ maestria em armas, truques e magias da lista da classe até o círculo disponív
 magias sempre preparadas da subclasse, espaços de magia, equipamento inicial (A/B/C),
 ataques e CA. Detalhes em [arquitetura.md](arquitetura.md).
 
+### Perícias
+
+Cada fonte tem a sua área, com o seu limite: antecedente (fixas, travadas), espécie
+(fixa ou à escolha), classe (N da lista) e, na multiclasse, a perícia que Bardo,
+Patrulheiro e Ladino dão. Uma perícia que já veio de uma área não pode ser escolhida
+de novo em outra; se duas fontes dão a mesma perícia fixa, a repetida vira uma
+escolha livre. Com a **customização completa** (regra opcional do mestre) o total de
+perícias continua o mesmo, mas qualquer uma pode ser escolhida, sem travas.
+
+### Talentos, opções de classe e magias
+
+Só aparecem as opções cujos pré-requisitos o personagem já cumpre: nível de
+personagem, nível na classe (contando cada classe da multiclasse à parte),
+subclasse, atributos, espécie, talentos e invocações já escolhidos (ex.: Thirsting
+Blade só com Pact of the Blade e Bruxo 5), truque da classe e treinamento em
+armadura. Uma escolha que deixa de valer sai sozinha. Só um talento de categoria
+exclusiva (marcas de dragão); talento não repetível já escolhido fica bloqueado. Cada
+truque, magia, invocação e talento tem o botão ⓘ com a descrição.
+
+### Multiclasse
+
+Na etapa Classe dá para somar outras classes, cada uma com nível e subclasse (nível de
+personagem até 20). O assistente avisa quando falta 13 no atributo principal, soma as
+proficiências de multiclasse (armaduras, armas, ferramentas e a perícia), as
+características e escolhas de cada classe no nível dela, as listas de magia de cada
+conjurador e os espaços pela tabela de conjurador multiclasse (Magia de Pacto à parte).
+
 ---
 
 ## Texto original

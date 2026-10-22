@@ -13,6 +13,7 @@ import type {
 import { catalogKey } from './catalog5etools';
 import type { CharacterSheet } from './character';
 import { CLASSES, type Ability } from './data';
+import { multiclassSlots } from './multiclass';
 import { abilityModifier } from './rules';
 
 // Aplica as escolhas feitas com o catálogo do 5etools numa ficha já montada pelo
@@ -23,6 +24,8 @@ export interface CatalogChoices {
   detail?: CatalogClassDetail;
   subclass?: CatalogSubclass;
   level: number;
+  // Multiclasse: as outras classes, cada uma com o seu nível.
+  extraClasses?: { cls: CatalogClass; detail?: CatalogClassDetail; subclass?: CatalogSubclass; level: number }[];
   species?: CatalogSpecies;
   background?: CatalogBackground;
   originFeat?: CatalogFeat;
@@ -147,13 +150,16 @@ export function applyCatalogChoices(sheet: CharacterSheet, c: CatalogChoices): C
   }
 
   // Características repetidas (ex.: Aumento de Atributo nos níveis 4, 8, 12) entram uma vez.
-  const seen = new Set<string>();
-  const once = (name: string) => !seen.has(name) && !!seen.add(name);
-  for (const f of c.detail?.features ?? [])
-    if (f.level <= c.level && once(f.name)) add(f.name, `${CLASSES[c.cls.classId].name} ${f.level}`, f.text);
-  const sub = c.subclass && c.detail?.subclasses[catalogKey(c.subclass)];
-  if (c.subclass && sub)
-    for (const f of sub.features) if (f.level <= c.level && once(`sub:${f.name}`)) add(f.name, `${c.subclass.name} ${f.level}`, f.text);
+  const classes = [{ cls: c.cls, detail: c.detail, subclass: c.subclass, level: c.level }, ...(c.extraClasses ?? [])];
+  for (const k of classes) {
+    const seen = new Set<string>();
+    const once = (name: string) => !seen.has(name) && !!seen.add(name);
+    for (const f of k.detail?.features ?? [])
+      if (f.level <= k.level && once(f.name)) add(f.name, `${CLASSES[k.cls.classId].name} ${f.level}`, f.text);
+    const sub = k.subclass && k.detail?.subclasses[catalogKey(k.subclass)];
+    if (k.subclass && sub)
+      for (const f of sub.features) if (f.level <= k.level && once(`sub:${f.name}`)) add(f.name, `${k.subclass.name} ${f.level}`, f.text);
+  }
 
   for (const { pick, feat } of c.feats) add(feat.name, pick, feat.text);
   for (const { pick, feature } of c.optional) add(feature.name, pick, feature.text);
@@ -163,6 +169,17 @@ export function applyCatalogChoices(sheet: CharacterSheet, c: CatalogChoices): C
   if (sc) {
     out.spellcasting.slots = sc.slots.map((max) => ({ max, used: 0 }));
     if (sc.ability && !c.cls.spellcasting?.progression) out.spellcasting.ability = sc.ability;
+  }
+  if (c.extraClasses?.length) {
+    // Espaços pela tabela do conjurador multiclasse; Magia de Pacto soma à parte.
+    const slots = multiclassSlots(classes);
+    for (const k of classes) {
+      const pact = k.cls.spellcasting?.pact?.[Math.min(20, k.level) - 1];
+      if (pact && pact.level >= 1) slots[pact.level - 1] += pact.slots;
+    }
+    out.spellcasting.slots = slots.map((max) => ({ max, used: 0 }));
+    if (!out.spellcasting.ability)
+      out.spellcasting.ability = classes.map((k) => catalogSpellcasting(k.cls, k.subclass, k.level)?.ability).find(Boolean);
   }
   const spells = [
     ...c.alwaysPrepared.map((s) => spellToSheet(s, 'Sempre preparada')),

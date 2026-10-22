@@ -212,6 +212,12 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; margin: 0 14p
 .skill-toggle { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; background: var(--card); border-color: var(--line); padding: 10px 12px; }
 .skill-toggle.on { border-color: var(--accent); background: var(--accent-soft); }
 .skill-toggle .abbr { font-size: 0.7rem; color: var(--muted); letter-spacing: 0.08em; }
+.skill-toggle.locked:disabled { opacity: 1; }
+.skill-toggle.taken:disabled { cursor: not-allowed; }
+.check-row { display: flex; flex-direction: row; align-items: center; gap: 8px; text-align: left; margin: 4px 0 8px; }
+.check-row input { width: auto; margin: 0; }
+.skill-area { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px 2px; margin: 12px 0; }
+.skill-area > .row { margin-bottom: 4px; }
 .callout { border: 1px solid rgba(230, 200, 122, 0.35); background: var(--warn-bg); color: var(--gold); padding: 12px 14px; border-radius: 10px; margin: 12px 0; font-size: 0.88rem; }
 .empty-state { border: 1px dashed var(--line-strong); border-radius: 10px; padding: 28px; text-align: center; color: var(--muted); }
 
@@ -564,6 +570,13 @@ input.full { width: 100%; margin-bottom: 8px; }
 .catalog-list .choice-grid { max-height: 420px; overflow-y: auto; padding: 2px; }
 .catalog-detail { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 8px 0 16px; background: var(--card); }
 .catalog-detail h3 { margin: 0 0 4px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.choice-wrap { position: relative; display: flex; }
+.choice-wrap > .choice { flex: 1; padding-right: 34px; }
+.choice-wrap > .info { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; padding: 0; border-radius: 50%; font-size: 0.9rem; line-height: 1; color: var(--muted); background: var(--card-2); }
+.choice-wrap.open > .info { color: var(--accent); border-color: var(--accent); }
+.choice-details { grid-column: 1 / -1; white-space: pre-wrap; font-size: 0.85rem; line-height: 1.5; color: var(--muted); background: var(--card-2); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.multi-row { display: grid; grid-template-columns: minmax(160px, 1fr) auto minmax(160px, 1fr) auto; gap: 10px; align-items: end; margin-bottom: 10px; }
+@media (max-width: 640px) { .multi-row { grid-template-columns: 1fr auto; } }
 .rules-text { border-bottom: 1px solid var(--line); padding: 6px 0; }
 .rules-text summary { cursor: pointer; font-weight: 600; }
 .rules-text .body { white-space: pre-wrap; color: var(--muted); font-size: 0.85rem; margin-top: 6px; line-height: 1.5; }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { CatalogClass, CatalogClassDetail, CatalogItem, CatalogSpell, CharacterCatalog } from '@dnd55/shared';
+import { catalogKey, type CatalogClass, type CatalogClassDetail, type CatalogItem, type CatalogSpell, type CharacterCatalog } from '@dnd55/shared';
 import { api } from './api';
 
 // Catálogo de criação de personagem do 5etools (opcional). Cada parte é pedida
@@ -37,10 +37,33 @@ function useLoad<T>(path: string | null): { data: T | null; error: string } {
 
 export const useCharacterCatalog = () => useLoad<CharacterCatalog>('/catalog/character');
 
-export const useClassDetail = (cls: CatalogClass | null | undefined) =>
-  useLoad<CatalogClassDetail>(
-    cls ? `/catalog/character/class/${encodeURIComponent(cls.source)}/${encodeURIComponent(cls.name)}` : null,
-  );
+const classPath = (cls: CatalogClass) =>
+  `/catalog/character/class/${encodeURIComponent(cls.source)}/${encodeURIComponent(cls.name)}`;
+
+export const useClassDetail = (cls: CatalogClass | null | undefined) => useLoad<CatalogClassDetail>(cls ? classPath(cls) : null);
+
+// Detalhes de várias classes (multiclasse), por catalogKey.
+export function useClassDetails(classes: CatalogClass[]): Record<string, CatalogClassDetail> {
+  const paths = classes.map(classPath).join('\n');
+  const [state, setState] = useState<{ paths: string; data: Record<string, CatalogClassDetail> }>({ paths: '', data: {} });
+  useEffect(() => {
+    if (!paths) return;
+    let alive = true;
+    const list = paths.split('\n');
+    Promise.all(list.map((p) => load<CatalogClassDetail>(p).catch(() => null))).then((ds) => {
+      if (!alive) return;
+      const data: Record<string, CatalogClassDetail> = {};
+      ds.forEach((d, i) => d && (data[list[i]] = d));
+      setState({ paths, data });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [paths]);
+  const out: Record<string, CatalogClassDetail> = {};
+  if (state.paths === paths) for (const c of classes) if (state.data[classPath(c)]) out[catalogKey(c)] = state.data[classPath(c)];
+  return out;
+}
 
 export const useSpellCatalog = (enabled: boolean) => useLoad<CatalogSpell[]>(enabled ? '/catalog/character/spells' : null);
 export const useItemCatalog = (enabled: boolean) => useLoad<CatalogItem[]>(enabled ? '/catalog/character/items' : null);

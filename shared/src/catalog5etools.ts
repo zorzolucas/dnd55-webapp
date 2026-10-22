@@ -1,4 +1,6 @@
-import { ABILITIES, ABILITY_ABBR, CLASSES, SKILLS, type Ability, type ClassId, type Skill } from './data';
+import { ABILITIES, ABILITY_ABBR, CLASSES, SKILLS, SKILL_KEYS, type Ability, type ClassId, type Skill } from './data';
+import type { CatalogRequirement } from './prerequisites';
+import type { SkillChoice } from './skillChoice';
 import { entriesToText, stripTags, type EntryHook } from './import5etools';
 
 // Catálogo de criação de personagem montado a partir dos dados do 5etools
@@ -106,7 +108,7 @@ export interface CatalogClass extends CatalogOrigin {
   hitDie: number;
   saves: Ability[];
   primary: string;
-  skillChoices: { from: Skill[]; count: number };
+  skillChoices: SkillChoice;
   weapons: string;
   tools: string;
   armor: { light: boolean; medium: boolean; heavy: boolean; shields: boolean };
@@ -144,6 +146,7 @@ export interface CatalogSpecies extends CatalogOrigin {
   abilityText: string; // bônus pré-5.5, só informativo
   skills: Skill[];
   skillText: string;
+  skillChoice?: SkillChoice; // perícias à escolha
   languages: string;
   traits: CatalogTrait[];
 }
@@ -154,6 +157,7 @@ export interface CatalogBackground extends CatalogOrigin {
   featRef?: { name: string; source: string };
   skills: Skill[];
   skillText: string;
+  skillChoice?: SkillChoice; // perícias à escolha
   tools: string;
   languages: string;
   equipment: EquipmentOption[][];
@@ -163,6 +167,8 @@ export interface CatalogBackground extends CatalogOrigin {
 export interface CatalogFeat extends CatalogOrigin {
   category: string; // O origem, G geral, FS estilo de luta, EB dádiva épica, "" pré-5.5
   prerequisite: string;
+  requires: CatalogRequirement[];
+  exclusiveCategories: string[]; // só um talento destas categorias (ex.: marcas de dragão)
   repeatable: boolean;
   text: string;
 }
@@ -170,6 +176,7 @@ export interface CatalogFeat extends CatalogOrigin {
 export interface CatalogOptionalFeature extends CatalogOrigin {
   types: string[];
   prerequisite: string;
+  requires: CatalogRequirement[];
   text: string;
 }
 
@@ -370,19 +377,68 @@ const TOOL_ANY = {
   any: 'ferramenta(s)',
 };
 
-function skillsFrom(list: Json): { skills: Skill[]; text: string } {
+function skillsFrom(list: Json): { skills: Skill[]; text: string; choice?: SkillChoice } {
   const skills: Skill[] = [];
   const choices: string[] = [];
+  let choice: SkillChoice | undefined;
   for (const p of asArray(list).slice(0, 1)) {
     for (const [k, v] of Object.entries<Json>(p ?? {})) {
       if (k === 'choose') {
+        const keys = asArray(v?.from).map((s) => toSkill(String(s))).filter(Boolean);
         const from = asArray(v?.from).map((s) => SKILLS[toSkill(String(s))]?.name ?? s);
         choices.push(`${v?.count ?? 1} entre ${from.join(', ')}`);
-      } else if (k === 'any') choices.push(`${v} perícia(s) à escolha`);
-      else if (v === true && toSkill(k)) skills.push(toSkill(k));
+        choice = { from: unique([...(choice?.from ?? []), ...keys]), count: (choice?.count ?? 0) + (Number(v?.count) || 1) };
+      } else if (k === 'any') {
+        choices.push(`${v} perícia(s) à escolha`);
+        choice = { from: [...SKILL_KEYS], count: (choice?.count ?? 0) + (Number(v) || 1) };
+      } else if (v === true && toSkill(k)) skills.push(toSkill(k));
     }
   }
-  return { skills, text: choices.join('; ') };
+  return { skills, text: choices.join('; '), choice };
+}
+
+// "thirsting blade|xphb", "initiate of high sorcery|dsotdq|initiate of high sorcery (nuitari)",
+// "eldritch blast#c" ou { choose: "level=0|class=Warlock", entrySummary: "…" }.
+function refName(r: Json): string {
+  if (r && typeof r === 'object') return stripTags(String(r.entrySummary ?? r.entry ?? ''));
+  const parts = String(r ?? '').split('|');
+  return (parts[2] || parts[0]).split('#')[0].trim();
+}
+
+// Pré-requisitos em forma que dá para conferir: a lista são alternativas ("ou") e
+// cada item exige tudo o que tem. O que não dá para conferir (campanha, item,
+// "outro") não bloqueia.
+function requirementsOf(pre: Json): CatalogRequirement[] {
+  return asArray(pre).map((p: Json) => {
+    const r: CatalogRequirement = {};
+    for (const [k, v] of Object.entries<Json>(p ?? {})) {
+      if (k === 'level') {
+        if (typeof v === 'number') r.level = v;
+        else if (v?.class?.name) {
+          r.classLevel = { name: lc(v.class.name), level: Number(v.level) || 1 };
+          if (v.subclass?.name) r.subclass = lc(v.subclass.name);
+        } else r.level = Number(v?.level) || undefined;
+      } else if (k === 'ability') r.abilities = asArray(v).filter((a: Json) => a && typeof a === 'object');
+      else if (k === 'race') r.species = asArray(v).map((x: Json) => lc(x?.name ?? x));
+      else if (k === 'feat') r.feats = asArray(v).map((x: Json) => lc(String(x).split('|')[0]));
+      else if (k === 'feature') r.features = asArray(v).map((x: Json) => lc(refName(x)));
+      else if (k === 'optionalfeature') r.optionalFeatures = asArray(v).map((x: Json) => lc(String(x).split('|')[0]));
+      else if (k === 'pact') r.optionalFeatures = [...(r.optionalFeatures ?? []), `pact of the ${lc(v)}`];
+      else if (k.startsWith('spellcasting')) r.spellcasting = true;
+      else if (k === 'proficiency')
+        r.armor = asArray(v)
+          .map((x: Json) => x?.armor)
+          .filter((a: Json) => ['light', 'medium', 'heavy', 'shield'].includes(a));
+      else if (k === 'spell')
+        for (const x of asArray(v)) {
+          if (x && typeof x === 'object') {
+            const cls = /class=([^|]+)/.exec(String(x.choose ?? ''))?.[1];
+            if (cls && /level=0/.test(String(x.choose))) r.cantripOf = lc(cls);
+          } else r.spells = [...(r.spells ?? []), lc(String(x).split('|')[0].split('#')[0])];
+        }
+    }
+    return r;
+  });
 }
 
 function prerequisiteText(pre: Json): string {
@@ -404,7 +460,9 @@ function prerequisiteText(pre: Json): string {
             case 'feature':
             case 'optionalfeature':
             case 'spell':
-              return asArray(v).map((s: Json) => titleCase(String(s).split('|').pop()!.split('#')[0])).join(', ');
+              return asArray(v).map(refName).filter(Boolean).map(titleCase).join(', ');
+            case 'pact':
+              return `Pact of the ${titleCase(String(v))}`;
             case 'spellcasting':
             case 'spellcasting2020':
             case 'spellcastingFeature':
@@ -926,6 +984,7 @@ function buildSpecies(file: Json, published: Published): CatalogSpecies[] {
         abilityText: abilityText(r.ability),
         skills: sk.skills,
         skillText: sk.text,
+        skillChoice: sk.choice,
         languages: proficiencyText(r.languageProficiencies, LANGUAGE_ANY),
         traits: traitsOf(r.entries),
       };
@@ -967,6 +1026,7 @@ function buildBackgrounds(file: Json, published: Published, idx: ItemIndex): Cat
         ...featChoice(b.feats),
         skills: sk.skills,
         skillText: sk.text,
+        skillChoice: sk.choice,
         tools: proficiencyText(b.toolProficiencies, TOOL_ANY),
         languages: proficiencyText(b.languageProficiencies, LANGUAGE_ANY),
         equipment: equipmentGroups(b.startingEquipment, idx),
@@ -985,6 +1045,8 @@ function buildFeats(file: Json, published: Published): CatalogFeat[] {
       ...origin(f, published),
       category: asArray(f.category)[0] ?? '',
       prerequisite: prerequisiteText(f.prerequisite),
+      requires: requirementsOf(f.prerequisite),
+      exclusiveCategories: asArray(asArray(f.prerequisite).find((p: Json) => p?.exclusiveFeatCategory)?.exclusiveFeatCategory),
       repeatable: !!f.repeatable,
       text: text(f.entries),
     }))
@@ -998,6 +1060,7 @@ function buildOptionalFeatures(file: Json, published: Published): CatalogOptiona
       ...origin(f, published),
       types: asArray(f.featureType),
       prerequisite: prerequisiteText(f.prerequisite),
+      requires: requirementsOf(f.prerequisite),
       text: text(f.entries),
     }))
     .sort((a, b) => a.name.localeCompare(b.name));

@@ -5,9 +5,12 @@ import {
   buildSpellCatalog,
   catalogSpellcasting,
   contentVisible,
+  meetsRequirements,
+  multiclassSlots,
   newCharacterSheet,
   resolveCopies,
   type CharacterCatalogFiles,
+  type RequirementContext,
 } from './index';
 
 // Amostras mínimas no formato do 5etools (textos inventados para o teste).
@@ -132,7 +135,30 @@ const files: CharacterCatalogFiles = {
       { name: 'Great Weapon Master', source: 'XPHB', category: 'G', prerequisite: [{ level: 4, ability: [{ str: 13 }] }], entries: ['Hit hard.'] },
     ],
   },
-  optionalFeatures: { optionalfeature: [] },
+  optionalFeatures: {
+    optionalfeature: [
+      { name: 'Pact of the Blade', source: 'XPHB', featureType: ['EI'], entries: ['Blade.'] },
+      {
+        name: 'Agonizing Blast',
+        source: 'XPHB',
+        featureType: ['EI'],
+        prerequisite: [
+          {
+            spell: [{ choose: 'level=0|class=Warlock', entry: 'a Warlock Cantrip That Deals Damage', entrySummary: 'Warlock Cantrip That Deals Damage' }],
+            level: { level: 2, class: { name: 'Warlock', source: 'XPHB' } },
+          },
+        ],
+        entries: ['Boom.'],
+      },
+      {
+        name: 'Thirsting Blade',
+        source: 'XPHB',
+        featureType: ['EI'],
+        prerequisite: [{ level: { level: 5, class: { name: 'Warlock', source: 'XPHB' } }, optionalfeature: ['pact of the blade|xphb'] }],
+        entries: ['Two attacks.'],
+      },
+    ],
+  },
   items: { item: [] },
   itemsBase: {
     baseitem: [
@@ -224,6 +250,43 @@ describe('catálogo de criação do 5etools', () => {
     });
     expect(catalog.feats.find((f) => f.name === 'Great Weapon Master')!.prerequisite).toBe('Nível 4+, FOR 13+');
     expect(catalog.books.TCE).toBe("Tasha's Cauldron of Everything");
+  });
+
+  it('pré-requisitos em texto legível e conferíveis', () => {
+    const opt = (n: string) => catalog.optionalFeatures.find((o) => o.name === n)!;
+    expect(opt('Agonizing Blast').prerequisite).toBe('Warlock Cantrip That Deals Damage, Warlock 2+');
+    expect(opt('Thirsting Blade').prerequisite).toBe('Warlock 5+, Pact Of The Blade');
+    const ctx: RequirementContext = {
+      level: 5,
+      classLevels: { warlock: 3, fighter: 2 },
+      subclasses: [],
+      species: 'human',
+      feats: [],
+      features: [],
+      optionalFeatures: ['pact of the blade'],
+      spells: [],
+      cantripClasses: ['warlock'],
+      spellcaster: true,
+      armor: [],
+    };
+    // Nível 5 de personagem, mas só 3 de Bruxo: Thirsting Blade (Bruxo 5) fica de fora.
+    expect(meetsRequirements(opt('Thirsting Blade').requires, ctx)).toBe(false);
+    expect(meetsRequirements(opt('Thirsting Blade').requires, { ...ctx, classLevels: { warlock: 5 } })).toBe(true);
+    expect(meetsRequirements(opt('Thirsting Blade').requires, { ...ctx, classLevels: { warlock: 5 }, optionalFeatures: [] })).toBe(false);
+    expect(meetsRequirements(opt('Agonizing Blast').requires, ctx)).toBe(true);
+    expect(meetsRequirements(opt('Agonizing Blast').requires, { ...ctx, cantripClasses: [] })).toBe(false);
+    const gwm = catalog.feats.find((f) => f.name === 'Great Weapon Master')!;
+    expect(meetsRequirements(gwm.requires, { ...ctx, level: 3 })).toBe(false);
+    expect(meetsRequirements(gwm.requires, { ...ctx, abilities: { str: 12, dex: 10, con: 10, int: 10, wis: 10, cha: 10 } })).toBe(false);
+    expect(meetsRequirements(gwm.requires, ctx)).toBe(true);
+  });
+
+  it('espaços de magia de multiclasse', () => {
+    const caster = (progression: string) => ({ ...fighter, spellcasting: { progression } });
+    // Mago 3 + Paladino 3 (meio, arredonda para cima) = conjurador 5.
+    expect(multiclassSlots([{ cls: caster('full'), level: 3 }, { cls: caster('1/2'), level: 3 }]).slice(0, 4)).toEqual([4, 3, 2, 0]);
+    // Guerreiro 4 (Cavaleiro Arcano, 1/3) + Bruxo 2 (pacto fica de fora) = conjurador 1.
+    expect(multiclassSlots([{ cls: fighter, subclass: { ...fighter.subclasses[0], spellcasting: { progression: '1/3' } }, level: 4 }, { cls: caster('pact'), level: 2 }])[0]).toBe(2);
   });
 
   it('aplica as escolhas na ficha: características, talentos, equipamento, ataques e CA', () => {
