@@ -1,5 +1,6 @@
 import type { CatalogItem } from './catalog5etools';
-import { attackAbility, itemToEquipment } from './catalogSheet';
+import { itemGearFields, itemToEquipment } from './catalogSheet';
+import { attackForItem, weaponAttack } from './equipment';
 import type { CharacterSheet } from './character';
 
 // Mercado: compra de itens com as moedas da ficha. Preços em peças de cobre (PC),
@@ -91,41 +92,22 @@ export function addToInventory(
   if (!currency) return null;
   const out: CharacterSheet = { ...sheet, currency };
   const same = sheet.inventory.find((x) => x.name === item.name && x.notes === item.notes);
-  out.inventory = same
-    ? sheet.inventory.map((x) => (x === same ? { ...x, quantity: x.quantity + item.quantity } : x))
-    : [
-        ...sheet.inventory,
-        {
-          id: uid(),
-          name: item.name.slice(0, 80),
-          quantity: item.quantity,
-          weight: item.weight,
-          equipped: false,
-          attuned: false,
-          notes: item.notes.slice(0, 500),
-        },
-      ];
-  const w = catalogItem?.weapon;
-  if (w && !sheet.attacks.some((a) => a.name === item.name)) {
-    const profs = sheet.weaponProficiencies.toLowerCase();
-    out.attacks = [
-      ...sheet.attacks,
-      {
+  const gear = catalogItem ? itemGearFields(catalogItem) : {};
+  const added = same
+    ? { ...same, quantity: same.quantity + item.quantity }
+    : {
         id: uid(),
         name: item.name.slice(0, 80),
-        ability: attackAbility(sheet, w),
-        proficient:
-          w.category === 'martial'
-            ? /marcia|martial/.test(profs) || profs.includes(item.name.toLowerCase())
-            : true,
-        bonus: 0,
-        damage: w.damage.slice(0, 40),
-        damageType: w.damageType.slice(0, 30),
-        mastery: sheet.weaponMasteries.includes(item.name) ? w.mastery.slice(0, 30) : '',
-        notes: w.properties.join(', ').slice(0, 200),
-      },
-    ];
-  }
+        quantity: item.quantity,
+        weight: item.weight,
+        equipped: false,
+        attuned: false,
+        notes: item.notes.slice(0, 500),
+        ...gear,
+      };
+  out.inventory = same ? sheet.inventory.map((x) => (x === same ? added : x)) : [...sheet.inventory, added];
+  // A arma comprada já aparece nos ataques (guardada até ser equipada).
+  if (gear.weapon && !attackForItem(sheet, added)) out.attacks = [...sheet.attacks, weaponAttack(sheet, added, gear.weapon)];
   return out;
 }
 

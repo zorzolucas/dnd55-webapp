@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { CharacterSheet } from './character';
 import { CONDITIONS, CONDITION_KEYS, type Condition, type Edition } from './data';
+import { deriveStats } from './rules';
 
 // Encontro (combate) como documento JSON versionado, guardado por campanha.
 // A ordem do array `combatants` é a ordem de iniciativa: rolar ou mudar a
@@ -201,7 +202,7 @@ export function syncFromSheet(c: Combatant, sheet: CharacterSheet, initiativeBon
   return {
     ...c,
     name: sheet.name,
-    ac: sheet.armorClass,
+    ac: deriveStats(sheet).armorClass,
     hp: { ...sheet.hp },
     conditions: [...(sheet.conditions as Condition[])],
     initiativeBonus,

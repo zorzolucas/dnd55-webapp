@@ -326,7 +326,7 @@ describe('catálogo de criação do 5etools', () => {
       'Defense (Fighting Style)',
     ]);
     expect(out.originFeat).toBe('Magic Initiate (Wizard)');
-    expect(out.armorClass).toBe(16);
+    expect(out.armorClass).toBe(17); // Cota de Malha 16 + estilo Defesa
     expect(out.currency.gp).toBe(4);
     expect(out.weaponMasteries).toEqual(['Greatsword']);
     expect(out.attacks).toMatchObject([{ name: 'Greatsword', ability: 'str', damage: '2d6', damageType: 'Cortante', mastery: 'Graze' }]);
