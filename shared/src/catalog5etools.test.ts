@@ -187,7 +187,7 @@ describe('catálogo de criação do 5etools', () => {
     expect(b.gp).toBe(155);
   });
 
-  it('liga subclasses antigas à classe 2024 como adaptadas, com referências viradas características', () => {
+  it('liga subclasses pré-5.5 à classe 5.5 como adaptadas, com referências viradas características', () => {
     expect(fighter.subclasses).toHaveLength(1);
     expect(fighter.subclasses[0]).toMatchObject({ name: 'Rune Knight', source: 'TCE', legacy: true, adapted: true });
     const d = details.get('Fighter|XPHB')!;
@@ -198,15 +198,19 @@ describe('catálogo de criação do 5etools', () => {
     ]);
   });
 
-  it('espécies: subraça mesclada, bônus antigo só informativo e filtro 2014', () => {
+  it('espécies: subraça mesclada, bônus antigo só informativo e filtro pré-5.5', () => {
     const drow = catalog.species.find((s) => s.name === 'Elf (Drow)')!;
     expect(drow).toMatchObject({ legacy: true, darkvision: 120, abilityText: 'CAR +1' });
     const old = catalog.species.find((s) => s.name === 'Elf' && s.source === 'PHB')!;
     const novo = catalog.species.find((s) => s.name === 'Elf' && s.source === 'XPHB')!;
+    // Espécie com versão 5.5 nunca aparece na versão antiga, nem em compatibilidade.
     expect(contentVisible(old, 'compat')).toBe(false);
-    expect(contentVisible(old, 'all')).toBe(true);
-    expect(contentVisible(novo, '2024')).toBe(true);
-    expect(contentVisible(fighter.subclasses[0], '2024')).toBe(true);
+    expect(contentVisible(old, '55')).toBe(false);
+    expect(contentVisible(novo, '55')).toBe(true);
+    expect(contentVisible(drow, 'compat')).toBe(false);
+    // Subclasse pré-5.5 só no modo de compatibilidade.
+    expect(contentVisible(fighter.subclasses[0], '55')).toBe(false);
+    expect(contentVisible(fighter.subclasses[0], 'compat')).toBe(true);
     expect(novo.traits).toEqual([{ name: 'Keen Senses', text: 'You notice things.' }]);
   });
 

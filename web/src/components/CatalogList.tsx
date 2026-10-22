@@ -1,14 +1,13 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { catalogKey, type CatalogOrigin, type ContentMode } from '@dnd55/shared';
 
-// Lista pesquisável de opções do catálogo do 5etools, com o livro de origem em
-// cada opção. Serve para escolha única (espécie, antecedente) ou múltipla
+// Lista pesquisável de opções do catálogo do 5etools, com o livro de origem (e
+// a marca pré-5.5) em cada opção. Serve para escolha única (espécie, antecedente) ou múltipla
 // (talentos, magias).
 
 export const CONTENT_MODES: [ContentMode, string, string][] = [
-  ['compat', '2024 + compatível', 'Conteúdo 2024 e livros antigos sem versão nova (Tasha, Xanathar…)'],
-  ['2024', 'Só 2024', 'Só livros 2024 e subclasses antigas já adaptadas às classes 2024'],
-  ['all', 'Incluir 2014', 'Mostra também as versões 2014 substituídas no PHB 2024'],
+  ['55', 'Só 5.5', 'Livros 5.5: PHB/DMG/MM 2024, Arcana Unleashed, Ravenloft, Eberron, Spelljammer revisado…'],
+  ['compat', 'Compatível com pré-5.5', 'Inclui material anterior a 2024 (Tasha, Xanathar…), adaptado às regras 5.5'],
 ];
 
 export function ContentModePills({ mode, onChange }: { mode: ContentMode; onChange: (m: ContentMode) => void }) {
@@ -27,7 +26,7 @@ export function SourceTag({ item, books }: { item: CatalogOrigin; books: Record<
   return (
     <span className={`tag ${item.legacy ? '' : 'gold'}`} title={books[item.source] ?? item.source}>
       {item.source}
-      {item.legacy && !item.adapted ? ' · 2014' : ''}
+      {item.legacy ? ' · pré-5.5' : ''}
     </span>
   );
 }
@@ -120,6 +119,21 @@ export function CatalogList<T extends CatalogOrigin>({
         </button>
       )}
     </div>
+  );
+}
+
+// Regras de compatibilidade com material pré-5.5, mostradas quando o modo está ligado.
+export function CompatNotes() {
+  return (
+    <details className="callout compat-notes">
+      <summary>Como o material pré-5.5 é adaptado</summary>
+      <ul>
+        <li>Antecedente antigo: bônus de atributo antigos são ignorados; distribua +2/+1 ou +1/+1/+1 e escolha um talento de origem.</li>
+        <li>Espécie antiga: não dá bônus de atributo; espécies atualizadas em 2024 (Elfo, Humano…) só aparecem na versão nova.</li>
+        <li>Subclasse antiga: características dos níveis 1 e 2 chegam no nível 3; se repetir uma característica da classe 5.5, vale a da classe.</li>
+        <li>Vocabulário: ataque, salvaguarda e teste de atributo são todos "D20 Test"; conjurar magia ou ativar item mágico é a ação Magia (Magic action).</li>
+      </ul>
+    </details>
   );
 }
 

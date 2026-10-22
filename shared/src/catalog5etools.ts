@@ -6,29 +6,35 @@ import { entriesToText, stripTags, type EntryHook } from './import5etools';
 // os livros). Fica separado do SRD: o servidor só o monta quando a pasta
 // data/5etools ou FIVETOOLS_URL existe. Os textos continuam em inglês.
 //
-// Regras 2014 x 2024: o app segue o PHB 2024. Cada entrada sabe se é de um livro
-// antigo (`legacy`) e se ganhou reimpressão mais nova (`superseded`); o modo de
-// conteúdo decide o que aparece (contentVisible). Material antigo é adaptado como
-// manda o PHB 2024: subclasse no nível 3, espécie sem bônus de atributo e
-// antecedente antigo com atributos e talento de origem à escolha.
+// Pré-5.5 x 5.5: o app segue as regras 5.5 (PHB 2024). "5.5" são os livros a partir do
+// PHB 2024 (DMG/MM 2024, Arcana Unleashed, Ravenloft: The Horrors Within, Eberron:
+// Forge of the Artificer…) e o Spelljammer revisado; todo o resto é pré-5.5
+// (`legacy`). Entradas que ganharam versão nova (`superseded`, ex.: Elf PHB → Elf
+// XPHB) nunca aparecem: vale estritamente o bloco novo. Material pré-5.5 só entra no
+// modo de compatibilidade, adaptado: subclasse com características dos níveis 1 e 2
+// movidas para o nível 3 e, se repetir uma característica da classe 5.5, a da classe
+// prevalece; espécie sem bônus de atributo; antecedente com atributos e talento de
+// origem à escolha.
 
 type Json = any;
 
-export type ContentMode = '2024' | 'compat' | 'all';
+export type ContentMode = '55' | 'compat';
 
 export interface CatalogOrigin {
   name: string;
   source: string;
-  legacy: boolean; // livro anterior ao PHB 2024
-  superseded: boolean; // existe versão mais nova (ex.: Elf PHB → Elf XPHB)
-  adapted?: boolean; // subclasse antiga já ligada a uma classe 2024
+  legacy: boolean; // pré-5.5
+  superseded: boolean; // existe versão mais nova
+  adapted?: boolean; // subclasse pré-5.5 ligada a uma classe 5.5
 }
 
 export function contentVisible(x: CatalogOrigin, mode: ContentMode): boolean {
-  if (mode === 'all') return true;
   if (x.superseded) return false;
-  return mode === 'compat' || !x.legacy || !!x.adapted;
+  return mode === 'compat' || !x.legacy;
 }
+
+// Spelljammer: Adventures in Space revisado conta como 5.5, embora seja de 2022.
+export const SOURCES_55_EXTRA = new Set(['AAG', 'BAM', 'SjA']);
 
 export const catalogKey = (x: { name: string; source: string }) => `${x.name}|${x.source}`;
 
@@ -86,7 +92,7 @@ export interface CatalogSpellcasting {
   slots?: number[][]; // por nível: 9 círculos
   pact?: { slots: number; level: number }[];
   cantrips?: number[];
-  spells?: number[]; // magias preparadas (2024) ou conhecidas (2014)
+  spells?: number[]; // magias preparadas (5.5) ou conhecidas (pré-5.5)
 }
 
 export interface CatalogSubclass extends CatalogOrigin {
@@ -117,6 +123,7 @@ export interface CatalogClass extends CatalogOrigin {
 export interface CatalogSubclassDetail {
   features: CatalogFeature[];
   spells: { level: number; spells: string[] }[]; // magias sempre preparadas
+  conflicts: string[]; // características pré-5.5 com o mesmo nome de uma da classe 5.5
 }
 
 export interface CatalogClassDetail {
@@ -134,7 +141,7 @@ export interface CatalogSpecies extends CatalogOrigin {
   speed: number;
   speedText: string;
   darkvision: number;
-  abilityText: string; // bônus de 2014, só informativo
+  abilityText: string; // bônus pré-5.5, só informativo
   skills: Skill[];
   skillText: string;
   languages: string;
@@ -154,7 +161,7 @@ export interface CatalogBackground extends CatalogOrigin {
 }
 
 export interface CatalogFeat extends CatalogOrigin {
-  category: string; // O origem, G geral, FS estilo de luta, EB dádiva épica, "" 2014
+  category: string; // O origem, G geral, FS estilo de luta, EB dádiva épica, "" pré-5.5
   prerequisite: string;
   repeatable: boolean;
   text: string;
@@ -229,7 +236,7 @@ const isAbility = (s: string): s is Ability => (ABILITIES as readonly string[]).
 
 // Datas de publicação para saber se um livro é anterior ao PHB 2024.
 export type Published = Record<string, string>;
-const NEW_RULES = '2024-09-01';
+export const NEW_RULES = '2024-09-01';
 
 export function publishedDates(books: Json, adventures: Json): { published: Published; names: Record<string, string> } {
   const published: Published = {};
@@ -242,10 +249,21 @@ export function publishedDates(books: Json, adventures: Json): { published: Publ
   return { published, names };
 }
 
+// Livros 5.5 conhecidos, para quando não há datas (ex.: monstro colado sem o catálogo).
+const KNOWN_55 = new Set(['XPHB', 'XDMG', 'XMM', 'XSAC', 'FRAiF', 'FRHoF', 'NF', 'ABH', 'LFL', 'EFA', 'RHW', 'AU', 'AUD', 'HotB']);
+
+// Livro sem data conhecida (Plane Shift, UA…) conta como pré-5.5.
+export function isPre55(x: { source?: string; edition?: string }, published: Published = {}): boolean {
+  const source = String(x.source ?? '');
+  if (SOURCES_55_EXTRA.has(source)) return false;
+  if (x.edition === 'one') return false;
+  if (x.edition === 'classic') return true;
+  if (published[source] !== undefined) return published[source] < NEW_RULES;
+  return !(KNOWN_55.has(source) || source.startsWith('DrDe-'));
+}
+
 function origin(x: Json, published: Published): CatalogOrigin {
-  const legacy =
-    x.edition === 'one' ? false : x.edition === 'classic' ? true : (published[x.source] ?? '9999') < NEW_RULES;
-  return { name: x.name, source: x.source, legacy, superseded: asArray(x.reprintedAs).length > 0 };
+  return { name: x.name, source: x.source, legacy: isPre55(x, published), superseded: asArray(x.reprintedAs).length > 0 };
 }
 
 // ---- _copy: entradas que copiam outra (com _mod nos textos) ----
@@ -781,6 +799,16 @@ function buildClasses(files: Json[], published: Published, idx: ItemIndex): Clas
         const sfeatures: CatalogFeature[] = [];
         for (const uid of asArray(sc.subclassFeatures))
           collectFeature(cf.subFeatures.get(subFeatureKey(String(uid))), cf, sfeatures, minLevel);
+        // Subclasse pré-5.5 que repete uma característica da classe 5.5 (ex.: Channel
+        // Divinity dos juramentos antigos): onde as regras divergirem, vale a da classe.
+        const classNames = new Set(features.map((f) => lc(f.name)));
+        const conflicts: string[] = [];
+        if (adapted)
+          for (const f of sfeatures)
+            if (classNames.has(lc(f.name))) {
+              conflicts.push(f.name);
+              f.text = `[Compatibilidade 5.5] A classe 5.5 também tem "${f.name}": onde as regras divergirem (usos, recarga, nível), vale a da classe; o que esta subclasse acrescenta continua valendo.\n\n${f.text}`;
+            }
         const summary: CatalogSubclass = {
           ...so,
           adapted,
@@ -789,7 +817,11 @@ function buildClasses(files: Json[], published: Published, idx: ItemIndex): Clas
           picks: picksFrom(sc),
         };
         subclasses.push(summary);
-        subDetails[catalogKey(summary)] = { features: sfeatures, spells: additionalSpells(sc, minLevel) };
+        subDetails[catalogKey(summary)] = {
+          features: sfeatures,
+          spells: additionalSpells(sc, minLevel),
+          conflicts: unique(conflicts),
+        };
       }
 
       out.push({
@@ -876,7 +908,8 @@ function buildSpecies(file: Json, published: Published): CatalogSpecies[] {
       speed: sub.speed ?? race.speed,
       size: sub.size ?? race.size,
       edition: sub.edition ?? race.edition,
-      reprintedAs: sub.reprintedAs,
+      // Subraça de espécie que ganhou versão 5.5 também é substituída.
+      reprintedAs: sub.reprintedAs ?? race.reprintedAs,
     });
   }
   return all

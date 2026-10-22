@@ -108,6 +108,7 @@ export const monsterImportSchema = z.object({
 export interface CatalogSources {
   available: boolean;
   sources: { id: string; file: string }[];
+  published?: Record<string, string>; // data de cada livro (pré-5.5 x 5.5)
 }
 
 // Combates (encontros) de uma campanha. O mestre controla tudo; jogadores veem

@@ -1,5 +1,6 @@
 import { ABILITIES, CONDITIONS, SKILLS, type Ability, type Skill } from './data';
 import { abilityModifier, formatModifier } from './rules';
+import { isPre55 } from './catalog5etools';
 import { CR_VALUES, SIZES, SIZE_NAMES, crProficiencyBonus, monsterSchema, type Monster, type MonsterEntry } from './monster';
 
 // Converte monstros no formato JSON do 5etools (bestiary-*.json, homebrew ou
@@ -10,6 +11,7 @@ import { CR_VALUES, SIZES, SIZE_NAMES, crProficiencyBonus, monsterSchema, type M
 
 export interface ImportResult {
   monsters: Monster[];
+  adjusted: number; // monstros pré-5.5 com ataques, CDs e dano ajustados
   errors: { name: string; error: string }[];
   warnings: { name: string; warning: string }[];
 }
@@ -490,9 +492,79 @@ export function convert5etoolsMonster(m: Json): { monster: Monster; warnings: st
   return { monster, warnings };
 }
 
+// ---- Monstros pré-5.5 contra personagens 5.5 ----
+// Personagens 5.5 são mais fortes (maestria em armas etc.); monstros de livros antigos
+// de ND médio ganham, sem mais PV: ND 5 a 10, +1 em ataques, CDs e dano; ND 11 a 16,
+// +3 em ataques e CDs e um dado extra de dano. Fora dessas faixas, nada muda.
+
+export interface Pre55Adjustment {
+  tier: 1 | 2;
+  bonus: number;
+}
+
+export function pre55Adjustment(cr: string): Pre55Adjustment | null {
+  const n = cr.includes('/') ? 0 : Number(cr);
+  if (n >= 5 && n <= 10) return { tier: 1, bonus: 1 };
+  if (n >= 11 && n <= 16) return { tier: 2, bonus: 3 };
+  return null;
+}
+
+const DICE = /^\s*(\d+)d(\d+)\s*(?:([+-])\s*(\d+))?\s*$/;
+
+export function adjustDamageFormula(formula: string, adj: Pre55Adjustment): string {
+  const m = formula.match(DICE);
+  if (!m) return formula;
+  const [, n, d, sign, k] = m;
+  const flat = (sign === '-' ? -1 : 1) * Number(k ?? 0);
+  const dice = adj.tier === 2 ? Number(n) + 1 : Number(n);
+  const mod = adj.tier === 1 ? flat + 1 : flat;
+  return `${dice}d${d}${mod > 0 ? ` + ${mod}` : mod < 0 ? ` - ${-mod}` : ''}`;
+}
+
+const average = (formula: string) => {
+  const m = formula.match(DICE);
+  if (!m) return null;
+  const [, n, d, sign, k] = m;
+  return Math.floor((Number(n) * (Number(d) + 1)) / 2) + (sign === '-' ? -1 : 1) * Number(k ?? 0);
+};
+
+function adjustText(text: string, adj: Pre55Adjustment): string {
+  return (
+    text
+      // "17 ({@damage 2d10 + 6})": a média é recalculada junto com a fórmula.
+      .replace(/(?:(\d+) \()?\{@damage ([^}|]+)\}(\))?/g, (all, avg: string | undefined, f: string, close: string | undefined) => {
+        const nf = adjustDamageFormula(f, adj);
+        const navg = average(nf);
+        return avg && close && navg !== null ? `${navg} ({@damage ${nf}})` : all.replace(f, nf);
+      })
+      .replace(/\{@hit (-?\d+)\}/g, (_, n: string) => `{@hit ${Number(n) + adj.bonus}}`)
+      .replace(/\{@dc (\d+)(\|[^}]*)?\}/g, (_, n: string) => `{@dc ${Number(n) + adj.bonus}}`)
+  );
+}
+
+function adjustDeep(x: Json, adj: Pre55Adjustment): Json {
+  if (typeof x === 'string') return adjustText(x, adj);
+  if (Array.isArray(x)) return x.map((v) => adjustDeep(v, adj));
+  if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, adjustDeep(v, adj)]));
+  return x;
+}
+
+const ADJUSTED_FIELDS = ['trait', 'action', 'bonus', 'reaction', 'legendary', 'mythic', 'spellcasting'];
+
+function adjustPre55(m: Json, adj: Pre55Adjustment): Json {
+  const out = { ...m };
+  for (const f of ADJUSTED_FIELDS) if (out[f]) out[f] = adjustDeep(out[f], adj);
+  return out;
+}
+
+export interface ImportOptions {
+  adjustPre55?: boolean;
+  published?: Record<string, string>; // datas dos livros, para saber o que é pré-5.5
+}
+
 // Aceita {monster: [...]}, uma lista ou um único monstro. Monstros com _copy
 // são montados a partir do original quando ele está no mesmo arquivo.
-export function import5etools(input: unknown): ImportResult {
+export function import5etools(input: unknown, opts: ImportOptions = {}): ImportResult {
   const raw: Json[] = Array.isArray(input)
     ? input
     : input && typeof input === 'object' && Array.isArray((input as Json).monster)
@@ -500,7 +572,7 @@ export function import5etools(input: unknown): ImportResult {
       : input && typeof input === 'object' && (input as Json).name
         ? [input]
         : [];
-  const result: ImportResult = { monsters: [], errors: [], warnings: [] };
+  const result: ImportResult = { monsters: [], errors: [], warnings: [], adjusted: 0 };
   if (!raw.length) {
     result.errors.push({ name: '', error: 'Nenhum monstro encontrado. Use o JSON do 5etools (um monstro, uma lista ou {"monster": [...]}).' });
     return result;
@@ -516,7 +588,21 @@ export function import5etools(input: unknown): ImportResult {
   for (const m of raw) {
     const name = String(m?.name ?? '(sem nome)');
     try {
-      const { monster, warnings } = convert5etoolsMonster(resolve(m));
+      let full = resolve(m);
+      const adj = opts.adjustPre55 && isPre55(full, opts.published) ? pre55Adjustment(crOf(full.cr).cr) : null;
+      if (adj) full = adjustPre55(full, adj);
+      const { monster, warnings } = convert5etoolsMonster(full);
+      if (adj) {
+        result.adjusted++;
+        monster.notes = [
+          monster.notes,
+          adj.tier === 1
+            ? 'Ajustado de pré-5.5 para 5.5 (ND 5 a 10): +1 em ataques, CDs e dano.'
+            : 'Ajustado de pré-5.5 para 5.5 (ND 11 a 16): +3 em ataques e CDs e um dado extra de dano.',
+        ]
+          .filter(Boolean)
+          .join('\n');
+      }
       result.monsters.push(monster);
       for (const w of warnings) result.warnings.push({ name, warning: w });
     } catch (e) {

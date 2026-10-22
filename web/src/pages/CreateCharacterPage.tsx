@@ -42,7 +42,7 @@ import {
   type EquipmentItem,
   type EquipmentOption,
 } from '@dnd55/shared';
-import { CatalogList, ContentModePills, RulesText, SourceTag } from '../components/CatalogList';
+import { CatalogList, CompatNotes, ContentModePills, RulesText, SourceTag } from '../components/CatalogList';
 import { SectionHead, Tile } from '../components/ui';
 import { api } from '../lib/api';
 import { useCharacterCatalog, useClassDetail, useItemCatalog, useSpellCatalog } from '../lib/catalog';
@@ -123,7 +123,7 @@ export function CreateCharacterPage() {
 
   const { data: catalog } = useCharacterCatalog();
   const cat = catalog?.available ? catalog : null;
-  const [mode, setMode] = useState<ContentMode>('compat');
+  const [mode, setMode] = useState<ContentMode>('55');
   const visible = <T extends Parameters<typeof contentVisible>[0]>(xs: T[]) => xs.filter((x) => contentVisible(x, mode));
 
   const [concept, setConcept] = useState({
@@ -198,11 +198,11 @@ export function CreateCharacterPage() {
     () =>
       unique(
         (itemCatalog ?? [])
-          // Armas do PHB 2024; as de outros livros (armas de fogo futuristas do DMG) só com "Incluir 2014".
-          .filter((i) => i.weapon?.mastery && !i.rarity && (mode === 'all' || i.source === 'XPHB'))
+          // Armas do PHB 2024 (o DMG 2024 tem armas de fogo futuristas com maestria).
+          .filter((i) => i.weapon?.mastery && !i.rarity && i.source === 'XPHB')
           .map((i) => i.name),
       ).sort(),
-    [itemCatalog, mode],
+    [itemCatalog],
   );
 
   const spellList = useMemo(() => {
@@ -485,6 +485,7 @@ export function CreateCharacterPage() {
               </div>
             )}
           </div>
+          {cat && mode === 'compat' && step !== 'review' && <CompatNotes />}
 
           {step === 'identity' && (
             <>
@@ -547,8 +548,8 @@ export function CreateCharacterPage() {
                       </p>
                       {species.abilityText && (
                         <div className="callout">
-                          Esta espécie é de um livro antigo e dava {species.abilityText}. Pelas regras 2024, os aumentos de
-                          atributo vêm do antecedente.
+                          No livro original esta espécie dava {species.abilityText}. Nas regras 5.5 isso não se aplica: os
+                          aumentos de atributo vêm do antecedente.
                         </div>
                       )}
                       {species.size.length > 1 && (
@@ -661,7 +662,7 @@ export function CreateCharacterPage() {
                 title="Nível e subclasse"
                 hint={
                   cls
-                    ? `Subclasse a partir do nível ${cls.subclassLevel}.${cls.legacy ? '' : ' Subclasses de livros antigos entram no nível 3, como no PHB 2024.'}`
+                    ? `Subclasse a partir do nível ${cls.subclassLevel}.${mode === 'compat' ? ' Subclasses pré-5.5 recebem as características dos níveis 1 e 2 no nível 3.' : ''}`
                     : 'No PHB 2024 todas as classes escolhem a subclasse no nível 3.'
                 }
               />
@@ -709,7 +710,7 @@ export function CreateCharacterPage() {
                       setPick({ ...pick, sub: pick.sub === catalogKey(s) ? '' : catalogKey(s) });
                       setPicks(Object.fromEntries(Object.entries(picks).filter(([k]) => cls.picks.some((p) => p.name === k))));
                     }}
-                    describe={(s) => (s.adapted ? 'Adaptada às regras 2024' : s.legacy ? 'Regras 2014' : '')}
+                    describe={(s) => (s.adapted ? 'Pré-5.5, adaptada às regras 5.5' : '')}
                   />
                   <SectionHead icon="📘" title={`Características até o nível ${concept.level}`} />
                   {!detail && <p className="muted small">Carregando características…</p>}
@@ -880,7 +881,8 @@ export function CreateCharacterPage() {
                       </p>
                       {!background.abilities.length && (
                         <div className="callout">
-                          Antecedente de livro antigo: pelas regras 2024, escolha os três atributos e um talento de origem.
+                          Antecedente pré-5.5: bônus de atributo antigos são ignorados. Distribua +2/+1 ou +1/+1/+1 entre
+                          quaisquer atributos e escolha um talento de origem adequado à história do personagem.
                         </div>
                       )}
                       {background.traits.map((t) => (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { import5etools, stripTags } from './import5etools';
+import { adjustDamageFormula, import5etools, pre55Adjustment, stripTags } from './import5etools';
 import { averageDice, crProficiencyBonus, crXp, deriveMonster, newMonster, rollDice, speedLabel, splitRollable } from './monster';
 
 // Formato do 5etools (MM 2024), resumido.
@@ -132,6 +132,43 @@ describe('importação do 5etools', () => {
   it('remove tags aninhadas e usa o texto exibido', () => {
     expect(stripTags('{@b {@spell fireball|XPHB|Bola de Fogo}}')).toBe('Bola de Fogo');
     expect(stripTags('{@atk mw} {@hit 5} to hit. {@h}{@damage 2d6}')).toBe('Melee Weapon Attack: +5 to hit. Hit: 2d6');
+  });
+
+  it('ajusta monstros pré-5.5 de ND 5 a 16 para personagens 5.5', () => {
+    expect(pre55Adjustment('4')).toBeNull();
+    expect(pre55Adjustment('1/2')).toBeNull();
+    expect(pre55Adjustment('17')).toBeNull();
+    expect(adjustDamageFormula('2d6 + 6', pre55Adjustment('5')!)).toBe('2d6 + 7');
+    expect(adjustDamageFormula('1d6', pre55Adjustment('10')!)).toBe('1d6 + 1');
+    expect(adjustDamageFormula('2d10 + 6', pre55Adjustment('11')!)).toBe('3d10 + 6');
+
+    const dragon = {
+      name: 'Young Red Dragon',
+      source: 'MM',
+      size: ['L'],
+      type: 'dragon',
+      ac: [18],
+      hp: { average: 178, formula: '17d10 + 85' },
+      speed: { walk: 40 },
+      str: 23, dex: 10, con: 21, int: 14, wis: 11, cha: 19,
+      cr: '10',
+      action: [
+        { name: 'Bite', entries: ['{@atk mw} {@hit 10} to hit. {@h}17 ({@damage 2d10 + 6}) piercing damage plus 3 ({@damage 1d6}) fire damage.'] },
+        { name: 'Fire Breath', entries: ['Each creature must make a {@dc 17} Dexterity saving throw, taking 56 ({@damage 16d6}) fire damage.'] },
+      ],
+    };
+    const published = { MM: '2014-09-30', XMM: '2025-02-18' };
+    const adjusted = import5etools([dragon], { adjustPre55: true, published });
+    expect(adjusted.adjusted).toBe(1);
+    const [bite, breath] = adjusted.monsters[0].actions.map((a) => a.text);
+    expect(bite).toBe('Melee Weapon Attack: +11 to hit. Hit: 18 (2d10 + 7) piercing damage plus 4 (1d6 + 1) fire damage.');
+    expect(breath).toBe('Each creature must make a DC 18 Dexterity saving throw, taking 57 (16d6 + 1) fire damage.');
+    expect(adjusted.monsters[0].notes).toMatch(/pré-5\.5/);
+    expect(adjusted.monsters[0].hp.average).toBe(178);
+
+    // 5.5 e ajuste desligado: nada muda.
+    expect(import5etools([{ ...dragon, source: 'XMM' }], { adjustPre55: true, published }).adjusted).toBe(0);
+    expect(import5etools([dragon]).monsters[0].actions[0].text).toContain('+10 to hit');
   });
 });
 

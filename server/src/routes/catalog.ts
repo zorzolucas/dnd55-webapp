@@ -5,6 +5,7 @@ import {
   buildCharacterCatalog,
   buildItemCatalog,
   buildSpellCatalog,
+  publishedDates,
   type CatalogItem,
   type CatalogSources,
   type CatalogSpell,
@@ -119,6 +120,9 @@ export function catalogRoutes() {
     const body: CatalogSources = {
       available: !!idx,
       sources: Object.entries(idx ?? {}).map(([id, file]) => ({ id, file })),
+      published: await meta()
+        .then((m) => publishedDates(m.books, m.adventures).published)
+        .catch(() => undefined),
     };
     res.json(body);
   });
