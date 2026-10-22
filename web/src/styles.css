@@ -606,3 +606,27 @@ input.full { width: 100%; margin-bottom: 8px; }
 .market .choice .price.short { color: var(--danger); }
 .callout.ok { border-color: rgba(76, 175, 106, 0.4); color: var(--ok); background: transparent; display: flex; gap: 8px; align-items: center; }
 .buy-panel h3 { margin-top: 0; }
+
+/* ---- Gerador de encontros ---- */
+.generator-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.generator-results { position: sticky; top: 76px; }
+@media (max-width: 900px) {
+  .generator-layout { grid-template-columns: 1fr; }
+  .generator-results { position: static; }
+}
+.generator-layout h2:not(:first-child) { margin-top: 18px; }
+.generator-layout label.field { margin-bottom: 10px; }
+.party-rows { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.party-rows .row > input { width: 70px; flex: none; }
+.difficulty-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.difficulty-pick .pill { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; border-radius: 10px; }
+.difficulty-pick .pill span { font-size: 0.75rem; opacity: 0.8; }
+.generator-layout > div > .card > .field-label { display: block; margin: 8px 0 6px; }
+.generated .budget-bar { margin: 8px 0 10px; max-width: none; }
+.generated-list { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.generated-list li { display: flex; align-items: baseline; gap: 8px; }
+.generated-list .count { font-family: var(--serif); font-size: 1.1rem; min-width: 30px; }
+.generated-list a { font-family: var(--serif); font-weight: 700; color: var(--ink); }
+.generated-list a:hover { color: var(--accent); }
+.generated-list .muted { margin-left: auto; white-space: nowrap; }
+.generated button.primary { width: 100%; }

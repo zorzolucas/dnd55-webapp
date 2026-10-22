@@ -73,6 +73,9 @@ export function MonstersPage() {
           <p className="muted">Seus monstros e os das campanhas em que você é mestre. Jogadores não veem.</p>
         </div>
         <div className="row">
+          <Link className="button" to="/encontros/gerar">
+            Gerar encontro
+          </Link>
           <Link className="button" to="/monstros/importar">
             Importar do 5etools
           </Link>

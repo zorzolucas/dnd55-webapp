@@ -104,7 +104,10 @@ export function CampaignPage() {
                 />
                 <button className="primary">+ Novo combate</button>
               </form>
-              <p className="muted small">O combate já começa com as fichas da campanha; depois é só adicionar os monstros.</p>
+              <p className="muted small">
+                O combate já começa com as fichas da campanha; depois é só adicionar os monstros. Ou{' '}
+                <Link to={`/encontros/gerar?campanha=${id}`}>gere um encontro</Link> pela dificuldade.
+              </p>
             </>
           )}
           <h2>Fichas na campanha</h2>
