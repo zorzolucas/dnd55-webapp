@@ -8,3 +8,5 @@ export * from './encounter';
 export * from './catalog5etools';
 export * from './catalogSheet';
 export * from './skillChoice';
+export * from './prerequisites';
+export * from './multiclass';

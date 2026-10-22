@@ -15,16 +15,18 @@ export interface SkillChoice {
   count: number;
 }
 
-export type SkillSourceId = 'background' | 'species' | 'class' | 'extra';
+// 'background', 'species', 'class', 'multi:<classe>' (multiclasse) e 'extra'
+// (substitutas das repetidas).
+export type SkillSourceId = string;
 
 export interface SkillSource {
-  id: Exclude<SkillSourceId, 'extra'>;
+  id: SkillSourceId;
   label: string; // ex.: "Bruxo", "Andarilho"
   fixed: Skill[];
   choice?: SkillChoice;
 }
 
-export type SkillPicks = Partial<Record<SkillSourceId | 'custom', Skill[]>>;
+export type SkillPicks = Partial<Record<SkillSourceId, Skill[]>>;
 
 export interface ResolvedSkillSource {
   id: SkillSourceId;
@@ -45,11 +47,12 @@ export interface SkillAllocation {
   missing: number;
 }
 
-// Ordem de prioridade das fixas: antecedente, espécie, classe.
-const ORDER: SkillSource['id'][] = ['background', 'species', 'class'];
+// Ordem de prioridade: antecedente, espécie, classe e depois multiclasse.
+const PRIORITY: Record<string, number> = { background: 0, species: 1, class: 2 };
+const priority = (id: string) => PRIORITY[id] ?? 3;
 
 export function allocateSkills(input: SkillSource[], picks: SkillPicks, custom = false): SkillAllocation {
-  const sources = ORDER.map((id) => input.find((s) => s.id === id)).filter((s): s is SkillSource => !!s);
+  const sources = [...input].sort((a, b) => priority(a.id) - priority(b.id));
   const total = sources.reduce((n, s) => n + new Set(s.fixed).size + (s.choice?.count ?? 0), 0);
 
   if (custom) {

@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { catalogKey, type CatalogOrigin, type ContentMode } from '@dnd55/shared';
 
 // Lista pesquisável de opções do catálogo do 5etools, com o livro de origem (e
@@ -41,6 +41,7 @@ interface Props<T extends CatalogOrigin> {
   placeholder?: string;
   disabled?: (item: T) => boolean;
   compact?: boolean;
+  details?: (item: T) => string; // texto mostrado pelo botão "ⓘ" de cada opção
 }
 
 const PAGE = 48;
@@ -60,8 +61,10 @@ export function CatalogList<T extends CatalogOrigin>({
   placeholder = 'Buscar por nome ou livro',
   disabled,
   compact = true,
+  details,
 }: Props<T>) {
   const [q, setQ] = useState('');
+  const [open, setOpen] = useState('');
   const [shown, setShown] = useState(PAGE);
   const matches = useMemo(() => {
     const words = norm(q).split(/\s+/).filter(Boolean);
@@ -95,7 +98,7 @@ export function CatalogList<T extends CatalogOrigin>({
         {ordered.slice(0, shown).map((it) => {
           const key = catalogKey(it);
           const on = selected.includes(key);
-          return (
+          const card = (
             <button
               key={key}
               className={`choice ${on ? 'on' : ''}`}
@@ -110,6 +113,23 @@ export function CatalogList<T extends CatalogOrigin>({
                 </span>
               </span>
             </button>
+          );
+          if (!details) return card;
+          return (
+            <Fragment key={key}>
+              <div className={`choice-wrap ${open === key ? 'open' : ''}`}>
+                {card}
+                <button
+                  className="info"
+                  title={open === key ? 'Esconder descrição' : 'Ver descrição'}
+                  aria-expanded={open === key}
+                  onClick={() => setOpen(open === key ? '' : key)}
+                >
+                  ⓘ
+                </button>
+              </div>
+              {open === key && <div className="choice-details">{details(it) || 'Sem descrição.'}</div>}
+            </Fragment>
           );
         })}
       </div>
