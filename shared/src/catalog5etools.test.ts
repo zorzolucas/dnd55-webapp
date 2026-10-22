@@ -5,7 +5,6 @@ import {
   buildSpellCatalog,
   catalogSpellcasting,
   contentVisible,
-  exclusiveGroup,
   meetsRequirements,
   multiclassSlots,
   newCharacterSheet,
@@ -280,7 +279,6 @@ describe('catálogo de criação do 5etools', () => {
     expect(meetsRequirements(gwm.requires, { ...ctx, level: 3 })).toBe(false);
     expect(meetsRequirements(gwm.requires, { ...ctx, abilities: { str: 12, dex: 10, con: 10, int: 10, wis: 10, cha: 10 } })).toBe(false);
     expect(meetsRequirements(gwm.requires, ctx)).toBe(true);
-    expect(exclusiveGroup('Pact of the Chain')).toBe(exclusiveGroup('Pact of the Blade'));
   });
 
   it('espaços de magia de multiclasse', () => {

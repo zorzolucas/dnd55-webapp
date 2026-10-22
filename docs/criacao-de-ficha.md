@@ -57,9 +57,9 @@ Só aparecem as opções cujos pré-requisitos o personagem já cumpre: nível d
 personagem, nível na classe (contando cada classe da multiclasse à parte),
 subclasse, atributos, espécie, talentos e invocações já escolhidos (ex.: Thirsting
 Blade só com Pact of the Blade e Bruxo 5), truque da classe e treinamento em
-armadura. Uma escolha que deixa de valer sai sozinha. Só um Pacto (Blade, Chain,
-Tome…) e só um talento de categoria exclusiva (marcas de dragão). Cada truque, magia,
-invocação e talento tem o botão ⓘ com a descrição.
+armadura. Uma escolha que deixa de valer sai sozinha. Só um talento de categoria
+exclusiva (marcas de dragão); talento não repetível já escolhido fica bloqueado. Cada
+truque, magia, invocação e talento tem o botão ⓘ com a descrição.
 
 ### Multiclasse
 

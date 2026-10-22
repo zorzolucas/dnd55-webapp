@@ -18,7 +18,6 @@ import {
   STANDARD_ARRAY,
   abilityModifier,
   allocateSkills,
-  exclusiveGroup,
   meetsMulticlass,
   meetsRequirements,
   multiclassSkillChoice,
@@ -428,13 +427,10 @@ export function CreateCharacterPage() {
   }
   const reqCtx = contextFor(validPicks);
   const takenOptions = chosenOptions(validPicks);
-  const takenGroups = new Set(takenOptions.map((o) => exclusiveGroup(o.name)).filter(Boolean));
   const takenFeatCats = new Set(
     [...takenOptions.filter((o): o is CatalogFeat => 'category' in o), ...(originFeat ? [originFeat] : [])].map((f) => f.category),
   );
   const unavailable = (o: CatalogFeat | CatalogOptionalFeature) => {
-    const g = exclusiveGroup(o.name);
-    if (g && takenGroups.has(g)) return true;
     if ('category' in o) {
       if (!o.repeatable && reqCtx.feats.includes(lc(o.name))) return true;
       if (o.exclusiveCategories.some((c) => takenFeatCats.has(c))) return true;

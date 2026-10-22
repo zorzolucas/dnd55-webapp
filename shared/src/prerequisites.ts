@@ -55,9 +55,3 @@ export function meetsRequirements(reqs: CatalogRequirement[] | undefined, c: Req
   return !reqs?.length || reqs.some((r) => meets(r, c));
 }
 
-// Opções que não podem ser escolhidas juntas: só um Pacto (Pact of the Blade, Chain,
-// Tome…) por personagem.
-export function exclusiveGroup(name: string): string | undefined {
-  if (/^pact of the /i.test(name)) return 'pact';
-  return undefined;
-}
