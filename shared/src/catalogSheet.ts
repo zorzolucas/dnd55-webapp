@@ -89,7 +89,7 @@ export function bestArmorClass(
   return (best ?? 10 + dex) + (shield ? 2 : 0);
 }
 
-function attackAbility(sheet: CharacterSheet, w: NonNullable<EquipmentItem['weapon']>): Ability {
+export function attackAbility(sheet: CharacterSheet, w: NonNullable<EquipmentItem['weapon']>): Ability {
   if (w.ranged) return 'dex';
   if (w.finesse) return sheet.abilities.dex > sheet.abilities.str ? 'dex' : 'str';
   return 'str';

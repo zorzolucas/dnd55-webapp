@@ -20,7 +20,6 @@ import {
   contentVisible,
   deriveStats,
   formatModifier,
-  itemToEquipment,
   newCharacterSheet,
   pointBuyCost,
   roll4d6DropLowest,
@@ -145,7 +144,6 @@ export function CreateCharacterPage() {
   const [spellSel, setSpellSel] = useState<string[]>([]);
   const [allSpells, setAllSpells] = useState(false);
   const [equipSel, setEquipSel] = useState<Record<string, string>>({});
-  const [extraItems, setExtraItems] = useState<string[]>([]);
 
   // Atributos
   const [method, setMethod] = useState<Method>('standardArray');
@@ -238,10 +236,9 @@ export function CreateCharacterPage() {
       items.push(...opt.items);
       gp += opt.gp;
     }
-    for (const it of itemCatalog ?? []) if (extraItems.includes(catalogKey(it))) items.push(itemToEquipment(it));
     return { items, gp };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cls, background, equipSel, extraItems, itemCatalog]);
+  }, [cls, background, equipSel]);
 
   // ---- Atributos ----
   const base: Scores | null = useMemo(() => {
@@ -1240,18 +1237,7 @@ export function CreateCharacterPage() {
               })}
               {cls?.equipmentText && <RulesText title="Texto original da classe" text={cls.equipmentText} />}
 
-              <SectionHead icon="🛒" title="Outros itens" hint="Itens comuns e mágicos de todos os livros." />
-              {!itemCatalog ? (
-                <p className="muted small">Carregando itens…</p>
-              ) : (
-                <CatalogList
-                  items={visible(itemCatalog)}
-                  books={books}
-                  selected={extraItems}
-                  describe={(i) => [i.type, i.rarity, i.notes].filter(Boolean).join(' · ')}
-                  onToggle={(i) => setExtraItems(toggle(extraItems, catalogKey(i)))}
-                />
-              )}
+              <p className="muted small">Outros itens você compra no Mercado da ficha, depois de criá-la, com o ouro que sobrar.</p>
             </>
           )}
 
