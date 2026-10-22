@@ -65,7 +65,7 @@ interface Filters {
 
 const INITIAL: Filters = {
   query: '',
-  edition: '55compat',
+  edition: '55',
   crMin: '0',
   crMax: '30',
   types: [],

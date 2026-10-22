@@ -25,8 +25,8 @@ export const MONSTER_EDITIONS: Record<MonsterEdition, string> = {
 export type EditionFilter = '55' | '55compat' | 'others' | '2014' | 'all';
 export const EDITION_FILTERS: Record<Edition, [EditionFilter, string, string][]> = {
   '55': [
-    ['55compat', '5.5 e compatíveis', 'Livros 5.5 e monstros anteriores que não ganharam versão 5.5 (ajustados ao adicionar)'],
     ['55', 'Só 5.5', 'PHB/DMG/MM 2024, Arcana Unleashed, Ravenloft, Eberron, Heroes of Faerûn…'],
+    ['55compat', '5.5 e compatíveis', 'Livros 5.5 e monstros anteriores que não ganharam versão 5.5 (ajustados ao adicionar)'],
     ['others', 'Demais', 'Versões pré-5.5 de monstros que já têm versão 5.5'],
     ['all', 'Todos', 'Todos os monstros do 5etools'],
   ],
@@ -35,7 +35,7 @@ export const EDITION_FILTERS: Record<Edition, [EditionFilter, string, string][]>
     ['all', 'Todos', 'Todos os monstros do 5etools, inclusive os 5.5'],
   ],
 };
-export const DEFAULT_EDITION_FILTER: Record<Edition, EditionFilter> = { '55': '55compat', '2014': '2014' };
+export const DEFAULT_EDITION_FILTER: Record<Edition, EditionFilter> = { '55': '55', '2014': '2014' };
 
 export function editionVisible(m: Pick<CatalogMonster, 'edition' | 'supersededLegacy'>, f: EditionFilter): boolean {
   const e = m.edition;

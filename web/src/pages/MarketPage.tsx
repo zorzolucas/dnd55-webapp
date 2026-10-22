@@ -15,7 +15,7 @@ import {
   type CharacterDto,
   type CharacterSheet,
 } from '@dnd55/shared';
-import { CatalogList, ContentModePills, RulesText } from '../components/CatalogList';
+import { CatalogList, RulesText } from '../components/CatalogList';
 import { SectionHead } from '../components/ui';
 import { ApiError, api } from '../lib/api';
 import { useCharacterCatalog, useItemCatalog } from '../lib/catalog';
@@ -43,10 +43,9 @@ export function MarketPage() {
   const [notice, setNotice] = useState('');
   const [undo, setUndo] = useState<{ before: CharacterSheet; version: number } | null>(null);
 
-  // Itens da edição da ficha; na 5.5 dá para incluir os pré-5.5 (modo compatível).
-  const [compat, setCompat] = useState(false);
+  // Itens da edição da ficha.
   const edition = dto?.data.edition ?? '55';
-  const mode = editionMode(edition, compat);
+  const mode = editionMode(edition);
   useFollowEdition(dto?.data.edition);
   const [kind, setKind] = useState<Kind>('mundane');
   const [selKey, setSelKey] = useState('');
@@ -183,7 +182,6 @@ export function MarketPage() {
                 </button>
               ))}
             </div>
-            {edition === '55' && <ContentModePills mode={mode} onChange={(m) => setCompat(m === 'compat')} />}
           </div>
           {kind !== 'mundane' && !dto.gm && (
             <p className="callout">

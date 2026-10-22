@@ -84,7 +84,7 @@ import {
   type ResolvedProfSource,
   type Skill,
 } from '@dnd55/shared';
-import { CatalogList, CompatNotes, ContentModePills, RulesText, SourceTag } from '../components/CatalogList';
+import { CatalogList, RulesText, SourceTag } from '../components/CatalogList';
 import { FeatChoices } from '../components/FeatChoices';
 import { SectionHead, Tile } from '../components/ui';
 import { api } from '../lib/api';
@@ -245,10 +245,9 @@ export function CreateCharacterPage() {
 
   const { data: catalog } = useCharacterCatalog();
   const cat = catalog?.available ? catalog : null;
-  // A edição vem do topo (a página recomeça se ela mudar); o modo compatível só existe na 5.5.
+  // A edição vem do topo (a página recomeça se ela mudar).
   const { edition } = useEdition();
-  const [compat, setCompat] = useState(false);
-  const mode = editionMode(edition, compat);
+  const mode = editionMode(edition);
   const is2014 = edition === '2014';
   // Vocabulário e listas do SRD de cada edição (2014: "raça").
   const speciesWord = is2014 ? 'Raça' : 'Espécie';
@@ -974,19 +973,10 @@ export function CreateCharacterPage() {
               </span>
               <h1>{STEP_LABELS[step]}</h1>
             </div>
-            {cat && step !== 'review' && edition === '55' && (
-              <div className="content-filter">
-                <span className="field-label">Conteúdo do 5etools</span>
-                <ContentModePills mode={mode} onChange={(m) => setCompat(m === 'compat')} />
-              </div>
-            )}
-            {edition === '2014' && (
-              <div className="content-filter">
-                <EditionTag edition={edition} />
-              </div>
-            )}
+            <div className="content-filter">
+              <EditionTag edition={edition} />
+            </div>
           </div>
-          {cat && mode === 'compat' && step !== 'review' && <CompatNotes />}
 
           {step === 'identity' && (
             <>
@@ -1186,7 +1176,7 @@ export function CreateCharacterPage() {
                 title="Nível e subclasse"
                 hint={
                   cls
-                    ? `Subclasse a partir do nível ${cls.subclassLevel}.${mode === 'compat' ? ' Subclasses pré-5.5 recebem as características dos níveis 1 e 2 no nível 3.' : ''}`
+                    ? `Subclasse a partir do nível ${cls.subclassLevel}.`
                     : is2014
                       ? 'No PHB 2014 cada classe escolhe a subclasse num nível próprio (Clérigo, Feiticeiro e Bruxo no 1; Druida e Mago no 2; as demais no 3).'
                       : 'No PHB 2024 todas as classes escolhem a subclasse no nível 3.'

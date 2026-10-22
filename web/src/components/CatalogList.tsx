@@ -1,27 +1,10 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
-import { catalogKey, type CatalogOrigin, type ContentMode } from '@dnd55/shared';
+import { catalogKey, type CatalogOrigin } from '@dnd55/shared';
 import { useEdition } from '../lib/edition';
 
 // Lista pesquisável de opções do catálogo do 5etools, com o livro de origem (e
 // a marca pré-5.5) em cada opção. Serve para escolha única (espécie, antecedente) ou múltipla
 // (talentos, magias).
-
-export const CONTENT_MODES: [ContentMode, string, string][] = [
-  ['55', 'Só 5.5', 'Livros 5.5: PHB/DMG/MM 2024, Arcana Unleashed, Ravenloft, Eberron, Heroes of Faerûn…'],
-  ['compat', 'Compatível com pré-5.5', 'Inclui material anterior a 2024 (Tasha, Xanathar…), adaptado às regras 5.5'],
-];
-
-export function ContentModePills({ mode, onChange }: { mode: ContentMode; onChange: (m: ContentMode) => void }) {
-  return (
-    <div className="pills content-mode">
-      {CONTENT_MODES.map(([m, label, hint]) => (
-        <button key={m} title={hint} className={`pill ${mode === m ? 'on' : ''}`} onClick={() => onChange(m)}>
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 // Na edição 2014 todo o material é pré-5.5: a marca só aparece na 5.5.
 export function SourceTag({ item, books }: { item: CatalogOrigin; books: Record<string, string> }) {
@@ -143,21 +126,6 @@ export function CatalogList<T extends CatalogOrigin>({
         </button>
       )}
     </div>
-  );
-}
-
-// Regras de compatibilidade com material pré-5.5, mostradas quando o modo está ligado.
-export function CompatNotes() {
-  return (
-    <details className="callout compat-notes">
-      <summary>Como o material pré-5.5 é adaptado</summary>
-      <ul>
-        <li>Antecedente antigo: bônus de atributo antigos são ignorados; distribua +2/+1 ou +1/+1/+1 e escolha um talento de origem.</li>
-        <li>Espécie antiga: não dá bônus de atributo; espécies atualizadas em 2024 (Elfo, Humano…) só aparecem na versão nova.</li>
-        <li>Subclasse antiga: características dos níveis 1 e 2 chegam no nível 3; se repetir uma característica da classe 5.5, vale a da classe.</li>
-        <li>Vocabulário: ataque, salvaguarda e teste de atributo são todos "D20 Test"; conjurar magia ou ativar item mágico é a ação Magia (Magic action).</li>
-      </ul>
-    </details>
   );
 }
 
