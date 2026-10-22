@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { CampaignDto, CharacterDto, CharacterSheet as Sheet } from '@dnd55/shared';
 import { CharacterSheet } from '../components/CharacterSheet';
 import { ApiError, api } from '../lib/api';
+import { EditionTag, useFollowEdition } from '../lib/edition';
 
 type SaveState = 'saved' | 'pending' | 'saving' | 'error' | 'conflict';
 const SAVE_LABEL: Record<SaveState, string> = {
@@ -38,6 +39,7 @@ export function CharacterPage() {
   }, [id]);
 
   useEffect(() => void load(), [load]);
+  useFollowEdition(dto?.data.edition);
 
   // Sem alterações locais, busca atualizações a cada 10 s (mestre e jogador na mesma ficha).
   useEffect(() => {
@@ -89,6 +91,7 @@ export function CharacterPage() {
   return (
     <div>
       <div className="toolbar">
+        <EditionTag edition={sheet.edition ?? '55'} />
         <span className="muted small">
           Dono: {dto.ownerName}
           {dto.access === 'edit' && ' · você edita como mestre'}
@@ -148,7 +151,11 @@ export function CharacterPage() {
 
 function SharePanel({ dto, onChange }: { dto: CharacterDto; onChange(d: CharacterDto): void }) {
   const [campaigns, setCampaigns] = useState<CampaignDto[]>([]);
-  useEffect(() => void api<CampaignDto[]>('GET', '/campaigns').then(setCampaigns), []);
+  // Só campanhas da mesma edição da ficha.
+  useEffect(
+    () => void api<CampaignDto[]>('GET', '/campaigns').then((cs) => setCampaigns(cs.filter((c) => c.edition === (dto.data.edition ?? '55')))),
+    [dto.data.edition],
+  );
   const link = dto.shareToken ? `${location.origin}/s/${dto.shareToken}` : null;
 
   async function toggleCampaign(cid: string, on: boolean) {
@@ -168,7 +175,7 @@ function SharePanel({ dto, onChange }: { dto: CharacterDto; onChange(d: Characte
           </label>
         ))
       ) : (
-        <p className="muted small">Você não está em nenhuma campanha.</p>
+        <p className="muted small">Você não está em nenhuma campanha desta edição.</p>
       )}
       <p className="muted small">O mestre da campanha pode editar; os outros jogadores só visualizam.</p>
       <h3>Link público (só leitura)</h3>

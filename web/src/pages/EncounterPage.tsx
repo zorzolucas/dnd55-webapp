@@ -20,6 +20,7 @@ import {
 import { MonsterStatblock } from '../components/MonsterStatblock';
 import { Avatar } from '../components/ui';
 import { api } from '../lib/api';
+import { useFollowEdition } from '../lib/edition';
 
 const POLL_MS = 3000;
 
@@ -31,6 +32,7 @@ export function EncounterPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [dto, setDto] = useState<EncounterDto | null>(null);
+  useFollowEdition(dto?.edition);
   const [error, setError] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const etag = useRef('');
@@ -502,8 +504,9 @@ function AddPanel({ dto, act }: { dto: EncounterDto; act: Act }) {
 
   useEffect(() => {
     api<CampaignDto>('GET', `/campaigns/${dto.campaignId}`).then(setCampaign);
-    api<MonsterSummary[]>('GET', '/monsters').then(setMonsters);
-  }, [dto.campaignId]);
+    // Só monstros da edição da campanha podem entrar.
+    api<MonsterSummary[]>('GET', '/monsters').then((ms) => setMonsters(ms.filter((m) => m.edition === dto.edition)));
+  }, [dto.campaignId, dto.edition]);
 
   const inEncounter = new Set(dto.combatants.filter((c) => c.kind === 'character').map((c) => c.refId));
   const missingChars = campaign?.characters.filter((ch) => !inEncounter.has(ch.id)) ?? [];

@@ -95,6 +95,11 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX encounters_campaign ON encounters(campaign_id);
   `,
+  // Edição de regras da campanha (5.5 ou 5e 2014). Fichas e monstros guardam a
+  // sua no próprio documento JSON; campanhas antigas são 5.5.
+  `
+  ALTER TABLE campaigns ADD COLUMN edition TEXT NOT NULL DEFAULT '55'
+  `,
 ];
 
 async function migrate(db: Db) {

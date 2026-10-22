@@ -1,12 +1,13 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { catalogKey, type CatalogOrigin, type ContentMode } from '@dnd55/shared';
+import { useEdition } from '../lib/edition';
 
 // Lista pesquisável de opções do catálogo do 5etools, com o livro de origem (e
 // a marca pré-5.5) em cada opção. Serve para escolha única (espécie, antecedente) ou múltipla
 // (talentos, magias).
 
 export const CONTENT_MODES: [ContentMode, string, string][] = [
-  ['55', 'Só 5.5', 'Livros 5.5: PHB/DMG/MM 2024, Arcana Unleashed, Ravenloft, Eberron, Spelljammer revisado…'],
+  ['55', 'Só 5.5', 'Livros 5.5: PHB/DMG/MM 2024, Arcana Unleashed, Ravenloft, Eberron, Heroes of Faerûn…'],
   ['compat', 'Compatível com pré-5.5', 'Inclui material anterior a 2024 (Tasha, Xanathar…), adaptado às regras 5.5'],
 ];
 
@@ -22,11 +23,14 @@ export function ContentModePills({ mode, onChange }: { mode: ContentMode; onChan
   );
 }
 
+// Na edição 2014 todo o material é pré-5.5: a marca só aparece na 5.5.
 export function SourceTag({ item, books }: { item: CatalogOrigin; books: Record<string, string> }) {
+  const { edition } = useEdition();
+  const old = item.legacy && edition === '55';
   return (
-    <span className={`tag ${item.legacy ? '' : 'gold'}`} title={books[item.source] ?? item.source}>
+    <span className={`tag ${old ? '' : 'gold'}`} title={books[item.source] ?? item.source}>
       {item.source}
-      {item.legacy ? ' · pré-5.5' : ''}
+      {old ? ' · pré-5.5' : ''}
     </span>
   );
 }

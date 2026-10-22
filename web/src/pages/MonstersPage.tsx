@@ -7,6 +7,7 @@ import {
   SIZE_NAMES,
   crToNumber,
   newMonster,
+  EDITIONS,
   type CampaignDto,
   type MonsterDto,
   type MonsterSummary,
@@ -14,6 +15,7 @@ import {
 } from '@dnd55/shared';
 import { Avatar } from '../components/ui';
 import { api } from '../lib/api';
+import { useEdition } from '../lib/edition';
 
 export function MonsterList({ items, campaigns = [] }: { items: MonsterSummary[]; campaigns?: CampaignDto[] }) {
   if (!items.length) return <div className="empty-state">Nenhum monstro ainda.</div>;
@@ -103,10 +105,16 @@ const toggled = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => 
 
 export function MonstersPage() {
   const navigate = useNavigate();
-  const [monsters, setMonsters] = useState<MonsterSummary[] | null>(null);
-  const [campaigns, setCampaigns] = useState<CampaignDto[]>([]);
+  const { edition } = useEdition();
+  const [all, setMonsters] = useState<MonsterSummary[] | null>(null);
+  const [allCampaigns, setCampaigns] = useState<CampaignDto[]>([]);
+  // O bestiário mostra só os monstros e campanhas da edição em uso.
+  const monsters = useMemo(() => all && all.filter((m) => m.edition === edition), [all, edition]);
+  const campaigns = useMemo(() => allCampaigns.filter((c) => c.edition === edition), [allCampaigns, edition]);
   const [f, setFilters] = useState(loadFilters);
   const setF = (patch: Partial<Filters>) => setFilters((prev) => ({ ...prev, ...patch }));
+  // Campanha salva no filtro pode ser da outra edição: aí vale "todas".
+  const campaign = f.campaign === 'none' || campaigns.some((c) => c.id === f.campaign) ? f.campaign : '';
   const [showFilters, setShowFilters] = useState(false);
 
   useEffect(() => {
@@ -130,8 +138,8 @@ export function MonstersPage() {
       .filter(
         (m) =>
           (!q || norm(m.name).includes(q) || norm(m.type).includes(q)) &&
-          (!f.campaign || (f.campaign === 'none' ? !m.campaignId : m.campaignId === f.campaign)) &&
-          (!f.origin || m.edition === f.origin) &&
+          (!campaign || (campaign === 'none' ? !m.campaignId : m.campaignId === campaign)) &&
+          (!f.origin || m.sourceEdition === f.origin) &&
           crToNumber(m.cr) >= lo &&
           crToNumber(m.cr) <= hi &&
           (!f.types.length || f.types.includes(m.typeKey)) &&
@@ -141,7 +149,7 @@ export function MonstersPage() {
           (!f.spellcaster || m.spellcaster),
       )
       .sort(SORTS[f.sort]);
-  }, [monsters, f]);
+  }, [monsters, f, campaign]);
 
   // Só oferece tipos, tamanhos e livros que existem no bestiário.
   const present = useMemo(() => {
@@ -165,8 +173,8 @@ export function MonstersPage() {
 
   async function create() {
     const m = await api<MonsterDto>('POST', '/monsters', {
-      data: newMonster(),
-      campaignId: f.campaign && f.campaign !== 'none' ? f.campaign : null,
+      data: newMonster('Novo monstro', edition),
+      campaignId: campaign && campaign !== 'none' ? campaign : null,
     });
     navigate(`/monstros/${m.id}?editar`);
   }
@@ -178,7 +186,7 @@ export function MonstersPage() {
       <div className="page-head">
         <div>
           <span className="eyebrow accent">Mestre</span>
-          <h1>Bestiário</h1>
+          <h1>Bestiário {EDITIONS[edition].short}</h1>
           <p className="muted">Seus monstros e os das campanhas em que você é mestre. Jogadores não veem.</p>
         </div>
         <div className="row">
@@ -199,7 +207,7 @@ export function MonstersPage() {
       <section className="card">
         <div className="row wrap filters">
           <input className="grow" placeholder="Buscar por nome ou tipo" value={f.query} onChange={(e) => setF({ query: e.target.value })} />
-          <select value={f.campaign} onChange={(e) => setF({ campaign: e.target.value })}>
+          <select value={campaign} onChange={(e) => setF({ campaign: e.target.value })}>
             <option value="">Todas as campanhas</option>
             <option value="none">Sem campanha</option>
             {gmCampaigns.map((c) => (

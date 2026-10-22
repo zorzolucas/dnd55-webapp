@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ABILITIES, CLASS_IDS, CONDITION_KEYS, SKILL_KEYS } from './data';
+import { ABILITIES, CLASS_IDS, CONDITION_KEYS, EDITION_KEYS, SKILL_KEYS, type Edition } from './data';
 
 // Ficha de personagem armazenada como documento JSON versionado (schemaVersion).
 // Só guardamos o que o jogador decide; valores derivados (modificadores,
@@ -72,6 +72,8 @@ const slot = z.object({ max: z.number().int().min(0), used: z.number().int().min
 
 export const characterSheetSchema = z.object({
   schemaVersion: z.literal(1),
+  // Edição de regras da ficha (fichas antigas são 5.5). Só entra em campanhas da mesma edição.
+  edition: z.enum(EDITION_KEYS as [Edition, ...Edition[]]).default('55'),
   name: z.string().min(1).max(80),
   playerName: z.string().max(80).default(''),
   species: z.string().max(60).default(''),
@@ -142,9 +144,10 @@ export const characterSheetSchema = z.object({
 
 export type CharacterSheet = z.infer<typeof characterSheetSchema>;
 
-export function newCharacterSheet(name: string, classId = 'fighter'): CharacterSheet {
+export function newCharacterSheet(name: string, classId = 'fighter', edition: Edition = '55'): CharacterSheet {
   return characterSheetSchema.parse({
     schemaVersion: 1,
+    edition,
     name,
     classes: [{ classId, level: 1 }],
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },

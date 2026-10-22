@@ -237,6 +237,11 @@ describe('catálogo de criação do 5etools', () => {
     // Subclasse pré-5.5 só no modo de compatibilidade.
     expect(contentVisible(fighter.subclasses[0], '55')).toBe(false);
     expect(contentVisible(fighter.subclasses[0], 'compat')).toBe(true);
+    // Mesa 2014: só o material pré-5.5, inclusive o que ganhou versão 5.5.
+    expect(contentVisible(old, '2014')).toBe(true);
+    expect(contentVisible(drow, '2014')).toBe(true);
+    expect(contentVisible(novo, '2014')).toBe(false);
+    expect(contentVisible({ ...old, supersededLegacy: true }, '2014')).toBe(false);
     expect(novo.traits).toEqual([{ name: 'Keen Senses', text: 'You notice things.' }]);
   });
 

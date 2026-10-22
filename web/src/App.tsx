@@ -1,6 +1,7 @@
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { DiceProvider } from './components/ui';
 import { useAuth } from './lib/auth';
+import { EditionSwitch, useEdition } from './lib/edition';
 import { CampaignPage } from './pages/CampaignPage';
 import { CharacterPage } from './pages/CharacterPage';
 import { CreateCharacterPage } from './pages/CreateCharacterPage';
@@ -33,6 +34,7 @@ function crumb(path: string): string | null {
 export function App() {
   const { user, loading, logout } = useAuth();
   const { pathname } = useLocation();
+  const { edition } = useEdition();
   if (loading) return <p className="center muted">Carregando…</p>;
   const here = crumb(pathname);
 
@@ -42,7 +44,7 @@ export function App() {
         <div className="crumbs">
           <Link to="/" className="brand">
             <D20 />
-            Taverna 5.5e
+            Taverna {edition === '2014' ? '5e' : '5.5e'}
           </Link>
           {here && (
             <>
@@ -53,6 +55,7 @@ export function App() {
         </div>
         {user && (
           <nav>
+            <EditionSwitch />
             <Link to="/monstros">Bestiário</Link>
             <span className="muted small">{user.displayName}</span>
             <button className="link" onClick={logout}>
@@ -67,7 +70,7 @@ export function App() {
           {user ? (
             <>
               <Route path="/" element={<HomePage />} />
-              <Route path="/personagens/novo" element={<CreateCharacterPage />} />
+              <Route path="/personagens/novo" element={<CreateCharacterPage key={edition} />} />
               <Route path="/personagens/:id" element={<CharacterPage />} />
               <Route path="/personagens/:id/mercado" element={<MarketPage />} />
               <Route path="/campanhas/:id" element={<CampaignPage />} />

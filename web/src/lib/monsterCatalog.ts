@@ -3,6 +3,7 @@ import {
   import5etools,
   monsterKey,
   type CatalogMonster,
+  type Edition,
   type MonsterCatalogIndex,
 } from '@dnd55/shared';
 import { api } from './api';
@@ -30,15 +31,19 @@ export async function fetchCatalogEntries(keys: string[]): Promise<unknown[]> {
   return out;
 }
 
-// Converte (com o ajuste de ND dos pré-5.5, por padrão) e grava no bestiário.
+// Converte (numa mesa 5.5, com o ajuste de ND dos pré-5.5, por padrão) e grava no bestiário.
 // Devolve os ids dos monstros criados, na mesma ordem.
 export async function addCatalogMonsters(
   items: Pick<CatalogMonster, 'name' | 'source'>[],
-  opts: { campaignId?: string | null; adjustPre55?: boolean } = {},
+  opts: { edition?: Edition; campaignId?: string | null; adjustPre55?: boolean } = {},
 ): Promise<string[]> {
   const index = await loadMonsterCatalog();
   const raw = await fetchCatalogEntries(items.map(monsterKey));
-  const { monsters, errors } = import5etools(raw, { adjustPre55: opts.adjustPre55 ?? true, published: index.published });
+  const { monsters, errors } = import5etools(raw, {
+    edition: opts.edition,
+    adjustPre55: opts.adjustPre55 ?? true,
+    published: index.published,
+  });
   if (errors.length) throw new Error(`Não foi possível converter ${errors.map((e) => e.name).join(', ')}.`);
   const ids: string[] = [];
   for (let i = 0; i < monsters.length; i += MONSTER_IMPORT_BATCH) {

@@ -6,6 +6,7 @@ import {
   DIFFICULTY_HINT,
   DIFFICULTY_LABEL,
   DIFFICULTY_LEVELS,
+  DEFAULT_EDITION_FILTER,
   EDITION_FILTERS,
   ENCOUNTER_SHAPES,
   ENVIRONMENT_NAMES,
@@ -29,6 +30,7 @@ import {
   type MonsterSummary,
 } from '@dnd55/shared';
 import { api } from '../lib/api';
+import { useEdition, useFollowEdition } from '../lib/edition';
 import { addCatalogMonsters, loadMonsterCatalog } from '../lib/monsterCatalog';
 
 type Source = 'bestiary' | 'catalog';
@@ -61,7 +63,12 @@ const encounterName = (g: GeneratedEncounter) =>
 export function EncounterGeneratorPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const [campaigns, setCampaigns] = useState<CampaignDto[]>([]);
+  const { edition } = useEdition();
+  const [allCampaigns, setCampaigns] = useState<CampaignDto[]>([]);
+  const [allBestiary, setBestiary] = useState<MonsterSummary[] | null>(null);
+  // Campanhas e bestiário da edição em uso.
+  const campaigns = useMemo(() => allCampaigns.filter((c) => c.edition === edition), [allCampaigns, edition]);
+  const bestiary = useMemo(() => allBestiary && allBestiary.filter((m) => m.edition === edition), [allBestiary, edition]);
   const [campaignId, setCampaignId] = useState(params.get('campanha') ?? '');
   const [party, setParty] = useState<PartyRow[]>([{ count: 4, level: 3 }]);
   const [difficulty, setDifficulty] = useState<GeneratorDifficulty>('moderate');
@@ -72,10 +79,10 @@ export function EncounterGeneratorPage() {
   const [types, setTypes] = useState<CreatureType[]>([]);
   const [required, setRequired] = useState<string[]>([]);
   const [query, setQuery] = useState('');
-  const [bestiary, setBestiary] = useState<MonsterSummary[] | null>(null);
   const [catalog, setCatalog] = useState<CatalogMonster[] | null>(null);
   const [source, setSource] = useState<Source>('bestiary');
-  const [edition, setEdition] = useState<EditionFilter>('55compat');
+  const [chosenFilter, setEditionFilter] = useState<EditionFilter>(DEFAULT_EDITION_FILTER[edition]);
+  const editionFilter = EDITION_FILTERS[edition].some(([k]) => k === chosenFilter) ? chosenFilter : DEFAULT_EDITION_FILTER[edition];
   const [environments, setEnvironments] = useState<string[]>([]);
   const [npcs, setNpcs] = useState(false);
   const [out, setOut] = useState<GeneratorOutput | null>(null);
@@ -95,8 +102,13 @@ export function EncounterGeneratorPage() {
       .catch(() => {});
   }, []);
 
-  // Com uma campanha, o grupo vem das fichas dela.
-  const campaign = campaigns.find((c) => c.id === campaignId);
+  // Com uma campanha, o grupo vem das fichas dela (e a edição também).
+  const campaign = allCampaigns.find((c) => c.id === campaignId);
+  useFollowEdition(campaign?.edition);
+  // Trocou a edição no topo: a campanha de outra edição sai da escolha.
+  useEffect(() => {
+    if (campaign && campaign.edition !== edition) setCampaignId('');
+  }, [edition]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (campaign?.characters.length) setParty(rowsFromLevels(campaign.characters.map((c) => c.level)));
   }, [campaign]);
@@ -108,7 +120,7 @@ export function EncounterGeneratorPage() {
       source === 'catalog'
         ? (catalog ?? [])
             // Invocações têm PV que dependem de quem conjura; fora do sorteio.
-            .filter((m) => !m.summon && (npcs || !m.npc) && m.crNum >= 0 && editionVisible(m.edition, edition))
+            .filter((m) => !m.summon && (npcs || !m.npc) && m.crNum >= 0 && editionVisible(m, editionFilter))
             .map((m) => ({
               id: CATALOG + monsterKey(m),
               name: m.name,
@@ -119,7 +131,7 @@ export function EncounterGeneratorPage() {
               is55: m.edition !== 'legacy',
             }))
         : (bestiary ?? []).map((m) => ({ id: m.id, name: m.name, cr: m.cr, type: m.type, source: m.source })),
-    [source, catalog, bestiary, edition, npcs],
+    [source, catalog, bestiary, editionFilter, npcs],
   );
   const autoMax = defaultMaxCr(levels, difficulty);
 
@@ -155,7 +167,7 @@ export function EncounterGeneratorPage() {
     });
     const missing = g.monsters.filter((_, i) => ids[i] === null).map((x) => ({ name: x.monster.name, source: x.monster.source! }));
     if (missing.length) {
-      const created = await addCatalogMonsters(missing, { campaignId });
+      const created = await addCatalogMonsters(missing, { edition, campaignId });
       for (let i = 0, j = 0; i < ids.length; i++) if (ids[i] === null) ids[i] = created[j++];
     }
     return ids as string[];
@@ -331,8 +343,8 @@ export function EncounterGeneratorPage() {
               <>
                 <label className="field">
                   <span className="field-label">Edição</span>
-                  <select value={edition} onChange={(e) => setEdition(e.target.value as EditionFilter)}>
-                    {EDITION_FILTERS.map(([k, label, hint]) => (
+                  <select value={editionFilter} onChange={(e) => setEditionFilter(e.target.value as EditionFilter)}>
+                    {EDITION_FILTERS[edition].map(([k, label, hint]) => (
                       <option key={k} value={k} title={hint}>
                         {label}
                       </option>

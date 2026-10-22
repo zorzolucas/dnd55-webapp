@@ -4,6 +4,7 @@ import type { CampaignDto, Monster, MonsterDto } from '@dnd55/shared';
 import { MonsterEditor } from '../components/MonsterEditor';
 import { MonsterStatblock } from '../components/MonsterStatblock';
 import { ApiError, api } from '../lib/api';
+import { EditionTag, useFollowEdition } from '../lib/edition';
 
 type SaveState = 'saved' | 'pending' | 'saving' | 'error' | 'conflict';
 const SAVE_LABEL: Record<SaveState, string> = {
@@ -42,6 +43,7 @@ export function MonsterPage() {
 
   useEffect(() => void load(), [load]);
   useEffect(() => void api<CampaignDto[]>('GET', '/campaigns').then(setCampaigns), []);
+  useFollowEdition(dto?.data.edition);
 
   const save = useCallback(
     async (data: Monster, version = versionRef.current) => {
@@ -93,6 +95,7 @@ export function MonsterPage() {
   return (
     <div>
       <div className="toolbar">
+        <EditionTag edition={monster.edition ?? '55'} />
         <span className="muted small">
           Dono: {dto.ownerName}
           {dto.access === 'edit' && ' · você edita como mestre da campanha'}
@@ -102,7 +105,7 @@ export function MonsterPage() {
           <select value={dto.campaignId ?? ''} onChange={(e) => changeCampaign(e.target.value || null)} title="Campanha">
             <option value="">Sem campanha</option>
             {campaigns
-              .filter((c) => c.role === 'gm')
+              .filter((c) => c.role === 'gm' && c.edition === (monster.edition ?? '55'))
               .map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}

@@ -23,6 +23,7 @@ import {
   type CharacterSheet,
   type Combatant,
   type CombatantView,
+  type Edition,
   type EncounterAction,
   type EncounterDto,
   type EncounterState,
@@ -37,6 +38,7 @@ interface EncounterRow {
   id: string;
   campaign_id: string;
   campaign_name: string;
+  edition: Edition;
   name: string;
   status: string;
   data: string;
@@ -44,7 +46,7 @@ interface EncounterRow {
   updated_at: string;
 }
 
-const SELECT = `SELECT e.id, e.campaign_id, c.name AS campaign_name, e.name, e.status, e.data, e.version, e.updated_at
+const SELECT = `SELECT e.id, e.campaign_id, c.name AS campaign_name, c.edition, e.name, e.status, e.data, e.version, e.updated_at
   FROM encounters e JOIN campaigns c ON c.id = e.campaign_id`;
 
 // Fichas da campanha: só elas podem entrar no combate e ter PV alterados por ele.
@@ -122,6 +124,7 @@ function toDto(
     id: row.id,
     campaignId: row.campaign_id,
     campaignName: row.campaign_name,
+    edition: row.edition,
     name: row.name,
     role,
     status: state.status,
@@ -176,6 +179,7 @@ export function encounterRoutes(db: Db) {
     state: EncounterState,
     chars: Map<string, CampaignCharacter>,
     userId: string,
+    edition: Edition,
   ): Promise<Combatant[]> {
     const out: Combatant[] = [];
     const names = () => [...state.combatants, ...out].map((c) => c.name);
@@ -196,6 +200,7 @@ export function encounterRoutes(db: Db) {
         if (!(await monsterAccess(db, spec.monsterId, userId))) throw new Refused(400, 'Monstro não encontrado.');
         const row = await db.get<{ data: string }>('SELECT data FROM monsters WHERE id = ?', spec.monsterId);
         const m = monsterSchema.parse(JSON.parse(row!.data));
+        if (m.edition !== edition) throw new Refused(400, `${m.name} é de outra edição (5.5 ou 5e 2014) que a campanha.`);
         const init = deriveMonster(m).initiative;
         for (const name of numberedNames(names(), m.name, spec.count)) {
           const rolled = spec.hpMode === 'roll' && m.hp.formula ? rollDice(m.hp.formula)?.total : undefined;
@@ -255,7 +260,7 @@ export function encounterRoutes(db: Db) {
       try {
         next =
           action.type === 'add'
-            ? addCombatants(state, await build(action.combatants, state, chars, userId))
+            ? addCombatants(state, await build(action.combatants, state, chars, userId, row.edition))
             : applyEncounterAction(state, action, sheets);
       } catch (e) {
         if (e instanceof EncounterError) throw new Refused(400, e.message);
@@ -336,6 +341,7 @@ export function encounterRoutes(db: Db) {
         empty,
         chars,
         uid,
+        '55', // só personagens: a edição não importa
       ),
     );
     state.log = [];

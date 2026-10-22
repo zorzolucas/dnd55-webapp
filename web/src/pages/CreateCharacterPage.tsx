@@ -45,6 +45,7 @@ import {
   catalogKey,
   catalogSpellcasting,
   contentVisible,
+  editionMode,
   deriveStats,
   formatModifier,
   newCharacterSheet,
@@ -67,7 +68,6 @@ import {
   type CharacterDto,
   type CharacterSheet,
   type ClassId,
-  type ContentMode,
   type EquipmentItem,
   type EquipmentOption,
   type ExpertiseSource,
@@ -84,6 +84,7 @@ import { FeatChoices } from '../components/FeatChoices';
 import { SectionHead, Tile } from '../components/ui';
 import { api } from '../lib/api';
 import { useCharacterCatalog, useClassDetail, useClassDetails, useItemCatalog, useSpellCatalog } from '../lib/catalog';
+import { EditionTag, useEdition } from '../lib/edition';
 
 // Assistente que segue o fluxo de criação do PHB 2024 (docs/criacao-de-ficha.md).
 // Etapas navegáveis em qualquer ordem, com prévia da ficha e pendências ao lado.
@@ -239,7 +240,10 @@ export function CreateCharacterPage() {
 
   const { data: catalog } = useCharacterCatalog();
   const cat = catalog?.available ? catalog : null;
-  const [mode, setMode] = useState<ContentMode>('55');
+  // A edição vem do topo (a página recomeça se ela mudar); o modo compatível só existe na 5.5.
+  const { edition } = useEdition();
+  const [compat, setCompat] = useState(false);
+  const mode = editionMode(edition, compat);
   const visible = <T extends Parameters<typeof contentVisible>[0]>(xs: T[]) => xs.filter((x) => contentVisible(x, mode));
 
   const [concept, setConcept] = useState({
@@ -682,7 +686,7 @@ export function CreateCharacterPage() {
   }
 
   function buildSheet(scores: Scores): CharacterSheet {
-    const sheet = newCharacterSheet(concept.name.trim() || 'Personagem sem nome', classId);
+    const sheet = newCharacterSheet(concept.name.trim() || 'Personagem sem nome', classId, edition);
     sheet.playerName = concept.playerName;
     sheet.species = speciesName.slice(0, 60);
     sheet.background = backgroundName.slice(0, 60);
@@ -942,10 +946,15 @@ export function CreateCharacterPage() {
               </span>
               <h1>{STEP_LABELS[step]}</h1>
             </div>
-            {cat && step !== 'review' && (
+            {cat && step !== 'review' && edition === '55' && (
               <div className="content-filter">
                 <span className="field-label">Conteúdo do 5etools</span>
-                <ContentModePills mode={mode} onChange={setMode} />
+                <ContentModePills mode={mode} onChange={(m) => setCompat(m === 'compat')} />
+              </div>
+            )}
+            {edition === '2014' && (
+              <div className="content-filter">
+                <EditionTag edition={edition} />
               </div>
             )}
           </div>

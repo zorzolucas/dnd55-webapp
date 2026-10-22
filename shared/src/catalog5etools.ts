@@ -1,4 +1,4 @@
-import { ABILITIES, ABILITY_ABBR, CLASSES, SKILLS, SKILL_KEYS, type Ability, type ClassId, type Skill } from './data';
+import { ABILITIES, ABILITY_ABBR, CLASSES, SKILLS, SKILL_KEYS, type Ability, type ClassId, type Edition, type Skill } from './data';
 import type { CatalogRequirement } from './prerequisites';
 import {
   ALL_KEYS,
@@ -20,35 +20,40 @@ import { entriesToText, stripTags, type EntryHook } from './import5etools';
 // os livros). Fica separado do SRD: o servidor só o monta quando a pasta
 // data/5etools ou FIVETOOLS_URL existe. Os textos continuam em inglês.
 //
-// Pré-5.5 x 5.5: o app segue as regras 5.5 (PHB 2024). "5.5" são os livros a partir do
-// PHB 2024 (DMG/MM 2024, Arcana Unleashed, Ravenloft: The Horrors Within, Eberron:
-// Forge of the Artificer…) e o Spelljammer revisado; todo o resto é pré-5.5
-// (`legacy`). Entradas que ganharam versão nova (`superseded`, ex.: Elf PHB → Elf
-// XPHB) nunca aparecem: vale estritamente o bloco novo. Material pré-5.5 só entra no
-// modo de compatibilidade, adaptado: subclasse com características dos níveis 1 e 2
-// movidas para o nível 3 e, se repetir uma característica da classe 5.5, a da classe
-// prevalece; espécie sem bônus de atributo; antecedente com atributos e talento de
-// origem à escolha.
+// Duas edições (regra do Lucas): "5.5" são os livros a partir do PHB 2024 (DMG/MM
+// 2024, Arcana Unleashed, Ravenloft: The Horrors Within, Eberron: Forge of the
+// Artificer, Heroes of Faerûn…); todo o resto é 5e 2014 (`legacy`). Cada campanha e
+// ficha é de uma edição, e o catálogo mostra só o material dela:
+// - 5.5: entradas 5.5 que não ganharam versão mais nova;
+// - 2014: entradas pré-5.5 que não ganharam versão pré-5.5 mais nova (ex.: Aasimar VGM
+//   → MPMM some, Elf PHB fica, porque o Elf XPHB é de outra edição).
+// O modo de compatibilidade (só na 5.5) inclui o material antigo adaptado: subclasse com
+// características dos níveis 1 e 2 movidas para o nível 3 e, se repetir uma
+// característica da classe 5.5, a da classe prevalece; espécie sem bônus de atributo;
+// antecedente com atributos e talento de origem à escolha.
 
 type Json = any;
 
-export type ContentMode = '55' | 'compat';
+export type ContentMode = '55' | 'compat' | '2014';
 
 export interface CatalogOrigin {
   name: string;
   source: string;
-  legacy: boolean; // pré-5.5
+  legacy: boolean; // pré-5.5 (5e 2014)
   superseded: boolean; // existe versão mais nova
+  supersededLegacy?: boolean; // existe versão pré-5.5 mais nova (ex.: VGM → MPMM)
   adapted?: boolean; // subclasse pré-5.5 ligada a uma classe 5.5
 }
 
 export function contentVisible(x: CatalogOrigin, mode: ContentMode): boolean {
+  if (mode === '2014') return x.legacy && !x.supersededLegacy;
   if (x.superseded) return false;
   return mode === 'compat' || !x.legacy;
 }
 
-// Spelljammer: Adventures in Space revisado conta como 5.5, embora seja de 2022.
-export const SOURCES_55_EXTRA = new Set(['AAG', 'BAM', 'SjA']);
+// Modo do catálogo para uma edição (o compatível só existe na 5.5).
+export const editionMode = (edition: Edition, compat = false): ContentMode =>
+  edition === '2014' ? '2014' : compat ? 'compat' : '55';
 
 export const catalogKey = (x: { name: string; source: string }) => `${x.name}|${x.source}`;
 
@@ -311,15 +316,29 @@ const KNOWN_55 = new Set(['XPHB', 'XDMG', 'XMM', 'XSAC', 'FRAiF', 'FRHoF', 'NF',
 // Livro sem data conhecida (Plane Shift, UA…) conta como pré-5.5.
 export function isPre55(x: { source?: string; edition?: string }, published: Published = {}): boolean {
   const source = String(x.source ?? '');
-  if (SOURCES_55_EXTRA.has(source)) return false;
   if (x.edition === 'one') return false;
   if (x.edition === 'classic') return true;
   if (published[source] !== undefined) return published[source] < NEW_RULES;
   return !(KNOWN_55.has(source) || source.startsWith('DrDe-'));
 }
 
+export const editionOf = (x: { source?: string; edition?: string }, published: Published = {}): Edition =>
+  isPre55(x, published) ? '2014' : '55';
+
+// reprintedAs: ["Aasimar|MPMM", { uid: "Aasimar|XPHB" }]
+const reprintSources = (x: Json) =>
+  asArray(x?.reprintedAs).map((r: Json) => String((typeof r === 'string' ? r : r?.uid) ?? '').split('|')[1] ?? '');
+
 function origin(x: Json, published: Published): CatalogOrigin {
-  return { name: x.name, source: x.source, legacy: isPre55(x, published), superseded: asArray(x.reprintedAs).length > 0 };
+  const legacy = isPre55(x, published);
+  const reprints = reprintSources(x);
+  return {
+    name: x.name,
+    source: x.source,
+    legacy,
+    superseded: reprints.length > 0,
+    supersededLegacy: legacy && reprints.some((s) => s && isPre55({ source: s }, published)),
+  };
 }
 
 // ---- _copy: entradas que copiam outra (com _mod nos textos) ----

@@ -18,7 +18,7 @@ const files = [
     ],
   },
 ];
-const published = { MM: '2014-09-30', MPMM: '2022-01-18', XMM: '2025-02-18', XPHB: '2024-09-17' };
+const published = { MM: '2014-09-30', VGM: '2016-11-15', MPMM: '2022-01-18', XMM: '2025-02-18', XPHB: '2024-09-17' };
 
 describe('catálogo de monstros', () => {
   const { index, raw } = buildMonsterCatalog({ bestiaryFiles: files, published, books: { MM: 'Monster Manual (2014)' } });
@@ -30,10 +30,25 @@ describe('catálogo de monstros', () => {
     expect(by('Goblin')).toMatchObject({ edition: 'legacy', reprintedAs: 'Goblin Warrior|XMM', type: 'humanoid', tags: 'goblinoid', environments: ['forest', 'planar'] });
     expect(by('Shadow Spirit')).toMatchObject({ summon: true, cr: '—' });
     expect(by('Goblin Warrior').legendary).toBe(true);
-    const visible = (f: Parameters<typeof editionVisible>[1]) => index.monsters.filter((m) => editionVisible(m.edition, f)).map((m) => m.name);
+    const visible = (f: Parameters<typeof editionVisible>[1]) => index.monsters.filter((m) => editionVisible(m, f)).map((m) => m.name);
     expect(visible('55compat')).not.toContain('Goblin');
     expect(visible('others')).toEqual(['Goblin']);
     expect(visible('55')).toEqual(['Goblin Warrior', 'Shadow Spirit']);
+  });
+
+  it('mesa 2014: só livros 2014, sem o que ganhou versão 2014 mais nova', () => {
+    const old = { ...base, name: 'Gnoll Old', source: 'VGM', cr: '4', type: 'fiend', reprintedAs: ['Gnoll Fang|MPMM'] };
+    const { index } = buildMonsterCatalog({ bestiaryFiles: [...files, { monster: [old] }], published, books: {} });
+    const visible = index.monsters.filter((m) => editionVisible(m, '2014')).map((m) => m.name);
+    expect(index.monsters.find((m) => m.name === 'Gnoll Old')).toMatchObject({ edition: 'legacy', supersededLegacy: true });
+    expect(by('Goblin').supersededLegacy).toBeUndefined();
+    expect(visible).toEqual(['Gnoll Fang', 'Goblin', 'Ogre Bolt']);
+  });
+
+  it('mesa 2014 não ajusta monstros pré-5.5 e marca a edição', () => {
+    const r = import5etools([raw.get('Ogre Bolt|MPMM')], { edition: '2014', adjustPre55: true, published });
+    expect(r.adjusted).toBe(0);
+    expect(r.monsters[0].edition).toBe('2014');
   });
 
   it('resolve _copy e entrega o JSON para a conversão', () => {

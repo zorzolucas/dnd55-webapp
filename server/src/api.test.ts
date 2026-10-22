@@ -78,6 +78,40 @@ describe('fichas e compartilhamento', () => {
   });
 });
 
+describe('edições (5.5 e 5e 2014)', () => {
+  it('ficha e monstro só entram em campanha da mesma edição, e a edição não muda', async () => {
+    const gm = await register('mestre2014');
+    const camp = (await call('POST', '/campaigns', gm, { name: 'Phandelver', edition: '2014' })).body;
+    expect(camp.edition).toBe('2014');
+    expect((await call('POST', '/campaigns', gm, { name: 'Nova' })).body.edition).toBe('55');
+
+    const novo = (await call('POST', '/characters', gm, { data: newCharacterSheet('Ana', 'wizard') })).body;
+    const velho = (await call('POST', '/characters', gm, { data: newCharacterSheet('Bruenor', 'fighter', '2014') })).body;
+    expect((await call('PUT', `/characters/${novo.id}/campaigns`, gm, { campaignIds: [camp.id] })).status).toBe(400);
+    expect((await call('PUT', `/characters/${velho.id}/campaigns`, gm, { campaignIds: [camp.id] })).status).toBe(200);
+    const list = (await call('GET', '/characters', gm)).body;
+    expect(list.find((c: { id: string }) => c.id === velho.id).edition).toBe('2014');
+
+    // Trocar a edição pelo PUT não pega.
+    const put = await call('PUT', `/characters/${velho.id}`, gm, { version: velho.version, data: { ...velho.data, edition: '55' } });
+    expect(put.body.data.edition).toBe('2014');
+
+    expect((await call('POST', '/monsters', gm, { data: newMonster('Orc'), campaignId: camp.id })).status).toBe(403);
+    const orc = await call('POST', '/monsters', gm, { data: newMonster('Orc', '2014'), campaignId: camp.id });
+    expect(orc.status).toBe(201);
+    const goblin = (await call('POST', '/monsters', gm, { data: newMonster('Goblin') })).body;
+    expect((await call('PUT', `/monsters/${goblin.id}/campaign`, gm, { campaignId: camp.id })).status).toBe(403);
+
+    // No combate de uma campanha 2014 só entram monstros 2014.
+    const enc = (await call('POST', `/campaigns/${camp.id}/encounters`, gm, { name: 'Emboscada' })).body;
+    expect(enc.edition).toBe('2014');
+    const add = (monsterId: string) =>
+      call('POST', `/encounters/${enc.id}/actions`, gm, { type: 'add', combatants: [{ kind: 'monster', monsterId, count: 1, hpMode: 'average', hidden: false }] });
+    expect((await add(goblin.id)).status).toBe(400);
+    expect((await add(orc.body.id)).status).toBe(200);
+  });
+});
+
 describe('monstros', () => {
   it('dono, mestre da campanha, jogador, importação e conflito de versão', async () => {
     const gm = await register('mestre-m');

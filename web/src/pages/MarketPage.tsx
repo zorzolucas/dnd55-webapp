@@ -6,6 +6,7 @@ import {
   catalogKey,
   catalogToNewItem,
   contentVisible,
+  editionMode,
   formatPrice,
   isMagicItem,
   itemPrice,
@@ -13,12 +14,12 @@ import {
   type CatalogItem,
   type CharacterDto,
   type CharacterSheet,
-  type ContentMode,
 } from '@dnd55/shared';
 import { CatalogList, ContentModePills, RulesText } from '../components/CatalogList';
 import { SectionHead } from '../components/ui';
 import { ApiError, api } from '../lib/api';
 import { useCharacterCatalog, useItemCatalog } from '../lib/catalog';
+import { useFollowEdition } from '../lib/edition';
 
 // Mercado da ficha pronta: compra itens do 5etools com as moedas da ficha e
 // adiciona itens customizados. Itens mágicos só o mestre da campanha entrega.
@@ -42,7 +43,11 @@ export function MarketPage() {
   const [notice, setNotice] = useState('');
   const [undo, setUndo] = useState<{ before: CharacterSheet; version: number } | null>(null);
 
-  const [mode, setMode] = useState<ContentMode>('55');
+  // Itens da edição da ficha; na 5.5 dá para incluir os pré-5.5 (modo compatível).
+  const [compat, setCompat] = useState(false);
+  const edition = dto?.data.edition ?? '55';
+  const mode = editionMode(edition, compat);
+  useFollowEdition(dto?.data.edition);
   const [kind, setKind] = useState<Kind>('mundane');
   const [selKey, setSelKey] = useState('');
   const [qty, setQty] = useState(1);
@@ -178,7 +183,7 @@ export function MarketPage() {
                 </button>
               ))}
             </div>
-            <ContentModePills mode={mode} onChange={setMode} />
+            {edition === '55' && <ContentModePills mode={mode} onChange={(m) => setCompat(m === 'compat')} />}
           </div>
           {kind !== 'mundane' && !dto.gm && (
             <p className="callout">
