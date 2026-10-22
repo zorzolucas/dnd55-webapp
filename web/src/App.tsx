@@ -1,5 +1,5 @@
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { DiceProvider } from './components/ui';
+import { DiceProvider, DiceSettingsButton } from './components/ui';
 import { useAuth } from './lib/auth';
 import { EditionSwitch, useEdition } from './lib/edition';
 import { CampaignPage } from './pages/CampaignPage';
@@ -56,6 +56,7 @@ export function App() {
         {user && (
           <nav>
             <EditionSwitch />
+            <DiceSettingsButton />
             <Link to="/monstros">Bestiário</Link>
             <span className="muted small">{user.displayName}</span>
             <button className="link" onClick={logout}>

@@ -215,6 +215,13 @@ export function rollDice(formula: string, rng: () => number = Math.random): Dice
   return { total, detail: detail.join('') };
 }
 
+// Cada dado de uma rolagem, a partir do detalhe ("2d6 (3, 5) + 3" → d6 3, d6 5).
+export function rolledDice(roll: DiceRoll): { sides: number; value: number }[] {
+  return [...roll.detail.matchAll(/\d+d(\d+) \(([^)]*)\)/g)].flatMap(([, sides, values]) =>
+    values.split(', ').map((v) => ({ sides: Number(sides), value: Number(v) })),
+  );
+}
+
 // Média de uma fórmula ("2d8 + 2" → 11), para preencher PV.
 export function averageDice(formula: string): number | null {
   const terms = formula.replace(/[−–]/g, '-').replace(/\s+/g, '').match(/[+-]?[^+-]+/g);

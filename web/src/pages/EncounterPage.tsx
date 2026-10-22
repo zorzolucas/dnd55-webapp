@@ -21,9 +21,31 @@ import {
 import { MonsterStatblock } from '../components/MonsterStatblock';
 import { Avatar } from '../components/ui';
 import { api } from '../lib/api';
+import { roll3d, type Die } from '../lib/dice3d';
 import { useFollowEdition } from '../lib/edition';
 
 const POLL_MS = 3000;
+
+// Os d20 que o servidor rolou, para mostrar em 3D a quem clicou. Só dá para saber o
+// dado de quem a pessoa pode editar (dos outros o bônus não vem).
+function initiativeDice(
+  action: Extract<EncounterAction, { type: 'rollInitiative' }>,
+  before: EncounterDto | null,
+  after: EncounterDto,
+): Die[] {
+  const had = new Map(before?.combatants.map((c) => [c.id, c.initiative]));
+  return after.combatants
+    .filter(
+      (c) =>
+        c.canEdit &&
+        c.initiative !== null &&
+        (action.scope === 'all' ||
+          (action.scope === 'monsters' && c.kind !== 'character') ||
+          (action.scope === 'missing' && had.get(c.id) == null) ||
+          (action.scope === 'ids' && action.ids.includes(c.id))),
+    )
+    .map((c) => ({ sides: 20, value: c.initiative! - c.initiativeBonus }));
+}
 
 const STATUS_LABEL = { preparing: 'Em preparação', active: 'Em andamento', ended: 'Encerrado' } as const;
 
@@ -38,9 +60,11 @@ export function EncounterPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const etag = useRef('');
   const busy = useRef(0);
+  const last = useRef<EncounterDto | null>(null);
 
   const receive = useCallback((d: EncounterDto) => {
     etag.current = d.etag;
+    last.current = d;
     setDto(d);
   }, []);
 
@@ -68,7 +92,10 @@ export function EncounterPage() {
       busy.current++;
       setError('');
       try {
-        receive(await api<EncounterDto>('POST', `/encounters/${id}/actions`, action));
+        const before = last.current;
+        const after = await api<EncounterDto>('POST', `/encounters/${id}/actions`, action);
+        receive(after);
+        if (action.type === 'rollInitiative') void roll3d(initiativeDice(action, before, after));
       } catch (e) {
         setError((e as Error).message);
       } finally {

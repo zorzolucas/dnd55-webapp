@@ -88,6 +88,7 @@ import { CatalogList, RulesText, SourceTag } from '../components/CatalogList';
 import { FeatChoices } from '../components/FeatChoices';
 import { SectionHead, Tile } from '../components/ui';
 import { api } from '../lib/api';
+import { roll3d, type Die } from '../lib/dice3d';
 import { useCharacterCatalog, useClassDetail, useClassDetails, useItemCatalog, useSpellCatalog } from '../lib/catalog';
 import { EditionTag, useEdition } from '../lib/edition';
 
@@ -666,7 +667,17 @@ export function CreateCharacterPage() {
     setMethod(m);
     setAssign(Object.fromEntries(ABILITIES.map((a) => [a, null])) as Record<Ability, number | null>);
     if (m === 'standardArray') setPool(STANDARD_ARRAY);
-    if (m === 'roll') setPool(Array.from({ length: 6 }, () => roll4d6DropLowest()).sort((a, b) => b - a));
+    if (m === 'roll') {
+      // 6 × 4d6: os 24 dados caem na tela de uma vez.
+      const dice: Die[] = [];
+      const rng = () => {
+        const r = Math.random();
+        dice.push({ sides: 6, value: 1 + Math.floor(r * 6) });
+        return r;
+      };
+      setPool(Array.from({ length: 6 }, () => roll4d6DropLowest(rng)).sort((a, b) => b - a));
+      void roll3d(dice);
+    }
   }
 
   function assignValue(a: Ability, i: number) {

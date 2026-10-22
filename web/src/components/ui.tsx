@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
-import { formatModifier, rollDice } from '@dnd55/shared';
+import { formatModifier, rollDice, rolledDice } from '@dnd55/shared';
+import { roll3d } from '../lib/dice3d';
+import { DiceSettingsDialog } from './DiceSettings';
 
 export function SectionHead({
   icon,
@@ -38,7 +40,8 @@ export function Avatar({ name, large = false }: { name: string; large?: boolean 
   return <span className={`avatar ${large ? 'large' : ''}`}>{name.trim()[0]?.toUpperCase() ?? '?'}</span>;
 }
 
-// Rolagens feitas na ficha: só aparecem para quem rolou, nada é salvo.
+// Rolagens feitas na ficha: só aparecem para quem rolou, nada é salvo. Com os dados
+// 3D ligados, o resultado aparece quando eles param.
 interface Roll {
   id: number;
   label: string;
@@ -50,14 +53,16 @@ interface Roll {
 interface Dice {
   d20(label: string, bonus: number): void;
   formula(label: string, formula: string): void; // dano, PV: "2d6 + 3"
+  settings(): void; // abre a personalização dos dados 3D
 }
 
-const DiceContext = createContext<Dice>({ d20: () => {}, formula: () => {} });
+const DiceContext = createContext<Dice>({ d20: () => {}, formula: () => {}, settings: () => {} });
 export const useRoll = () => useContext(DiceContext).d20;
 export const useRollDice = () => useContext(DiceContext).formula;
 
 export function DiceProvider({ children }: { children: ReactNode }) {
   const [rolls, setRolls] = useState<Roll[]>([]);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const push = useCallback((r: Omit<Roll, 'id'>) => {
     const roll = { ...r, id: Date.now() + Math.random() };
     setRolls((prev) => [roll, ...prev].slice(0, 4));
@@ -67,17 +72,18 @@ export function DiceProvider({ children }: { children: ReactNode }) {
     () => ({
       d20(label, bonus) {
         const die = 1 + Math.floor(Math.random() * 20);
-        push({
+        void roll3d([{ sides: 20, value: die }]).then(() => push({
           label,
           total: die + bonus,
           detail: `d20 (${die}) ${formatModifier(bonus)}${die === 20 ? ' · crítico!' : die === 1 ? ' · falha crítica' : ''}`,
           kind: die === 20 ? 'crit' : die === 1 ? 'fumble' : 'normal',
-        });
+        }));
       },
       formula(label, formula) {
         const r = rollDice(formula);
-        if (r) push({ label, total: r.total, detail: r.detail, kind: 'normal' });
+        if (r) void roll3d(rolledDice(r)).then(() => push({ label, total: r.total, detail: r.detail, kind: 'normal' }));
       },
+      settings: () => setSettingsOpen(true),
     }),
     [push],
   );
@@ -93,10 +99,24 @@ export function DiceProvider({ children }: { children: ReactNode }) {
               <strong>{r.total}</strong>
               <span className="muted small">{r.detail}</span>
             </div>
+            <button type="button" className="link small dice-3d-toggle" onClick={dice.settings}>
+              Personalizar dados
+            </button>
           </div>
         ))}
       </div>
+      <DiceSettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </DiceContext.Provider>
+  );
+}
+
+// Botão do topo que abre a personalização dos dados.
+export function DiceSettingsButton() {
+  const { settings } = useContext(DiceContext);
+  return (
+    <button type="button" className="link dice-settings-button" title="Personalizar dados 3D" aria-label="Personalizar dados 3D" onClick={settings}>
+      🎲
+    </button>
   );
 }
 
