@@ -1,103 +1,11 @@
 import { SKILL_KEYS, type ClassId, type Skill } from './data';
 
-// Perícias na criação de personagem (PHB 2024): o antecedente dá duas perícias
-// fixas, a classe dá N à escolha de uma lista e algumas espécies dão uma fixa ou à
-// escolha. Cada perícia pertence a uma só fonte: as do antecedente ficam travadas e
-// não podem ser escolhidas de novo na classe ou na espécie. Se duas fontes dão a
-// mesma perícia fixa, a repetida vira uma escolha livre ("se ganhar a mesma
-// proficiência de duas fontes, escolha outra do mesmo tipo").
-//
-// Customização completa (regra opcional do mestre): o total de perícias continua o
-// mesmo, mas qualquer perícia pode ser escolhida, sem listas nem travas.
+// Listas de perícias do PHB 2024 (classes, antecedentes e espécies), usadas sem o
+// catálogo do 5etools. A distribuição fica em proficiencies.ts.
 
 export interface SkillChoice {
   from: Skill[];
   count: number;
-}
-
-// 'background', 'species', 'class', 'multi:<classe>' (multiclasse) e 'extra'
-// (substitutas das repetidas).
-export type SkillSourceId = string;
-
-export interface SkillSource {
-  id: SkillSourceId;
-  label: string; // ex.: "Bruxo", "Andarilho"
-  fixed: Skill[];
-  choice?: SkillChoice;
-}
-
-export type SkillPicks = Partial<Record<SkillSourceId, Skill[]>>;
-
-export interface ResolvedSkillSource {
-  id: SkillSourceId;
-  label: string;
-  fixed: Skill[]; // fixas que valem (sem as repetidas)
-  repeated: Skill[]; // fixas que já vinham de outra fonte
-  choice?: SkillChoice;
-  chosen: Skill[];
-  missing: number;
-}
-
-export interface SkillAllocation {
-  custom: boolean;
-  sources: ResolvedSkillSource[];
-  owner: Partial<Record<Skill, SkillSourceId | 'custom'>>;
-  skills: Skill[];
-  total: number; // perícias que o personagem deve ter
-  missing: number;
-}
-
-// Ordem de prioridade: antecedente, espécie, classe e depois multiclasse.
-const PRIORITY: Record<string, number> = { background: 0, species: 1, class: 2 };
-const priority = (id: string) => PRIORITY[id] ?? 3;
-
-export function allocateSkills(input: SkillSource[], picks: SkillPicks, custom = false): SkillAllocation {
-  const sources = [...input].sort((a, b) => priority(a.id) - priority(b.id));
-  const total = sources.reduce((n, s) => n + new Set(s.fixed).size + (s.choice?.count ?? 0), 0);
-
-  if (custom) {
-    const chosen = [...new Set(picks.custom ?? [])].filter((s) => SKILL_KEYS.includes(s)).slice(0, total);
-    return {
-      custom,
-      sources: [],
-      owner: Object.fromEntries(chosen.map((s) => [s, 'custom'])),
-      skills: chosen,
-      total,
-      missing: total - chosen.length,
-    };
-  }
-
-  const owner: SkillAllocation['owner'] = {};
-  const resolved: ResolvedSkillSource[] = [];
-  let repeats = 0;
-  for (const s of sources) {
-    const fixed: Skill[] = [];
-    const repeated: Skill[] = [];
-    for (const k of new Set(s.fixed)) {
-      if (owner[k]) repeated.push(k);
-      else {
-        owner[k] = s.id;
-        fixed.push(k);
-      }
-    }
-    repeats += repeated.length;
-    resolved.push({ id: s.id, label: s.label, fixed, repeated, choice: s.choice, chosen: [], missing: 0 });
-  }
-  if (repeats) resolved.push({ id: 'extra', label: 'Perícia repetida', fixed: [], repeated: [], choice: { from: [...SKILL_KEYS], count: repeats }, chosen: [], missing: 0 });
-
-  // Escolhas: só da lista da fonte, sem repetir uma perícia que já tem dono.
-  for (const r of resolved) {
-    if (!r.choice) continue;
-    for (const k of picks[r.id] ?? []) {
-      if (r.chosen.length >= r.choice.count) break;
-      if (owner[k] || !r.choice.from.includes(k)) continue;
-      owner[k] = r.id;
-      r.chosen.push(k);
-    }
-    r.missing = r.choice.count - r.chosen.length;
-  }
-  const skills = SKILL_KEYS.filter((k) => owner[k]);
-  return { custom, sources: resolved, owner, skills, total, missing: resolved.reduce((n, r) => n + r.missing, 0) };
 }
 
 // ---- Dados do PHB 2024 para o modo sem catálogo (listas do SRD) ----

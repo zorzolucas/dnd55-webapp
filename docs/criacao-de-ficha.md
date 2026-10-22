@@ -42,14 +42,32 @@ maestria em armas, truques e magias da lista da classe até o círculo disponív
 magias sempre preparadas da subclasse, espaços de magia, equipamento inicial (A/B/C),
 ataques e CA. Detalhes em [arquitetura.md](arquitetura.md).
 
-### Perícias
+### Proficiências (perícias, ferramentas, idiomas e especialização)
 
-Cada fonte tem a sua área, com o seu limite: antecedente (fixas, travadas), espécie
-(fixa ou à escolha), classe (N da lista) e, na multiclasse, a perícia que Bardo,
-Patrulheiro e Ladino dão. Uma perícia que já veio de uma área não pode ser escolhida
-de novo em outra; se duas fontes dão a mesma perícia fixa, a repetida vira uma
-escolha livre. Com a **customização completa** (regra opcional do mestre) o total de
-perícias continua o mesmo, mas qualquer uma pode ser escolhida, sem travas.
+Tudo vem das escolhas anteriores, cada fonte na sua área e com o seu limite:
+antecedente (fixas, travadas), espécie (ex.: Humano, 1 perícia; Elfo, Keen Senses),
+classe (N perícias da lista e as ferramentas da classe), multiclasse (perícia e
+ferramenta de Bardo, Patrulheiro, Ladino…), idiomas de origem (Comum + 2 padrão),
+características de classe e subclasse (Expertise do Ladino e do Bardo, Thieves'
+Cant, Deft Explorer, Scholar, Bonus Proficiencies do College of Lore, Student of War
+do Battle Master) e talentos (Skilled, Crafter, Musician…). O que já veio de uma área
+fica bloqueado nas outras; uma fixa repetida vira escolha livre do mesmo tipo.
+Armas e armaduras são calculadas da classe, da multiclasse e dos talentos, e o
+talento de origem é o do antecedente.
+
+A **customização completa** (regra opcional do mestre) mantém o total de perícias,
+ferramentas e idiomas, mas deixa escolher qualquer um, e libera armas, armaduras e o
+talento de origem para edição.
+
+### Escolhas dos talentos e da espécie
+
+Cada talento escolhido (de origem, o extra do Humano e os de nível) mostra as escolhas
+dele, tiradas dos dados do 5etools: lista de magias (Magic Initiate: Cleric, Druid ou
+Wizard; o antecedente pode fixar), atributo de conjuração, os truques e magias de cada
+escolha, aumentos de atributo (Ability Score Improvement: +2 em um ou +1 em dois) e
+salvaguarda (Resilient). Linhagens e legados da espécie (Elfo, Tiefling, Gnomo…)
+funcionam igual. As magias entram na ficha com a origem e o uso (ex.: 1×/descanso
+longo), e os aumentos já entram nos atributos.
 
 ### Talentos, opções de classe e magias
 

@@ -17,7 +17,26 @@ import {
   SPECIES_SKILL_CHOICES,
   STANDARD_ARRAY,
   abilityModifier,
-  allocateSkills,
+  ALL_KEYS,
+  ALL_LANGUAGE_KEYS,
+  BACKGROUND_ORIGIN,
+  CLASS_FEATURE_GRANTS,
+  CLASS_TOOL_GRANTS,
+  CLASS_TRAINING,
+  ORIGIN_LANGUAGES,
+  SUBCLASS_FEATURE_GRANTS,
+  allocate,
+  allocateExpertise,
+  grantSources,
+  isEmptyGrant,
+  mergeGrants,
+  profKey,
+  profKind,
+  profValue,
+  resolveAbilityGrant,
+  resolveSpellGrant,
+  skillsOf,
+  valuesOf,
   meetsMulticlass,
   meetsRequirements,
   multiclassSkillChoice,
@@ -51,12 +70,17 @@ import {
   type ContentMode,
   type EquipmentItem,
   type EquipmentOption,
-  type ResolvedSkillSource,
+  type ExpertiseSource,
+  type FeatChoiceState,
+  type GrantSet,
+  type ProfKind,
+  type ProfPicks,
+  type ProfSource,
+  type ResolvedProfSource,
   type Skill,
-  type SkillPicks,
-  type SkillSource,
 } from '@dnd55/shared';
 import { CatalogList, CompatNotes, ContentModePills, RulesText, SourceTag } from '../components/CatalogList';
+import { FeatChoices } from '../components/FeatChoices';
 import { SectionHead, Tile } from '../components/ui';
 import { api } from '../lib/api';
 import { useCharacterCatalog, useClassDetail, useClassDetails, useItemCatalog, useSpellCatalog } from '../lib/catalog';
@@ -140,7 +164,67 @@ interface ActivePick {
   count: number;
 }
 
+// Talento escolhido em algum lugar (origem, espécie ou por nível), com as escolhas dele.
+interface FeatInstance {
+  key: string;
+  label: string;
+  feat: CatalogFeat;
+  step: Step;
+  presetOption?: number;
+}
+
 const lc = (s: string) => s.toLowerCase();
+
+const KIND_SECTIONS: [ProfKind, string, string][] = [
+  ['skill', '🎯', 'Perícias'],
+  ['tool', '🧰', 'Ferramentas'],
+  ['lang', '🗣️', 'Idiomas'],
+];
+// Área mista (ex.: Skilled, perícia ou ferramenta) fica com as perícias.
+function mainKind(r: ResolvedProfSource): ProfKind {
+  if (r.id.startsWith('extra:')) return r.id.slice(6) as ProfKind;
+  const kinds = new Set([...r.fixed, ...r.repeated, ...(r.choice?.from ?? [])].map(profKind));
+  return kinds.has('skill') ? 'skill' : kinds.has('tool') ? 'tool' : 'lang';
+}
+function ProfButton({
+  k,
+  on,
+  locked,
+  taken,
+  disabled,
+  expertise,
+  bonus,
+  onClick,
+}: {
+  k: string;
+  on?: boolean;
+  locked?: boolean;
+  taken?: string;
+  disabled?: boolean;
+  expertise?: boolean;
+  bonus?: number;
+  onClick?: () => void;
+}) {
+  const skill = profKind(k) === 'skill' ? (profValue(k) as Skill) : undefined;
+  return (
+    <button
+      className={`skill-toggle ${on ? 'on' : ''} ${locked ? 'locked' : ''} ${taken ? 'taken' : ''}`}
+      disabled={locked || disabled}
+      title={locked ? 'Dada por esta fonte; não pode ser removida' : taken ? `Já vem de: ${taken}` : undefined}
+      onClick={onClick}
+    >
+      <span>
+        {locked ? '🔒 ' : expertise && on ? '⭐ ' : ''}
+        {profName(k)}
+        {skill && <span className="abbr"> {ABILITY_ABBR[SKILLS[skill].ability]}</span>}
+        {taken && <span className="abbr"> · {taken}</span>}
+      </span>
+      {bonus !== undefined && <strong>{formatModifier(bonus)}</strong>}
+    </button>
+  );
+}
+
+const profName = (k: string) => (profKind(k) === 'skill' ? SKILLS[profValue(k) as Skill]?.name ?? profValue(k) : profValue(k));
 
 function toggle(list: string[], key: string, max = Infinity): string[] {
   if (list.includes(key)) return list.filter((k) => k !== key);
@@ -171,7 +255,7 @@ export function CreateCharacterPage() {
   });
 
   // Escolhas do catálogo (chaves "Nome|LIVRO").
-  const [pick, setPick] = useState({ cls: '', sub: '', species: '', background: '', originFeat: '', size: '' });
+  const [pick, setPick] = useState({ cls: '', sub: '', species: '', background: '', originFeat: '', speciesFeat: '', size: '' });
   const [picks, setPicks] = useState<Record<string, string[]>>({});
   const [masteries, setMasteries] = useState<string[]>([]);
   const [spellSel, setSpellSel] = useState<Record<string, string[]>>({}); // por classe
@@ -191,15 +275,17 @@ export function CreateCharacterPage() {
   const [bonusPicks, setBonusPicks] = useState<(Ability | '')[]>(['', '', '']);
 
   // Proficiências
-  const [skillPicks, setSkillPicks] = useState<SkillPicks>({});
-  const [customSkills, setCustomSkills] = useState(false);
+  const [profPicks, setProfPicks] = useState<ProfPicks>({});
+  // Customização completa (regra do mestre): libera perícias, ferramentas, idiomas,
+  // armas, armaduras e talento. Sem ela, tudo vem das escolhas anteriores.
+  const [customAll, setCustomAll] = useState(false);
   const [prof, setProf] = useState({
-    languages: 'Comum',
     weaponProficiencies: '',
-    toolProficiencies: '',
     originFeat: '',
     armor: { light: false, medium: false, heavy: false, shields: false },
   });
+  const [featState, setFeatState] = useState<Record<string, FeatChoiceState>>({});
+  const setFeat = (key: string, st: FeatChoiceState) => setFeatState({ ...featState, [key]: st });
 
   // ---- Catálogo: o que está escolhido ----
   const find = <T extends { name: string; source: string }>(xs: T[] | undefined, key: string) =>
@@ -227,7 +313,9 @@ export function CreateCharacterPage() {
   const casters = allClasses
     .map((k) => ({ ...k, sc: catalogSpellcasting(k.cls, k.subclass, k.level)! }))
     .filter((k) => k.sc);
-  const { data: spellCatalog } = useSpellCatalog(!!cat && (visited.has('magic') || visited.has('review')));
+  const { data: spellCatalog } = useSpellCatalog(
+    !!cat && (visited.has('magic') || visited.has('review') || visited.has('prof') || !!find(cat?.species, pick.species)?.spells),
+  );
   const { data: itemCatalog } = useItemCatalog(!!cat && (visited.has('equip') || visited.has('magic')));
 
   const STEPS: Step[] = cat
@@ -345,35 +433,23 @@ export function CreateCharacterPage() {
   const subclassName = subclass?.name ?? concept.subclass;
   const speciesName = species?.name ?? concept.species;
   const backgroundName = background?.name ?? concept.background;
-  const originFeatName = originFeat ? (background?.featRef && background.feat ? background.feat : originFeat.name) : prof.originFeat;
+  const originFeatName = originFeat
+    ? background?.featRef && background.feat && background.featRef.name === originFeat.name.toLowerCase()
+      ? background.feat
+      : originFeat.name
+    : customAll
+      ? prof.originFeat
+      : (BACKGROUND_ORIGIN[concept.background]?.feat ?? '');
+  // Armas e armaduras da classe (catálogo ou PHB 2024).
+  const training = cls
+    ? { weapons: cls.weapons, armor: cls.armor }
+    : hasClass
+      ? CLASS_TRAINING[classId]
+      : { weapons: '', armor: { light: false, medium: false, heavy: false, shields: false } };
 
-  // ---- Perícias: cada fonte (antecedente, espécie, classe) na sua área ----
-  const skillSources: SkillSource[] = [];
-  if (backgroundName)
-    skillSources.push({
-      id: 'background',
-      label: backgroundName,
-      fixed: background ? background.skills : (BACKGROUND_SKILLS[concept.background] ?? []),
-      choice: background?.skillChoice,
-    });
-  const speciesChoice = species ? species.skillChoice : SPECIES_SKILL_CHOICES[concept.species];
-  if (speciesName && (species?.skills.length || speciesChoice))
-    skillSources.push({ id: 'species', label: speciesName, fixed: species?.skills ?? [], choice: speciesChoice });
-  if (hasClass) skillSources.push({ id: 'class', label: classInfo.name, fixed: [], choice: cls?.skillChoices ?? CLASS_SKILL_CHOICES[classId] });
-  for (const e of extraBase) {
-    const choice = multiclassSkillChoice(e.cls.classId, e.cls.skillChoices, [...SKILL_KEYS]);
-    if (choice) skillSources.push({ id: `multi:${e.key}`, label: `${CLASSES[e.cls.classId].name} (multiclasse)`, fixed: [], choice });
-  }
-  const skillAlloc = allocateSkills(skillSources, skillPicks, customSkills);
-  const SKILL_AREA: Record<string, string> = {
-    background: 'Antecedente',
-    species: 'Espécie',
-    class: 'Classe',
-    extra: 'Perícia repetida',
-  };
   // ---- Talentos e opções de classe: só o que o personagem pode pegar ----
-  const armorTraining = { ...prof.armor };
-  for (const e of extraClasses) for (const a of MULTICLASS_PROFICIENCIES[e.cls.classId].armor) armorTraining[a] = true;
+  const baseArmor = customAll ? { ...prof.armor } : { ...training.armor };
+  if (!customAll) for (const e of extraClasses) for (const a of MULTICLASS_PROFICIENCIES[e.cls.classId].armor) baseArmor[a] = true;
   const optionOf = (a: ActivePick, key: string) => pickOptions(a.pick).find((o) => catalogKey(o) === key);
   const chosenOptions = (sel: Record<string, string[]>) =>
     activePicks.flatMap((a) => (sel[a.key] ?? []).map((k) => optionOf(a, k)).filter((o): o is CatalogFeat | CatalogOptionalFeature => !!o));
@@ -397,8 +473,8 @@ export function CreateCharacterPage() {
       cantripClasses: casters.filter((k) => k.sc.cantrips > 0).map((k) => lc(k.cls.name)),
       spellcaster: casters.length > 0,
       armor: [
-        ...(['light', 'medium', 'heavy'] as const).filter((a) => armorTraining[a]),
-        ...(armorTraining.shields ? ['shield'] : []),
+        ...(['light', 'medium', 'heavy'] as const).filter((a) => baseArmor[a]),
+        ...(baseArmor.shields ? ['shield'] : []),
       ],
     };
   };
@@ -438,11 +514,126 @@ export function CreateCharacterPage() {
     return false;
   };
 
-  const SKILL_AREA_LABEL = (id: string) => (id.startsWith('multi:') ? 'Multiclasse' : SKILL_AREA[id as keyof typeof SKILL_AREA]);
-  const ownerLabel = (k: Skill) => {
-    const o = skillAlloc.owner[k];
-    return o && o !== 'custom' ? SKILL_AREA_LABEL(o) : '';
+  // ---- Talentos com escolhas próprias: de origem, da espécie (Humano) e por nível ----
+  const speciesFeat = species?.featChoice ? find(cat?.feats, pick.speciesFeat) : undefined;
+  // Antecedente que já define a opção (ex.: Magic Initiate (Wizard)).
+  const bgFeatOption = /\(([^)]+)\)/.exec(background?.feat ?? '')?.[1]?.toLowerCase();
+  const featInstances: FeatInstance[] = [
+    ...(originFeat
+      ? [
+          {
+            key: 'origin',
+            label: originFeatName,
+            feat: originFeat,
+            step: 'prof' as Step,
+            presetOption:
+              bgFeatOption && background?.featRef?.name === originFeat.name.toLowerCase()
+                ? originFeat.spells?.findIndex((o) => o.name.toLowerCase().includes(bgFeatOption))
+                : undefined,
+          },
+        ]
+      : []),
+    ...(speciesFeat ? [{ key: 'speciesFeat', label: speciesFeat.name, feat: speciesFeat, step: 'prof' as Step }] : []),
+    ...activePicks
+      .filter((a) => a.pick.kind === 'feat')
+      .flatMap((a) =>
+        (validPicks[a.key] ?? []).flatMap((k) => {
+          const f = optionOf(a, k) as CatalogFeat | undefined;
+          return f ? [{ key: `${a.key}|${k}`, label: f.name, feat: f, step: 'magic' as Step }] : [];
+        }),
+      ),
+  ];
+  const featStateOf = (i: FeatInstance): FeatChoiceState => ({
+    ...featState[i.key],
+    ...(i.presetOption !== undefined && i.presetOption >= 0 ? { option: i.presetOption } : {}),
+  });
+  const featResults = featInstances.map((inst) => {
+    const st = featStateOf(inst);
+    const label = st.ability ? `${inst.label}, ${ABILITY_ABBR[st.ability]}` : inst.label;
+    return {
+      inst,
+      st,
+      spells: resolveSpellGrant(inst.feat.spells, st, spellCatalog ?? [], charLevel, label),
+      ab: resolveAbilityGrant(inst.feat.abilities, st),
+    };
+  });
+  const speciesSpells = species?.spells
+    ? resolveSpellGrant(species.spells, featState.species, spellCatalog ?? [], charLevel, `Espécie: ${species.name}`)
+    : undefined;
+  const withFeatBonus = (scores: Scores): Scores => {
+    const out = { ...scores };
+    for (const r of featResults)
+      for (const [a, n] of Object.entries(r.ab.bonus) as [Ability, number][]) out[a] = Math.max(out[a], Math.min(r.ab.max, out[a] + n));
+    return out;
   };
+  const featSaves = featResults.filter((r) => r.inst.feat.saveFromAbility).flatMap((r) => r.ab.chosen);
+
+  // ---- Proficiências: cada fonte na sua área ----
+  const profSources: ProfSource[] = [];
+  const addGrants = (id: string, label: string, g: GrantSet | undefined) => profSources.push(...grantSources(id, label, g));
+  const skillGrant = (c: { from: Skill[]; count: number } | undefined): GrantSet | undefined =>
+    c && { fixed: [], choices: [{ from: c.from.map((k) => profKey('skill', k)), count: c.count }] };
+  if (backgroundName)
+    addGrants(
+      'background',
+      `Antecedente: ${backgroundName}`,
+      background
+        ? background.grants
+        : mergeGrants(
+            { fixed: (BACKGROUND_SKILLS[concept.background] ?? []).map((k) => profKey('skill', k)), choices: [] },
+            BACKGROUND_ORIGIN[concept.background]?.tools,
+          ),
+    );
+  if (speciesName) addGrants('species', `Espécie: ${speciesName}`, species ? species.grants : skillGrant(SPECIES_SKILL_CHOICES[concept.species]));
+  if (hasClass) {
+    addGrants('class', `Classe: ${classInfo.name}`, skillGrant(cls?.skillChoices ?? CLASS_SKILL_CHOICES[classId]));
+    addGrants('class-tools', `Classe: ${classInfo.name}`, cls ? cls.toolGrants : CLASS_TOOL_GRANTS[classId]);
+  }
+  addGrants('languages', 'Idiomas de origem (Comum + 2)', ORIGIN_LANGUAGES);
+  for (const e of extraBase) {
+    const label = `${CLASSES[e.cls.classId].name} (multiclasse)`;
+    addGrants(`multi:${e.key}`, label, skillGrant(multiclassSkillChoice(e.cls.classId, e.cls.skillChoices, [...SKILL_KEYS])));
+    addGrants(`multi-tools:${e.key}`, label, MULTICLASS_PROFICIENCIES[e.cls.classId].tools);
+  }
+  // Características de classe e subclasse (Expertise, Thieves' Cant, Deft Explorer…).
+  const expertiseSources: ExpertiseSource[] = [];
+  const featureClasses = allClasses.length
+    ? allClasses.map((k) => ({ classId: k.cls.classId, level: k.level, sub: k.subclass && catalogKey(k.subclass) }))
+    : hasClass
+      ? [{ classId, level: concept.level, sub: undefined }]
+      : [];
+  for (const k of featureClasses) {
+    const name = CLASSES[k.classId].name;
+    [...(CLASS_FEATURE_GRANTS[k.classId] ?? []), ...((k.sub && SUBCLASS_FEATURE_GRANTS[k.sub]) || [])]
+      .filter((f) => f.level <= k.level)
+      .forEach((f, i) => {
+        const id = `feature:${k.classId}:${i}`;
+        addGrants(id, `${name}: ${f.label}`, f.grants);
+        if (f.expertise) expertiseSources.push({ id: `exp:${id}`, label: `${name}: ${f.label}`, count: f.expertise, from: f.expertiseFrom });
+      });
+  }
+  for (const r of featResults) {
+    addGrants(`feat:${r.inst.key}`, `Talento: ${r.inst.label}`, r.inst.feat.grants);
+    if (r.inst.feat.expertise)
+      expertiseSources.push({ id: `exp:feat:${r.inst.key}`, label: `Talento: ${r.inst.label}`, count: r.inst.feat.expertise });
+  }
+  const profAlloc = allocate(profSources, profPicks, customAll);
+  const proficientSkills = skillsOf(profAlloc.keys);
+  const expAlloc = allocateExpertise(expertiseSources, profPicks, proficientSkills);
+  const sourceLabel = (id: string | undefined) => (id ? (profAlloc.sources.find((r) => r.id === id)?.label ?? '') : '');
+
+  // Armas e armaduras: da classe, multiclasse e talentos (editáveis só na customização completa).
+  const derivedWeapons = [
+    ...new Set(
+      [training.weapons, ...extraClasses.map((e) => MULTICLASS_PROFICIENCIES[e.cls.classId].weapons), ...featResults.flatMap((r) => r.inst.feat.weapons)]
+        .flatMap((w) => w.split(/,\s*/))
+        .filter(Boolean),
+    ),
+  ].join(', ');
+  const derivedArmor = { ...baseArmor };
+  if (!customAll) for (const r of featResults) for (const a of r.inst.feat.armor) derivedArmor[a] = true;
+  const weaponsText = customAll ? prof.weaponProficiencies : derivedWeapons;
+  const armorTraining = customAll ? prof.armor : derivedArmor;
 
   function chooseMethod(m: Method) {
     setMethod(m);
@@ -468,20 +659,14 @@ export function CreateCharacterPage() {
     setMulti(multi.filter((m) => find(cat?.classes, m.cls)?.classId !== c.classId));
     setEquipSel({});
     setConcept({ ...concept, classId: c.classId, subclass: '' });
-    setSkillPicks({ ...skillPicks, class: [] });
-    setProf({
-      ...prof,
-      weaponProficiencies: c.weapons,
-      toolProficiencies: joinText(c.tools, background?.tools),
-      armor: c.armor,
-    });
+    setProfPicks({ ...profPicks, class: [], 'class-tools': [] });
   }
 
   function chooseSpecies(s: CatalogSpecies) {
-    setPick({ ...pick, species: catalogKey(s), size: '' });
+    setPick({ ...pick, species: catalogKey(s), size: '', speciesFeat: '' });
     setConcept({ ...concept, species: s.name });
-    setSkillPicks({ ...skillPicks, species: [], extra: [] });
-    if (s.languages) setProf({ ...prof, languages: s.languages });
+    setProfPicks(Object.fromEntries(Object.entries(profPicks).filter(([k]) => !k.startsWith('species') && !k.startsWith('extra:'))));
+    setFeatState(Object.fromEntries(Object.entries(featState).filter(([k]) => k !== 'species' && k !== 'speciesFeat')));
   }
 
   function chooseBackground(b: CatalogBackground) {
@@ -490,13 +675,9 @@ export function CreateCharacterPage() {
       : undefined;
     setPick({ ...pick, background: catalogKey(b), originFeat: feat ? catalogKey(feat) : '' });
     setConcept({ ...concept, background: b.name });
-    setSkillPicks({ ...skillPicks, background: [], extra: [] });
+    setProfPicks(Object.fromEntries(Object.entries(profPicks).filter(([k]) => !k.startsWith('background') && !k.startsWith('extra:'))));
+    setFeatState(Object.fromEntries(Object.entries(featState).filter(([k]) => k !== 'origin')));
     setBonusPicks(['', '', '']);
-    setProf({
-      ...prof,
-      toolProficiencies: joinText(cls?.tools, b.tools),
-      languages: b.languages ? joinText(species?.languages || 'Comum', b.languages) : prof.languages,
-    });
     setEquipSel(Object.fromEntries(Object.entries(equipSel).filter(([k]) => !k.startsWith('b'))));
   }
 
@@ -511,20 +692,22 @@ export function CreateCharacterPage() {
       { classId, subclass: subclassName.slice(0, 80), level: concept.level },
       ...extraClasses.map((e) => ({ classId: e.cls.classId, subclass: (e.subclass?.name ?? '').slice(0, 80), level: e.level })),
     ];
-    sheet.abilities = applyBonus(scores, bonus);
+    sheet.abilities = withFeatBonus(applyBonus(scores, bonus));
     sheet.abilityCreation = { method, base: scores, backgroundBonus: bonus };
-    sheet.skills = Object.fromEntries(skillAlloc.skills.map((s) => [s, 'proficient' as const]));
-    sheet.languages = prof.languages;
-    const mc = extraClasses.map((e) => MULTICLASS_PROFICIENCIES[e.cls.classId]);
-    sheet.weaponProficiencies = joinText(prof.weaponProficiencies, ...mc.map((m) => m.weapons)).slice(0, 500);
-    sheet.toolProficiencies = joinText(prof.toolProficiencies, ...mc.map((m) => m.tools)).slice(0, 500);
-    sheet.originFeat = prof.originFeat;
+    sheet.skills = Object.fromEntries(
+      proficientSkills.map((s) => [s, expAlloc.skills.includes(s) ? ('expertise' as const) : ('proficient' as const)]),
+    );
+    sheet.languages = valuesOf(profAlloc.keys, 'lang').join(', ').slice(0, 500);
+    sheet.weaponProficiencies = weaponsText.slice(0, 500);
+    sheet.toolProficiencies = valuesOf(profAlloc.keys, 'tool').join(', ').slice(0, 500);
+    sheet.originFeat = originFeatName.slice(0, 80);
     sheet.armorTraining = armorTraining;
-    if (prof.originFeat && !originFeat) {
+    if (featSaves.length) sheet.saveProficiencies = [...new Set([...classInfo.saves, ...featSaves])];
+    if (originFeatName && !originFeat) {
       sheet.features = [
         {
           id: crypto.randomUUID(),
-          name: prof.originFeat,
+          name: originFeatName.slice(0, 80),
           source: `Antecedente: ${backgroundName}`,
           description: '',
         },
@@ -546,9 +729,13 @@ export function CreateCharacterPage() {
       originFeat,
       originFeatName,
       extraClasses,
-      feats: activePicks
-        .filter((a) => a.pick.kind === 'feat')
-        .flatMap((a) => optionalOf(a).map((feat) => ({ pick: a.label, feat: feat as CatalogFeat }))),
+      feats: [
+        ...(speciesFeat ? [{ pick: `Espécie: ${speciesName}`, feat: speciesFeat }] : []),
+        ...activePicks
+          .filter((a) => a.pick.kind === 'feat')
+          .flatMap((a) => optionalOf(a).map((feat) => ({ pick: a.label, feat: feat as CatalogFeat }))),
+      ],
+      grantedSpells: [...(speciesSpells?.spells ?? []), ...featResults.flatMap((r) => r.spells.spells)],
       optional: activePicks
         .filter((a) => a.pick.kind === 'optional')
         .flatMap((a) => optionalOf(a).map((feature) => ({ pick: a.label, feature: feature as CatalogOptionalFeature }))),
@@ -562,6 +749,7 @@ export function CreateCharacterPage() {
 
   const preview = buildSheet(partialBase);
   const stats = deriveStats(preview);
+  const skillBonus = (k: string) => (profKind(k) === 'skill' ? stats.skills[profValue(k) as Skill]?.bonus : undefined);
 
   const pending: Pending[] = [];
   if (!concept.name.trim()) pending.push({ text: 'Dê um nome ao personagem.', step: 'identity', blocking: true });
@@ -576,12 +764,26 @@ export function CreateCharacterPage() {
   if (bonusError) pending.push({ text: bonusError, step: 'abilities', blocking: true });
   else if (!bonusPicks.slice(0, bonusMode === '2-1' ? 2 : 3).every(Boolean))
     pending.push({ text: 'Aplique o bônus de atributo do antecedente.', step: 'abilities', blocking: false });
-  if (skillAlloc.custom) {
-    if (skillAlloc.missing > 0) pending.push({ text: `Perícias: escolha mais ${skillAlloc.missing}.`, step: 'prof', blocking: false });
+  if (profAlloc.custom) {
+    if (profAlloc.missing > 0) pending.push({ text: `Proficiências: escolha mais ${profAlloc.missing}.`, step: 'prof', blocking: false });
   } else
-    for (const r of skillAlloc.sources)
+    for (const r of profAlloc.sources)
       if (r.missing > 0)
-        pending.push({ text: `Perícias (${SKILL_AREA_LABEL(r.id)}): escolha mais ${r.missing}.`, step: 'prof', blocking: false });
+        pending.push({
+          text: `${r.id.startsWith('extra:') ? 'Proficiência repetida' : r.label}: escolha mais ${r.missing}.`,
+          step: 'prof',
+          blocking: false,
+        });
+  for (const r of expAlloc.sources)
+    if (r.missing > 0) pending.push({ text: `${r.label}: escolha ${r.missing} especialização(ões).`, step: 'prof', blocking: false });
+  if (species?.featChoice && !speciesFeat)
+    pending.push({ text: `Espécie ${species.name}: escolha o talento de origem extra.`, step: 'prof', blocking: false });
+  for (const r of featResults) {
+    const n = r.spells.missing + r.ab.missing;
+    if (n > 0) pending.push({ text: `Talento ${r.inst.label}: faltam ${n} escolha(s).`, step: r.inst.step, blocking: false });
+  }
+  if (speciesSpells?.missing)
+    pending.push({ text: `Espécie ${speciesName}: faltam ${speciesSpells.missing} escolha(s) de magia/linhagem.`, step: 'identity', blocking: false });
   if (cat && backgroundName && !originFeatName)
     pending.push({ text: 'Escolha o talento de origem.', step: 'prof', blocking: false });
   for (const a of activePicks)
@@ -635,7 +837,7 @@ export function CreateCharacterPage() {
       const old = multi[i].cls;
       setPicks(Object.fromEntries(Object.entries(picks).filter(([k]) => !k.startsWith(`${old}:`))));
       setSpellSel(Object.fromEntries(Object.entries(spellSel).filter(([k]) => k !== old)));
-      setSkillPicks(Object.fromEntries(Object.entries(skillPicks).filter(([k]) => k !== `multi:${old}`)));
+      setProfPicks(Object.fromEntries(Object.entries(profPicks).filter(([k]) => k !== `multi:${old}` && k !== `multi-tools:${old}`)));
     }
     setMulti(next);
   };
@@ -830,6 +1032,23 @@ export function CreateCharacterPage() {
                       {species.traits.map((t) => (
                         <RulesText key={t.name} title={t.name} text={t.text} />
                       ))}
+                      {species.spells && (
+                        <>
+                          <span className="field-label" style={{ marginTop: 12 }}>
+                            {species.spells.length > 1 ? 'Linhagem / legado e magias' : 'Magias da espécie'}
+                          </span>
+                          <FeatChoices
+                            spells={species.spells}
+                            state={featState.species ?? {}}
+                            onChange={(st) => setFeat('species', st)}
+                            spellCatalog={spellCatalog}
+                            visibleSpell={(x) => contentVisible(x, mode)}
+                            books={books}
+                            level={charLevel}
+                            optionLabel="Linhagem / legado"
+                          />
+                        </>
+                      )}
                     </div>
                   )}
                 </>
@@ -1234,112 +1453,155 @@ export function CreateCharacterPage() {
               <SectionHead
                 icon="🎯"
                 title="Perícias"
-                hint={`Salvaguardas de ${classInfo.name}: ${classInfo.saves.map((a) => ABILITY_NAMES[a]).join(' e ')} (automáticas). Cada área tem seu limite; as perícias do antecedente ficam travadas.`}
+                hint={`Salvaguardas de ${classInfo.name}: ${classInfo.saves.map((a) => ABILITY_NAMES[a]).join(' e ')} (automáticas). Tudo nesta etapa vem da classe, espécie, antecedente e talentos: cada área tem seu limite e o que já veio de uma área fica travado nas outras.`}
               />
               <label className="check-row small">
                 <input
                   type="checkbox"
-                  checked={customSkills}
+                  checked={customAll}
                   onChange={(e) => {
-                    // Ao ligar, parte das perícias que já estavam marcadas.
-                    if (e.target.checked) setSkillPicks({ ...skillPicks, custom: skillAlloc.skills });
-                    setCustomSkills(e.target.checked);
+                    // Ao ligar, parte do que já estava calculado.
+                    if (e.target.checked) {
+                      setProfPicks({ ...profPicks, custom: profAlloc.keys });
+                      setProf({ weaponProficiencies: derivedWeapons, armor: derivedArmor, originFeat: originFeatName });
+                    }
+                    setCustomAll(e.target.checked);
                   }}
                 />
-                Customização completa (regra opcional do mestre): mesmo total de perícias, escolhidas livremente
+                Customização completa (regra opcional do mestre): mesmo total de perícias, ferramentas e idiomas, escolhidos
+                livremente, e armas, armaduras e talento editáveis
               </label>
-              {!skillSources.length && <p className="muted small">Escolha classe, espécie e antecedente para ver as perícias.</p>}
-              {skillAlloc.custom ? (
-                <div className="skill-area">
-                  <div className="row between">
-                    <strong>Qualquer perícia</strong>
-                    <span className="tag">
-                      {skillAlloc.skills.length}/{skillAlloc.total}
-                    </span>
-                  </div>
-                  <p className="muted small">
-                    O total soma o que antecedente, espécie e classe dariam. Nada fica travado: escolha as que o mestre aprovar.
-                  </p>
-                  <div className="skills-pick">
-                    {SKILL_KEYS.map((k) => {
-                      const on = skillAlloc.skills.includes(k);
-                      return (
-                        <button
-                          key={k}
-                          className={`skill-toggle ${on ? 'on' : ''}`}
-                          disabled={!on && skillAlloc.missing <= 0}
-                          onClick={() => setSkillPicks({ ...skillPicks, custom: toggle(skillAlloc.skills, k, skillAlloc.total) as Skill[] })}
-                        >
-                          <span>
-                            {SKILLS[k].name} <span className="abbr">{ABILITY_ABBR[SKILLS[k].ability]}</span>
-                          </span>
-                          <strong>{formatModifier(stats.skills[k].bonus)}</strong>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ) : (
-                skillAlloc.sources.map((r) => {
-                  const count = r.fixed.length + (r.choice?.count ?? 0);
-                  const have = r.fixed.length + r.chosen.length;
-                  return (
+              {!profSources.length && <p className="muted small">Escolha classe, espécie e antecedente para ver as perícias.</p>}
+              {customAll
+                ? KIND_SECTIONS.map(([kind, icon, title]) => {
+                    const total = profAlloc.total[kind];
+                    if (!total) return null;
+                    const mine = profAlloc.keys.filter((k) => profKind(k) === kind);
+                    const all = kind === 'lang' ? ALL_LANGUAGE_KEYS : ALL_KEYS[kind];
+                    return (
+                      <div key={kind} className={kind === 'skill' ? '' : 'prof-section'}>
+                        {kind !== 'skill' && <SectionHead icon={icon} title={title} />}
+                        <div className="skill-area">
+                          <div className="row between">
+                            <strong>Qualquer {title.toLowerCase().replace(/s$/, '')}</strong>
+                            <span className={`tag ${mine.length >= total ? 'gold' : ''}`}>
+                              {mine.length}/{total}
+                            </span>
+                          </div>
+                          <div className="skills-pick">
+                            {all.map((k) => {
+                              const on = mine.includes(k);
+                              return (
+                                <ProfButton
+                                  key={k}
+                                  k={k}
+                                  bonus={skillBonus(k)}
+                                  on={on}
+                                  disabled={!on && mine.length >= total}
+                                  onClick={() =>
+                                    setProfPicks({ ...profPicks, custom: on ? profAlloc.keys.filter((x) => x !== k) : [...profAlloc.keys, k] })
+                                  }
+                                />
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                : KIND_SECTIONS.map(([kind, icon, title]) => {
+                    const areas = profAlloc.sources.filter((r) => mainKind(r) === kind);
+                    if (!areas.length) return null;
+                    return (
+                      <div key={kind} className={kind === 'skill' ? '' : 'prof-section'}>
+                        {kind !== 'skill' && <SectionHead icon={icon} title={title} />}
+                        {areas.map((r) => {
+                          const count = r.fixed.length + (r.choice?.count ?? 0);
+                          const have = r.fixed.length + r.chosen.length;
+                          return (
+                            <div className="skill-area" key={r.id}>
+                              <div className="row between">
+                                <strong>{r.id.startsWith('extra:') ? 'Repetida: escolha outra' : r.label}</strong>
+                                {count > 0 && (
+                                  <span className={`tag ${have >= count ? 'gold' : ''}`}>
+                                    {have}/{count}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="muted small">
+                                {r.id.startsWith('extra:')
+                                  ? 'Duas fontes deram a mesma proficiência; escolha outra livremente.'
+                                  : [
+                                      r.fixed.length ? `Já dá ${r.fixed.map(profName).join(', ')} (travadas).` : '',
+                                      r.repeated.length ? `${r.repeated.map(profName).join(', ')} já vem de outra fonte e virou escolha livre.` : '',
+                                      r.choice ? `Escolha ${r.choice.count}.` : '',
+                                    ]
+                                      .filter(Boolean)
+                                      .join(' ')}
+                              </p>
+                              <div className="skills-pick">
+                                {r.fixed.map((k) => (
+                                  <ProfButton key={k} k={k} bonus={skillBonus(k)} on locked />
+                                ))}
+                                {r.choice?.from
+                                  .filter((k) => !r.fixed.includes(k))
+                                  .map((k) => {
+                                    const on = r.chosen.includes(k);
+                                    const owner = profAlloc.owner[k];
+                                    const taken = !on && owner ? sourceLabel(owner) || 'outra área' : '';
+                                    return (
+                                      <ProfButton
+                                        key={k}
+                                        k={k}
+                                        bonus={skillBonus(k)}
+                                        on={on}
+                                        taken={taken}
+                                        disabled={!!taken || (!on && r.missing <= 0)}
+                                        onClick={() => setProfPicks({ ...profPicks, [r.id]: toggle(r.chosen, k, r.choice!.count) })}
+                                      />
+                                    );
+                                  })}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })}
+
+              {expAlloc.sources.length > 0 && (
+                <div className="prof-section">
+                  <SectionHead icon="⭐" title="Especialização" hint="Dobra o bônus de proficiência em perícias que você já tem." />
+                  {expAlloc.sources.map((r) => (
                     <div className="skill-area" key={r.id}>
                       <div className="row between">
-                        <strong>{r.id === 'extra' ? 'Perícia repetida' : `${SKILL_AREA_LABEL(r.id)}: ${r.label}`}</strong>
-                        {count > 0 && (
-                          <span className={`tag ${have >= count ? 'gold' : ''}`}>
-                            {have}/{count}
-                          </span>
-                        )}
+                        <strong>{r.label}</strong>
+                        <span className={`tag ${r.chosen.length >= r.count ? 'gold' : ''}`}>
+                          {r.chosen.length}/{r.count}
+                        </span>
                       </div>
-                      <p className="muted small">
-                        {r.id === 'extra'
-                          ? `Duas fontes deram a mesma perícia; escolha ${r.choice!.count === 1 ? 'outra' : `${r.choice!.count} outras`} livremente.`
-                          : [
-                              r.fixed.length ? `Já dá ${r.fixed.map((k) => SKILLS[k].name).join(' e ')} (travadas).` : '',
-                              r.repeated.length
-                                ? `${r.repeated.map((k) => SKILLS[k].name).join(' e ')} já vem de outra fonte e virou escolha livre abaixo.`
-                                : '',
-                              r.choice ? `Escolha ${r.choice.count}${r.choice.from.length < SKILL_KEYS.length ? ' da lista' : ''}.` : '',
-                            ]
-                              .filter(Boolean)
-                              .join(' ')}
-                      </p>
+                      {!r.options.length && <p className="muted small">Escolha as perícias acima primeiro.</p>}
                       <div className="skills-pick">
-                        {r.fixed.map((k) => (
-                          <button key={k} className="skill-toggle on locked" disabled title="Dada por esta fonte; não pode ser removida">
-                            <span>
-                              🔒 {SKILLS[k].name} <span className="abbr">{ABILITY_ABBR[SKILLS[k].ability]}</span>
-                            </span>
-                            <strong>{formatModifier(stats.skills[k].bonus)}</strong>
-                          </button>
-                        ))}
-                        {r.choice?.from
-                          .filter((k) => !r.fixed.includes(k))
-                          .map((k) => {
-                            const on = r.chosen.includes(k);
-                            const taken = !on && ownerLabel(k);
-                            return (
-                              <button
-                                key={k}
-                                className={`skill-toggle ${on ? 'on' : ''} ${taken ? 'taken' : ''}`}
-                                disabled={!!taken || (!on && r.missing <= 0)}
-                                title={taken ? `Já vem de: ${taken}` : undefined}
-                                onClick={() => setSkillPicks({ ...skillPicks, [r.id]: toggle(r.chosen, k, r.choice!.count) as Skill[] })}
-                              >
-                                <span>
-                                  {SKILLS[k].name} <span className="abbr">{ABILITY_ABBR[SKILLS[k].ability]}</span>
-                                  {taken && <span className="abbr"> · {taken}</span>}
-                                </span>
-                                <strong>{formatModifier(stats.skills[k].bonus)}</strong>
-                              </button>
-                            );
-                          })}
+                        {r.options.map((k) => {
+                          const on = r.chosen.includes(k);
+                          const taken = !on && expAlloc.skills.includes(k) ? 'outra especialização' : '';
+                          return (
+                            <ProfButton
+                              key={k}
+                              k={profKey('skill', k)}
+                              bonus={skillBonus(profKey('skill', k))}
+                              on={on}
+                              taken={taken}
+                              expertise
+                              disabled={!!taken || (!on && r.chosen.length >= r.count)}
+                              onClick={() => setProfPicks({ ...profPicks, [r.id]: toggle(r.chosen, k, r.count) })}
+                            />
+                          );
+                        })}
                       </div>
                     </div>
-                  );
-                })
+                  ))}
+                </div>
               )}
 
               {cat && (
@@ -1353,42 +1615,106 @@ export function CreateCharacterPage() {
                         : 'Escolha um talento de origem (antecedentes antigos não definem um).'
                     }
                   />
-                  <CatalogList
-                    items={visible(cat.feats).filter((f) => f.category === 'O')}
-                    books={books}
-                    selected={pick.originFeat ? [pick.originFeat] : []}
-                    onToggle={(f) => setPick({ ...pick, originFeat: pick.originFeat === catalogKey(f) ? '' : catalogKey(f) })}
-                  />
-                  {originFeat && <RulesText title={originFeatName} text={originFeat.text} open />}
+                  {background?.featRef && !customAll ? (
+                    <p className="muted small">
+                      Definido pelo antecedente. Para trocar, ligue a customização completa no topo desta etapa.
+                    </p>
+                  ) : (
+                    <CatalogList
+                      items={visible(cat.feats).filter((f) => f.category === 'O')}
+                      books={books}
+                      selected={pick.originFeat ? [pick.originFeat] : []}
+                      details={(f) => f.text}
+                      onToggle={(f) => {
+                        setPick({ ...pick, originFeat: pick.originFeat === catalogKey(f) ? '' : catalogKey(f) });
+                        setFeatState({ ...featState, origin: {} });
+                      }}
+                    />
+                  )}
+                  {originFeat && <RulesText title={originFeatName} text={originFeat.text} />}
+                  {featResults
+                    .filter((r) => r.inst.key === 'origin')
+                    .map((r) => (
+                      <FeatChoices
+                        key={r.inst.key}
+                        spells={r.inst.feat.spells}
+                        abilities={r.inst.feat.abilities}
+                        state={r.st}
+                        onChange={(st) => setFeat(r.inst.key, st)}
+                        spellCatalog={spellCatalog}
+                        visibleSpell={(x) => contentVisible(x, mode)}
+                        books={books}
+                        level={charLevel}
+                        lockedOption={r.inst.presetOption !== undefined && r.inst.presetOption >= 0}
+                        optionLabel="Lista de magias"
+                      />
+                    ))}
+                  {species?.featChoice && (
+                    <>
+                      <SectionHead
+                        icon="🧑"
+                        title={`Talento da espécie (${species.name})`}
+                        hint="Esta espécie dá mais um talento de origem (Versatile)."
+                      />
+                      <CatalogList
+                        items={visible(cat.feats).filter(
+                          (f) => species.featChoice!.categories.includes(f.category) && (f.repeatable || catalogKey(f) !== pick.originFeat),
+                        )}
+                        books={books}
+                        selected={pick.speciesFeat ? [pick.speciesFeat] : []}
+                        details={(f) => f.text}
+                        onToggle={(f) => {
+                          setPick({ ...pick, speciesFeat: pick.speciesFeat === catalogKey(f) ? '' : catalogKey(f) });
+                          setFeatState({ ...featState, speciesFeat: {} });
+                        }}
+                      />
+                      {featResults
+                        .filter((r) => r.inst.key === 'speciesFeat')
+                        .map((r) => (
+                          <FeatChoices
+                            key={r.inst.key}
+                            spells={r.inst.feat.spells}
+                            abilities={r.inst.feat.abilities}
+                            state={r.st}
+                            onChange={(st) => setFeat(r.inst.key, st)}
+                            spellCatalog={spellCatalog}
+                            visibleSpell={(x) => contentVisible(x, mode)}
+                            books={books}
+                            level={charLevel}
+                            optionLabel="Lista de magias"
+                          />
+                        ))}
+                    </>
+                  )}
+                  {featResults.some((r) => !isEmptyGrant(r.inst.feat.grants)) && (
+                    <p className="muted small">As perícias, ferramentas e idiomas dos talentos aparecem nas áreas acima.</p>
+                  )}
                 </>
               )}
 
-              <SectionHead icon="🗣️" title="Idiomas, talento e treinamentos" />
+              <SectionHead
+                icon="🛡️"
+                title={cat ? 'Armas e armaduras' : 'Talento, armas e armaduras'}
+                hint={customAll ? 'Customização completa: edite à vontade.' : 'Calculado pela classe, multiclasse e talentos.'}
+              />
               <div className="grid2">
-                <label>
-                  <span className="field-label">Idiomas (Comum + 2)</span>
-                  <input value={prof.languages} onChange={(e) => setProf({ ...prof, languages: e.target.value })} />
-                </label>
                 {!cat && (
                   <label>
                     <span className="field-label">Talento de origem</span>
-                    <input value={prof.originFeat} onChange={(e) => setProf({ ...prof, originFeat: e.target.value })} />
+                    {customAll ? (
+                      <input value={originFeatName} onChange={(e) => setProf({ ...prof, originFeat: e.target.value })} />
+                    ) : (
+                      <span>{originFeatName || '—'}</span>
+                    )}
                   </label>
                 )}
                 <label>
                   <span className="field-label">Armas</span>
-                  <input
-                    placeholder="Simples, marciais…"
-                    value={prof.weaponProficiencies}
-                    onChange={(e) => setProf({ ...prof, weaponProficiencies: e.target.value })}
-                  />
-                </label>
-                <label>
-                  <span className="field-label">Ferramentas</span>
-                  <input
-                    value={prof.toolProficiencies}
-                    onChange={(e) => setProf({ ...prof, toolProficiencies: e.target.value })}
-                  />
+                  {customAll ? (
+                    <input value={weaponsText} onChange={(e) => setProf({ ...prof, weaponProficiencies: e.target.value })} />
+                  ) : (
+                    <span>{weaponsText || '—'}</span>
+                  )}
                 </label>
               </div>
               <span className="field-label">Treinamento em armaduras</span>
@@ -1403,7 +1729,8 @@ export function CreateCharacterPage() {
                 ).map(([k, label]) => (
                   <button
                     key={k}
-                    className={`pill ${prof.armor[k] ? 'on' : ''}`}
+                    className={`pill ${armorTraining[k] ? 'on' : ''}`}
+                    disabled={!customAll}
                     onClick={() => setProf({ ...prof, armor: { ...prof.armor, [k]: !prof.armor[k] } })}
                   >
                     {label}
@@ -1428,7 +1755,7 @@ export function CreateCharacterPage() {
                       title={`${a.label} (${chosen.length}/${n})`}
                       hint={
                         a.pick.categories.includes('G')
-                          ? 'O PHB 2024 trata o Aumento de Atributo como um talento: escolha "Ability Score Improvement" para subir atributos e ajuste os valores na ficha.'
+                          ? 'O PHB 2024 trata o Aumento de Atributo como um talento: escolha "Ability Score Improvement" e os atributos logo abaixo.'
                           : 'Só aparecem as opções cujos pré-requisitos o personagem já cumpre.'
                       }
                     />
@@ -1444,9 +1771,30 @@ export function CreateCharacterPage() {
                     />
                     {options
                       .filter((o) => chosen.includes(catalogKey(o)))
-                      .map((o) => (
-                        <RulesText key={catalogKey(o)} title={o.name} text={o.text} />
-                      ))}
+                      .map((o) => {
+                        const r = featResults.find((x) => x.inst.key === `${a.key}|${catalogKey(o)}`);
+                        return (
+                          <div key={catalogKey(o)}>
+                            <RulesText title={o.name} text={o.text} />
+                            {r && (
+                              <FeatChoices
+                                spells={r.inst.feat.spells}
+                                abilities={r.inst.feat.abilities}
+                                state={r.st}
+                                onChange={(st) => setFeat(r.inst.key, st)}
+                                spellCatalog={spellCatalog}
+                                visibleSpell={(x) => contentVisible(x, mode)}
+                                books={books}
+                                level={charLevel}
+                                optionLabel="Lista de magias"
+                              />
+                            )}
+                            {r && !isEmptyGrant(r.inst.feat.grants) && (
+                              <p className="muted small">As perícias, ferramentas ou idiomas deste talento são escolhidos na etapa Proficiências.</p>
+                            )}
+                          </div>
+                        );
+                      })}
                   </div>
                 );
               })}
@@ -1731,9 +2079,9 @@ export function CreateCharacterPage() {
               </div>
               <div className="preview-section">
                 <span className="eyebrow">Perícias</span>
-                {skillAlloc.skills.length ? (
+                {proficientSkills.length ? (
                   <div className="save-list">
-                    {skillAlloc.skills.map((s) => (
+                    {proficientSkills.map((s) => (
                       <span key={s} className="prof">
                         <span>
                           <i className="dot" />
