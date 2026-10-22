@@ -105,6 +105,7 @@ describe('monstros', () => {
     expect(imported.body.ids).toHaveLength(1);
 
     const list = (await call('GET', '/monsters', gm)).body;
+    expect(list[0]).toMatchObject({ sizes: ['S'], typeKey: 'fey', edition: '55', legendary: false, spellcaster: false });
     expect(list.map((m: { name: string; origin: string }) => [m.name, m.origin])).toEqual([
       ['Goblin', 'import'],
       ['Ogro', 'custom'],
