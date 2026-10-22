@@ -117,6 +117,15 @@ permissões ficam em tabelas normais.
 - Atualização: a tela consulta `GET /api/encounters/:id?etag=...` a cada 3 s; o etag
   junta a versão do encontro e das fichas envolvidas, e sem mudança a resposta é 204.
 - Dificuldade pelo orçamento de XP do DMG 2024 (`encounterDifficulty`), só para o mestre.
+- Gerador de encontros (`shared/src/encounterGenerator.ts`, tela `/encontros/gerar`): a
+  partir dos níveis do grupo, da dificuldade (Baixa/Moderada/Alta do DMG 2024, mais Fácil = metade da Baixa, Mortal = 1,5× e Épica = 2× a Alta) e de filtros (ND,
+  tipo, formato, limite de monstros, monstros obrigatórios), sorteia ~400 composições
+  e devolve as 3 mais próximas do orçamento sem passar dele. ND máximo padrão: nível
+  médio do grupo − 1 (Fácil) até + 4 (Épica). Os candidatos são uma interface
+  simples (`MonsterCandidate`), vindos do catálogo do 5etools (filtros de edição e
+  ambiente; sem invocações e, por padrão, sem PdMs nomeados) ou do bestiário do mestre.
+  "Criar combate" importa para o bestiário os monstros do catálogo que ainda não estão
+  lá (com o ajuste pré-5.5), cria o encontro na campanha e adiciona os monstros.
 
 ### Concorrência
 

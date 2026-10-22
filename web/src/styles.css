@@ -555,9 +555,9 @@ input.full { width: 100%; margin-bottom: 8px; }
 .pick-list button.on { border-color: var(--accent); background: var(--accent-soft); }
 .pick-list strong { font-family: var(--serif); }
 .difficulty { margin: 4px 0 6px; }
-.badge.diff-low, .badge.diff-trivial { color: var(--ok); border-color: rgba(76, 175, 106, 0.4); }
+.badge.diff-low, .badge.diff-easy, .badge.diff-trivial { color: var(--ok); border-color: rgba(76, 175, 106, 0.4); }
 .badge.diff-moderate { color: var(--gold); border-color: rgba(230, 200, 122, 0.4); }
-.badge.diff-high, .badge.diff-deadly { color: var(--danger); border-color: rgba(226, 85, 63, 0.4); }
+.badge.diff-high, .badge.diff-deadly, .badge.diff-extreme { color: var(--danger); border-color: rgba(226, 85, 63, 0.4); }
 .new-encounter { margin: 4px 0 6px; }
 .new-encounter input { min-width: 0; }
 
@@ -607,6 +607,30 @@ input.full { width: 100%; margin-bottom: 8px; }
 .callout.ok { border-color: rgba(76, 175, 106, 0.4); color: var(--ok); background: transparent; display: flex; gap: 8px; align-items: center; }
 .buy-panel h3 { margin-top: 0; }
 
+/* ---- Gerador de encontros ---- */
+.generator-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.generator-results { position: sticky; top: 76px; }
+@media (max-width: 900px) {
+  .generator-layout { grid-template-columns: 1fr; }
+  .generator-results { position: static; }
+}
+.generator-layout h2:not(:first-child) { margin-top: 18px; }
+.generator-layout label.field { margin-bottom: 10px; }
+.party-rows { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.party-rows .row > input { width: 70px; flex: none; }
+.difficulty-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.difficulty-pick .pill { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; border-radius: 10px; }
+.difficulty-pick .pill span { font-size: 0.75rem; opacity: 0.8; }
+.badge.diff-extreme { background: rgba(226, 85, 63, 0.12); }
+.generator-layout > div > .card > .field-label { display: block; margin: 8px 0 6px; }
+.generated .budget-bar { margin: 8px 0 10px; max-width: none; }
+.generated-list { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.generated-list li { display: flex; align-items: baseline; gap: 8px; }
+.generated-list .count { font-family: var(--serif); font-size: 1.1rem; min-width: 30px; }
+.generated-list a { font-family: var(--serif); font-weight: 700; color: var(--ink); }
+.generated-list a:hover { color: var(--accent); }
+.generated-list .muted { margin-left: auto; white-space: nowrap; }
+.generated button.primary { width: 100%; }
 /* Catálogo de monstros do 5etools */
 .mcat-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; padding-bottom: 72px; }
 .mcat-filters { position: sticky; top: 76px; margin: 0; max-height: calc(100vh - 160px); overflow: auto; }
@@ -661,3 +685,4 @@ input.full { width: 100%; margin-bottom: 8px; }
 .mcat-preview .monster-abilities, .monster-edit-preview .monster-abilities, .import-preview .monster-abilities { grid-template-columns: repeat(3, 1fr); }
 .mcat-preview .monster-ability:nth-child(3), .monster-edit-preview .monster-ability:nth-child(3), .import-preview .monster-ability:nth-child(3) { border-right: none; }
 .mcat-preview .monster-ability:nth-child(-n + 3), .monster-edit-preview .monster-ability:nth-child(-n + 3), .import-preview .monster-ability:nth-child(-n + 3) { border-bottom: 1px solid var(--line); }
+.generated-list .name { font-family: var(--serif); font-weight: 700; }

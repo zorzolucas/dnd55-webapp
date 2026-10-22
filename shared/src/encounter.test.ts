@@ -111,8 +111,12 @@ describe('nomes e dificuldade', () => {
   it('orçamento de XP de 2024', () => {
     // 4 personagens de nível 3: baixa 600, moderada 900, alta 1600.
     const d = encounterDifficulty([3, 3, 3, 3], [450, 450]);
-    expect(d.budget).toEqual({ low: 600, moderate: 900, high: 1600 });
+    expect(d.budget).toEqual({ easy: 300, low: 600, moderate: 900, high: 1600, deadly: 2400, extreme: 3200 });
     expect(d.difficulty).toBe('moderate');
     expect(encounterDifficulty([3, 3, 3, 3], [1800]).difficulty).toBe('deadly');
+    expect(encounterDifficulty([3, 3, 3, 3], [250]).difficulty).toBe('easy');
+    expect(encounterDifficulty([3, 3, 3, 3], [100]).difficulty).toBe('trivial');
+    expect(encounterDifficulty([3, 3, 3, 3], [2900]).difficulty).toBe('extreme');
+    expect(encounterDifficulty([3, 3, 3, 3], [5000]).difficulty).toBe('extreme');
   });
 });

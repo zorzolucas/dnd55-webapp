@@ -4,6 +4,7 @@ import {
   CONDITIONS,
   CONDITION_KEYS,
   DIFFICULTY_LABEL,
+  DIFFICULTY_LEVELS,
   HEALTH_LABEL,
   crToNumber,
   encounterDifficulty,
@@ -653,8 +654,9 @@ function DifficultyCard({ combatants }: { combatants: CombatantView[] }) {
         <span className={`badge diff-${d.difficulty}`}>{DIFFICULTY_LABEL[d.difficulty]}</span> {fmt(d.xp)} XP de monstros
       </p>
       <p className="muted small">
-        Orçamento do grupo ({levels.length} personagens): baixa {fmt(d.budget.low)} · moderada {fmt(d.budget.moderate)} · alta{' '}
-        {fmt(d.budget.high)} XP, pelas regras de 2024.
+        Orçamento do grupo ({levels.length} personagens):{' '}
+        {DIFFICULTY_LEVELS.map((k) => `${DIFFICULTY_LABEL[k].toLowerCase()} ${fmt(d.budget[k])}`).join(' · ')} XP. Baixa, moderada e alta
+        são as do DMG 2024.
       </p>
     </section>
   );

@@ -391,40 +391,50 @@ const XP_BUDGET: [number, number, number][] = [
   [3800, 6100, 9800], [4500, 7200, 11700], [5000, 8700, 14200], [5500, 10700, 17200], [6400, 13200, 22000],
 ];
 
-export type Difficulty = 'trivial' | 'low' | 'moderate' | 'high' | 'deadly';
+// Baixa, Moderada e Alta são as do DMG 2024. Fácil, Mortal e Épica estendem a
+// mesma tabela (metade da Baixa; 1,5× e 2× a Alta) para quem quer mais opções.
+export const DIFFICULTY_LEVELS = ['easy', 'low', 'moderate', 'high', 'deadly', 'extreme'] as const;
+export type DifficultyLevel = (typeof DIFFICULTY_LEVELS)[number];
+export type Difficulty = 'trivial' | DifficultyLevel;
 export const DIFFICULTY_LABEL: Record<Difficulty, string> = {
   trivial: 'Trivial',
+  easy: 'Fácil',
   low: 'Baixa',
   moderate: 'Moderada',
   high: 'Alta',
-  deadly: 'Acima de alta',
+  deadly: 'Mortal',
+  extreme: 'Épica',
+};
+export const DIFFICULTY_HINT: Record<DifficultyLevel, string> = {
+  easy: 'Aquecimento; quase sem risco.',
+  low: 'DMG 2024: gasta poucos recursos.',
+  moderate: 'DMG 2024: pode derrubar alguém sem cuidado.',
+  high: 'DMG 2024: pode ser letal para um ou mais personagens.',
+  deadly: 'Além do DMG: chance real de mortes.',
+  extreme: 'Além do DMG: luta de chefe, fuga pode ser a saída.',
 };
 
 export interface EncounterDifficulty {
   xp: number;
-  budget: { low: number; moderate: number; high: number };
+  budget: Record<DifficultyLevel, number>;
   difficulty: Difficulty;
 }
 
-// Soma o XP dos monstros e compara com o orçamento do grupo.
+// Soma o XP dos monstros e compara com o orçamento do grupo: a dificuldade é a
+// primeira faixa cujo orçamento comporta o XP.
 export function encounterDifficulty(levels: number[], monsterXp: number[]): EncounterDifficulty {
-  const budget = { low: 0, moderate: 0, high: 0 };
+  const budget: Record<DifficultyLevel, number> = { easy: 0, low: 0, moderate: 0, high: 0, deadly: 0, extreme: 0 };
   for (const lvl of levels) {
     const [l, m, h] = XP_BUDGET[Math.min(20, Math.max(1, lvl)) - 1];
     budget.low += l;
     budget.moderate += m;
     budget.high += h;
   }
+  budget.easy = Math.floor(budget.low / 2);
+  budget.deadly = Math.floor(budget.high * 1.5);
+  budget.extreme = budget.high * 2;
   const xp = monsterXp.reduce((a, b) => a + b, 0);
   const difficulty: Difficulty =
-    xp > budget.high
-      ? 'deadly'
-      : xp > budget.moderate
-        ? 'high'
-        : xp > budget.low
-          ? 'moderate'
-          : xp >= budget.low / 2
-            ? 'low'
-            : 'trivial';
+    xp < budget.easy / 2 ? 'trivial' : (DIFFICULTY_LEVELS.find((d) => xp <= budget[d]) ?? 'extreme');
   return { xp, budget, difficulty };
 }
