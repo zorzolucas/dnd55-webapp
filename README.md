@@ -52,7 +52,10 @@ Para testar o build localmente: `vercel build`; para rodar os dois serviços jun
   e rolagem de ataques, dano, salvaguardas e PV. Monstros podem ficar numa campanha
   (só os mestres veem).
 - Importação de monstros do 5etools: colar o JSON ou enviar arquivos; com
-  `npm run dados:5etools` (ou `FIVETOOLS_URL` no servidor) aparece também um catálogo por livro.
+  `npm run dados:5etools` (ou `FIVETOOLS_URL` no servidor) aparece também o catálogo completo:
+  todos os monstros do 5etools sem importar nada, em seções (tipo, faixa de ND, livro) com
+  filtros de edição (5.5 e compatíveis x demais), ND, tipo, tamanho, ambiente e livro, e
+  adição ao bestiário com um clique ou em lote.
 - Criação de personagem com o catálogo do 5etools (mesma configuração): classes e
   subclasses de todos os livros (Tasha, Xanathar, Eberron…), espécies, antecedentes,
   talentos, Estilos de Luta, Invocações, magias por lista de classe e equipamento

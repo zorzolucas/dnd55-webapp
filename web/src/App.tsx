@@ -9,6 +9,7 @@ import { HomePage } from './pages/HomePage';
 import { ImportMonstersPage } from './pages/ImportMonstersPage';
 import { LoginPage } from './pages/LoginPage';
 import { MarketPage } from './pages/MarketPage';
+import { MonsterCatalogPage } from './pages/MonsterCatalogPage';
 import { MonsterPage } from './pages/MonsterPage';
 import { MonstersPage } from './pages/MonstersPage';
 import { SharedCharacterPage } from './pages/SharedCharacterPage';
@@ -19,6 +20,7 @@ function crumb(path: string): string | null {
   if (path.startsWith('/personagens/')) return 'Ficha';
   if (path === '/monstros') return 'Bestiário';
   if (path === '/monstros/importar') return 'Importar monstros';
+  if (path === '/monstros/catalogo') return 'Catálogo de monstros';
   if (path.startsWith('/monstros/')) return 'Monstro';
   if (path.startsWith('/campanhas/')) return 'Campanha';
   if (path.startsWith('/combates/')) return 'Combate';
@@ -70,6 +72,7 @@ export function App() {
               <Route path="/combates/:id" element={<EncounterPage />} />
               <Route path="/monstros" element={<MonstersPage />} />
               <Route path="/monstros/importar" element={<ImportMonstersPage />} />
+              <Route path="/monstros/catalogo" element={<MonsterCatalogPage />} />
               <Route path="/monstros/:id" element={<MonsterPage />} />
               <Route path="*" element={<Navigate to="/" />} />
             </>

@@ -8,3 +8,4 @@ export * from './encounter';
 export * from './catalog5etools';
 export * from './catalogSheet';
 export * from './market';
+export * from './monsterCatalog';
