@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { formatModifier, rollDice, rolledDice } from '@dnd55/shared';
-import { dice3dEnabled, roll3d, setDice3dEnabled } from '../lib/dice3d';
+import { roll3d } from '../lib/dice3d';
+import { DiceSettingsDialog } from './DiceSettings';
 
 export function SectionHead({
   icon,
@@ -52,15 +53,16 @@ interface Roll {
 interface Dice {
   d20(label: string, bonus: number): void;
   formula(label: string, formula: string): void; // dano, PV: "2d6 + 3"
+  settings(): void; // abre a personalização dos dados 3D
 }
 
-const DiceContext = createContext<Dice>({ d20: () => {}, formula: () => {} });
+const DiceContext = createContext<Dice>({ d20: () => {}, formula: () => {}, settings: () => {} });
 export const useRoll = () => useContext(DiceContext).d20;
 export const useRollDice = () => useContext(DiceContext).formula;
 
 export function DiceProvider({ children }: { children: ReactNode }) {
   const [rolls, setRolls] = useState<Roll[]>([]);
-  const [show3d, setShow3d] = useState(dice3dEnabled);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const push = useCallback((r: Omit<Roll, 'id'>) => {
     const roll = { ...r, id: Date.now() + Math.random() };
     setRolls((prev) => [roll, ...prev].slice(0, 4));
@@ -81,6 +83,7 @@ export function DiceProvider({ children }: { children: ReactNode }) {
         const r = rollDice(formula);
         if (r) void roll3d(rolledDice(r)).then(() => push({ label, total: r.total, detail: r.detail, kind: 'normal' }));
       },
+      settings: () => setSettingsOpen(true),
     }),
     [push],
   );
@@ -96,20 +99,24 @@ export function DiceProvider({ children }: { children: ReactNode }) {
               <strong>{r.total}</strong>
               <span className="muted small">{r.detail}</span>
             </div>
-            <button
-              type="button"
-              className="link small dice-3d-toggle"
-              onClick={() => {
-                setDice3dEnabled(!show3d);
-                setShow3d(!show3d);
-              }}
-            >
-              {show3d ? 'Desligar dados 3D' : 'Ligar dados 3D'}
+            <button type="button" className="link small dice-3d-toggle" onClick={dice.settings}>
+              Personalizar dados
             </button>
           </div>
         ))}
       </div>
+      <DiceSettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </DiceContext.Provider>
+  );
+}
+
+// Botão do topo que abre a personalização dos dados.
+export function DiceSettingsButton() {
+  const { settings } = useContext(DiceContext);
+  return (
+    <button type="button" className="link dice-settings-button" title="Personalizar dados 3D" aria-label="Personalizar dados 3D" onClick={settings}>
+      🎲
+    </button>
   );
 }
 

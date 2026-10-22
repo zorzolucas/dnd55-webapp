@@ -387,6 +387,27 @@ button.roll.bonus { width: 40px; text-align: right; }
 .dice-3d { position: fixed; inset: 0; z-index: 45; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
 .dice-3d.show { opacity: 1; transition: none; }
 .dice-3d canvas { display: block; width: 100%; height: 100%; }
+.dice-settings-button { font-size: 1.1rem; line-height: 1; padding: 2px; }
+.dice-settings {
+  position: fixed; inset: auto auto 16px 16px; z-index: 44; margin: 0; width: min(380px, calc(100vw - 32px)); max-height: calc(100vh - 90px); overflow: auto;
+  background: var(--card); color: var(--ink); border: 1px solid var(--line-strong); border-radius: 12px; padding: 16px 18px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
+.dice-settings h2 { margin: 0; font-size: 1.15rem; }
+.dice-settings fieldset { border: 0; padding: 0; margin: 8px 0; min-width: 0; }
+.dice-settings fieldset:disabled { opacity: 0.45; }
+.dice-settings label.field { margin-bottom: 10px; }
+.dice-settings input[type='range'] { accent-color: var(--accent); padding: 0; }
+.dice-settings input[type='color'] { padding: 2px; height: 34px; cursor: pointer; }
+.dice-swatches { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0 14px; }
+.dice-swatches .swatch { width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 2px solid var(--line-strong); }
+.dice-swatches .swatch.theme { background: conic-gradient(var(--accent) 0 50%, var(--gold) 0); }
+.dice-swatches .swatch.on { border-color: var(--ink); box-shadow: 0 0 0 2px var(--accent); }
+.dice-swatches input[type='color'] { width: 38px; height: 32px; }
+@media (max-width: 640px) {
+  .dice-settings { inset: auto 16px 16px 16px; width: auto; }
+  .dice-settings .grid2 { grid-template-columns: 1fr 1fr; }
+  .dice-settings label.field.wide { grid-column: span 2; }
+}
 
 /* Cartões de personagem */
 .char-grid { list-style: none; padding: 0; margin: 0 0 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
