@@ -152,6 +152,10 @@ permissões ficam em tabelas normais.
 - Atualização: a tela consulta `GET /api/encounters/:id?etag=...` a cada 3 s; o etag
   junta a versão do encontro e das fichas envolvidas, e sem mudança a resposta é 204.
 - Dificuldade pelo orçamento de XP do DMG 2024 (`encounterDifficulty`), só para o mestre.
+  Em campanha 5e 2014 vale o DMG 2014: limiares Fácil/Média/Difícil/Mortal por personagem e
+  XP ajustado pelo multiplicador de quantidade de monstros (`xpMultiplier2014`, um degrau
+  acima com menos de 3 personagens e um abaixo com 6 ou mais); Épica = 1,5× Mortal. O
+  gerador usa o mesmo XP ajustado (`edition` em `GeneratorOptions`).
 - Gerador de encontros (`shared/src/encounterGenerator.ts`, tela `/encontros/gerar`): a
   partir dos níveis do grupo, da dificuldade (Baixa/Moderada/Alta do DMG 2024, mais Fácil = metade da Baixa, Mortal = 1,5× e Épica = 2× a Alta) e de filtros (ND,
   tipo, formato, limite de monstros, monstros obrigatórios), sorteia ~400 composições

@@ -5,6 +5,7 @@ import {
   applyEncounterAction,
   applyHpChange,
   encounterDifficulty,
+  xpMultiplier2014,
   healthOf,
   newEncounterState,
   numberedNames,
@@ -118,5 +119,19 @@ describe('nomes e dificuldade', () => {
     expect(encounterDifficulty([3, 3, 3, 3], [100]).difficulty).toBe('trivial');
     expect(encounterDifficulty([3, 3, 3, 3], [2900]).difficulty).toBe('extreme');
     expect(encounterDifficulty([3, 3, 3, 3], [5000]).difficulty).toBe('extreme');
+  });
+
+  it('dificuldade do DMG 2014: limiares e multiplicador por quantidade', () => {
+    // 4 personagens de nível 3: fácil 300, média 600, difícil 900, mortal 1.600.
+    const two = encounterDifficulty([3, 3, 3, 3], [200, 200], '2014');
+    expect(two).toMatchObject({ rawXp: 400, multiplier: 1.5, xp: 600, difficulty: 'moderate' });
+    expect(two.thresholds).toMatchObject({ easy: 300, moderate: 600, high: 900, deadly: 1600 });
+    expect(encounterDifficulty([3, 3, 3, 3], [450], '2014').difficulty).toBe('easy');
+    expect(encounterDifficulty([3, 3, 3, 3], [250], '2014').difficulty).toBe('trivial');
+    expect(encounterDifficulty([3, 3, 3, 3], [50, 50, 50, 50, 50, 50, 50, 50], '2014')).toMatchObject({ xp: 1000, difficulty: 'high' });
+    // Grupo pequeno sobe um degrau; grande desce.
+    expect(xpMultiplier2014(1, 2)).toBe(1.5);
+    expect(xpMultiplier2014(1, 6)).toBe(0.5);
+    expect(xpMultiplier2014(15, 4)).toBe(4);
   });
 });

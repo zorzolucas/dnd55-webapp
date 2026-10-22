@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { xpMultiplier2014 } from './encounter';
 import { creatureTypeOf, defaultMaxCr, generateEncounters, type MonsterCandidate } from './encounterGenerator';
 
 // Gerador pseudoaleatório com semente, para os testes serem estáveis.
@@ -83,5 +84,19 @@ describe('gerador de encontros', () => {
   it('explica quando não dá', () => {
     expect(generateEncounters(POOL, { levels: [1], difficulty: 'low', shape: 'any', maxMonsters: 4, types: ['undead'] }).message).toMatch(/filtros/);
     expect(generateEncounters(POOL, { levels: [1], difficulty: 'low', shape: 'any', maxMonsters: 4, required: ['Dragão Jovem'] }).message).toMatch(/passam do orçamento/);
+  });
+
+  it('2014: XP ajustado pela quantidade de monstros e faixas Fácil a Mortal', () => {
+    const levels = [3, 3, 3, 3]; // limiares 2014: fácil 300, média 600, difícil 900, mortal 1.600
+    const out = generateEncounters(POOL, { levels, difficulty: 'moderate', shape: 'any', maxMonsters: 8, edition: '2014' }, 3, seeded(3));
+    expect(out.options.length).toBeGreaterThan(0);
+    for (const o of out.options) {
+      expect(o.target).toBe(899);
+      expect(o.result.xp).toBeGreaterThanOrEqual(600);
+      expect(o.result.xp).toBeLessThanOrEqual(899);
+      expect(o.result.difficulty).toBe('moderate');
+      const n = o.monsters.reduce((a, x) => a + x.count, 0);
+      expect(o.result.xp).toBe(Math.round(o.result.rawXp! * xpMultiplier2014(n, 4)));
+    }
   });
 });

@@ -4,8 +4,9 @@ import {
   CREATURE_TYPES,
   CR_VALUES,
   DIFFICULTY_HINT,
-  DIFFICULTY_LABEL,
-  DIFFICULTY_LEVELS,
+  DIFFICULTY_HINT_2014,
+  difficultyLabel,
+  difficultyLevels,
   DEFAULT_EDITION_FILTER,
   EDITION_FILTERS,
   ENCOUNTER_SHAPES,
@@ -59,7 +60,8 @@ const encounterName = (g: GeneratedEncounter) =>
     .slice(0, 80);
 
 // Gerador de encontros: o mestre descreve o grupo, a dificuldade e que tipo de
-// monstro quer; o gerador monta opções dentro do orçamento de XP de 2024.
+// monstro quer; o gerador monta opções dentro do orçamento de XP da edição (DMG 2024,
+// ou limiares e multiplicador do DMG 2014).
 export function EncounterGeneratorPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -114,7 +116,13 @@ export function EncounterGeneratorPage() {
   }, [campaign]);
 
   const levels = party.flatMap((r) => Array.from({ length: r.count }, () => r.level));
-  const budget = encounterDifficulty(levels, []).budget;
+  const partyXp = encounterDifficulty(levels, [], edition);
+  const budget = partyXp.budget;
+  const hint = (d: GeneratorDifficulty) => (edition === '2014' ? DIFFICULTY_HINT_2014[d] : DIFFICULTY_HINT[d]) ?? '';
+  // Na 2014 "Baixa" não existe: vira Fácil.
+  useEffect(() => {
+    if (!difficultyLevels(edition).includes(difficulty)) setDifficulty('easy');
+  }, [edition, difficulty]);
   const candidates = useMemo<MonsterCandidate[]>(
     () =>
       source === 'catalog'
@@ -139,6 +147,7 @@ export function EncounterGeneratorPage() {
     setOut(
       generateEncounters(candidates, {
         levels,
+        edition,
         difficulty,
         shape,
         maxMonsters,
@@ -204,7 +213,10 @@ export function EncounterGeneratorPage() {
         <div>
           <span className="eyebrow accent">Mestre</span>
           <h1>Gerar encontro</h1>
-          <p className="muted">Diga quem vai lutar e o quanto deve doer; o gerador monta opções pelo orçamento de XP de 2024.</p>
+          <p className="muted">
+            Diga quem vai lutar e o quanto deve doer; o gerador monta opções pelo{' '}
+            {edition === '2014' ? 'XP ajustado do DMG 2014 (com o multiplicador pela quantidade de monstros)' : 'orçamento de XP de 2024'}.
+          </p>
         </div>
       </div>
 
@@ -260,14 +272,14 @@ export function EncounterGeneratorPage() {
 
             <h2>Dificuldade</h2>
             <div className="difficulty-pick">
-              {DIFFICULTY_LEVELS.map((d) => (
-                <button key={d} className={`pill ${difficulty === d ? 'on' : ''}`} title={DIFFICULTY_HINT[d]} onClick={() => setDifficulty(d)}>
-                  <strong>{DIFFICULTY_LABEL[d]}</strong>
-                  <span>até {fmt(budget[d])} XP</span>
+              {difficultyLevels(edition).map((d) => (
+                <button key={d} className={`pill ${difficulty === d ? 'on' : ''}`} title={hint(d)} onClick={() => setDifficulty(d)}>
+                  <strong>{difficultyLabel(d, edition)}</strong>
+                  <span>{partyXp.thresholds ? `a partir de ${fmt(partyXp.thresholds[d])}` : `até ${fmt(budget[d])}`} XP</span>
                 </button>
               ))}
             </div>
-            <p className="muted small">{DIFFICULTY_HINT[difficulty]}</p>
+            <p className="muted small">{hint(difficulty)}</p>
           </section>
 
           <section className="card">
@@ -428,9 +440,10 @@ export function EncounterGeneratorPage() {
           {out?.options.map((g, i) => (
             <section key={i} className="card generated">
               <div className="row between">
-                <span className={`badge diff-${g.result.difficulty}`}>{DIFFICULTY_LABEL[g.result.difficulty]}</span>
+                <span className={`badge diff-${g.result.difficulty}`}>{difficultyLabel(g.result.difficulty, edition)}</span>
                 <span className="muted small">
                   {fmt(g.result.xp)} de {fmt(g.target)} XP
+                  {g.result.multiplier !== undefined && ` (ajustado: ${fmt(g.result.rawXp!)} × ${g.result.multiplier.toLocaleString('pt-BR')})`}
                 </span>
               </div>
               <div className="budget-bar">

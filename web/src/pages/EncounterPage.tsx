@@ -3,14 +3,15 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   CONDITIONS,
   CONDITION_KEYS,
-  DIFFICULTY_LABEL,
-  DIFFICULTY_LEVELS,
+  difficultyLabel,
+  difficultyLevels,
   HEALTH_LABEL,
   crToNumber,
   encounterDifficulty,
   formatModifier,
   type CampaignDto,
   type CombatantView,
+  type Edition,
   type Condition,
   type EncounterAction,
   type EncounterDto,
@@ -199,7 +200,7 @@ export function EncounterPage() {
         <aside className="combat-side">
           {selected && <CombatantPanel key={selected.id} c={selected} gm={gm} act={act} onClose={() => setSelectedId(null)} />}
           {gm && dto.status !== 'ended' && <AddPanel dto={dto} act={act} />}
-          {gm && <DifficultyCard combatants={dto.combatants} />}
+          {gm && <DifficultyCard combatants={dto.combatants} edition={dto.edition} />}
           <section className="card">
             <h3>Registro</h3>
             {dto.log.length ? (
@@ -644,22 +645,37 @@ function AddPanel({ dto, act }: { dto: EncounterDto; act: Act }) {
   );
 }
 
-function DifficultyCard({ combatants }: { combatants: CombatantView[] }) {
+function DifficultyCard({ combatants, edition }: { combatants: CombatantView[]; edition: Edition }) {
   const levels = combatants.filter((c) => c.kind === 'character' && c.level).map((c) => c.level!);
   const xp = combatants.filter((c) => c.xp).map((c) => c.xp!);
   if (!levels.length || !xp.length) return null;
-  const d = encounterDifficulty(levels, xp);
+  const d = encounterDifficulty(levels, xp, edition);
   const fmt = (n: number) => n.toLocaleString('pt-BR');
   return (
     <section className="card">
       <h3 className="flush">Dificuldade</h3>
       <p className="difficulty">
-        <span className={`badge diff-${d.difficulty}`}>{DIFFICULTY_LABEL[d.difficulty]}</span> {fmt(d.xp)} XP de monstros
+        <span className={`badge diff-${d.difficulty}`}>{difficultyLabel(d.difficulty, edition)}</span> {fmt(d.xp)} XP de monstros
+        {d.multiplier !== undefined && ` (ajustado: ${fmt(d.rawXp!)} × ${d.multiplier.toLocaleString('pt-BR')})`}
       </p>
       <p className="muted small">
-        Orçamento do grupo ({levels.length} personagens):{' '}
-        {DIFFICULTY_LEVELS.map((k) => `${DIFFICULTY_LABEL[k].toLowerCase()} ${fmt(d.budget[k])}`).join(' · ')} XP. Baixa, moderada e alta
-        são as do DMG 2024.
+        {d.thresholds ? (
+          <>
+            Limiares do grupo ({levels.length} personagens):{' '}
+            {difficultyLevels(edition)
+              .map((k) => `${difficultyLabel(k, edition).toLowerCase()} ${fmt(d.thresholds![k])}`)
+              .join(' · ')}{' '}
+            XP. Fácil, média, difícil e mortal são as do DMG 2014; épica vai além.
+          </>
+        ) : (
+          <>
+            Orçamento do grupo ({levels.length} personagens):{' '}
+            {difficultyLevels(edition)
+              .map((k) => `${difficultyLabel(k, edition).toLowerCase()} ${fmt(d.budget[k])}`)
+              .join(' · ')}{' '}
+            XP. Baixa, moderada e alta são as do DMG 2024.
+          </>
+        )}
       </p>
     </section>
   );
