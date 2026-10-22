@@ -11,7 +11,7 @@ import {
   type CharacterSummary,
 } from '@dnd55/shared';
 import { requireUser } from '../auth';
-import { campaignRole, characterAccess } from '../access';
+import { campaignRole, characterAccess, isCharacterGm } from '../access';
 import { newId, now, type Db } from '../db';
 
 interface CharacterRow {
@@ -108,7 +108,8 @@ export function characterRoutes(db: Db) {
   r.get('/characters/:id', async (req, res) => {
     const access = await characterAccess(db, req.params.id, req.user!.id);
     if (!access) return void res.status(404).json({ error: 'Ficha não encontrada.' });
-    res.json(await toDto(db, (await getCharacterRow(db, req.params.id))!, access));
+    const dto = await toDto(db, (await getCharacterRow(db, req.params.id))!, access);
+    res.json({ ...dto, gm: await isCharacterGm(db, req.params.id, req.user!.id) });
   });
 
   r.put('/characters/:id', async (req, res) => {

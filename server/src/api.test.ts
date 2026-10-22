@@ -50,6 +50,8 @@ describe('fichas e compartilhamento', () => {
 
     const asGm = await call('GET', `/characters/${id}`, gm);
     expect(asGm.body.access).toBe('edit');
+    expect(asGm.body.gm).toBe(true);
+    expect((await call('GET', `/characters/${id}`, player)).body.gm).toBe(false);
     expect((await call('GET', `/characters/${id}`, other)).body.access).toBe('view');
     expect((await call('PUT', `/characters/${id}`, other, asGm.body)).status).toBe(403);
 

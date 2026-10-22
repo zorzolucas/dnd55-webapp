@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { CampaignDto, CharacterDto, CharacterSheet as Sheet } from '@dnd55/shared';
 import { CharacterSheet } from '../components/CharacterSheet';
 import { ApiError, api } from '../lib/api';
@@ -95,6 +95,11 @@ export function CharacterPage() {
           {readOnly && ' · somente leitura'}
         </span>
         {!readOnly && <span className={`save-state ${state}`}>{SAVE_LABEL[state]}</span>}
+        {!readOnly && (
+          <Link className="button" to={`/personagens/${id}/mercado`}>
+            🛒 Mercado
+          </Link>
+        )}
         {dto.access === 'owner' && <button onClick={() => setShowShare(!showShare)}>Compartilhar</button>}
         {dto.access === 'owner' && (
           <button
