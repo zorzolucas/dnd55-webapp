@@ -1,5 +1,17 @@
 import { ABILITIES, ABILITY_ABBR, CLASSES, SKILLS, SKILL_KEYS, type Ability, type ClassId, type Skill } from './data';
 import type { CatalogRequirement } from './prerequisites';
+import {
+  ALL_KEYS,
+  ALL_LANGUAGES_LIST,
+  ALL_TOOLS,
+  ANY_LANGUAGE_KEYS,
+  STANDARD_LANGUAGE_KEYS,
+  TOOL_GROUP_KEYS,
+  profKey,
+  type GrantChoice,
+  type GrantSet,
+  type ProfKind,
+} from './proficiencies';
 import type { SkillChoice } from './skillChoice';
 import { entriesToText, stripTags, type EntryHook } from './import5etools';
 
@@ -111,6 +123,7 @@ export interface CatalogClass extends CatalogOrigin {
   skillChoices: SkillChoice;
   weapons: string;
   tools: string;
+  toolGrants: GrantSet; // ferramentas fixas e à escolha
   armor: { light: boolean; medium: boolean; heavy: boolean; shields: boolean };
   subclassLevel: number;
   subclassTitle: string;
@@ -148,6 +161,9 @@ export interface CatalogSpecies extends CatalogOrigin {
   skillText: string;
   skillChoice?: SkillChoice; // perícias à escolha
   languages: string;
+  grants: GrantSet; // perícias, ferramentas e idiomas
+  featChoice?: { categories: string[]; count: number }; // ex.: Humano (Versatile): um talento de origem
+  spells?: SpellGrantOption[]; // linhagens/legados com magias
   traits: CatalogTrait[];
 }
 
@@ -160,6 +176,7 @@ export interface CatalogBackground extends CatalogOrigin {
   skillChoice?: SkillChoice; // perícias à escolha
   tools: string;
   languages: string;
+  grants: GrantSet;
   equipment: EquipmentOption[][];
   traits: CatalogTrait[];
 }
@@ -169,8 +186,40 @@ export interface CatalogFeat extends CatalogOrigin {
   prerequisite: string;
   requires: CatalogRequirement[];
   exclusiveCategories: string[]; // só um talento destas categorias (ex.: marcas de dragão)
+  grants: GrantSet; // perícias, ferramentas e idiomas (ex.: Skilled, Crafter)
+  expertise: number; // Especialização em perícias em que já é proficiente
+  weapons: string[];
+  armor: ('light' | 'medium' | 'heavy' | 'shields')[];
+  abilities: AbilityGrant[]; // alternativas (ex.: +2 em um ou +1 em dois)
+  saveFromAbility: boolean; // proficiência na salvaguarda do atributo escolhido (Resilient)
+  spells?: SpellGrantOption[]; // opções (ex.: Magic Initiate: Cleric, Druid, Wizard)
   repeatable: boolean;
   text: string;
+}
+
+// Aumento de atributo de talento: fixo e/ou "count" atributos de "from", +amount cada.
+export interface AbilityGrant {
+  fixed: Partial<Record<Ability, number>>;
+  choose?: { from: Ability[]; count: number; amount: number };
+  max: number; // 20 (30 nas dádivas épicas)
+}
+
+// Magias dadas por talento ou espécie. "atLevel" é o nível de personagem.
+export interface SpellGrantChoice {
+  levels: number[];
+  classes: string[]; // minúsculas, em inglês; vazio = qualquer lista
+  schools: string[];
+  count: number;
+  atLevel: number;
+  note: string;
+}
+
+export interface SpellGrantOption {
+  name: string; // ex.: "Wizard Spells", "Drow"
+  ability?: Ability;
+  abilityChoice: Ability[];
+  fixed: { name: string; atLevel: number; note: string }[]; // nome em minúsculas
+  choices: SpellGrantChoice[];
 }
 
 export interface CatalogOptionalFeature extends CatalogOrigin {
@@ -395,6 +444,162 @@ function skillsFrom(list: Json): { skills: Skill[]; text: string; choice?: Skill
     }
   }
   return { skills, text: choices.join('; '), choice };
+}
+
+// ---- Proficiências, magias e atributos dados por espécie, antecedente e talento ----
+
+const canonical = (list: readonly string[], name: string) => list.find((x) => lc(x) === lc(name));
+function profKeyFor(kind: ProfKind, raw: string): string | undefined {
+  const name = stripTags(String(raw)).split('|')[0].trim();
+  if (!name) return undefined;
+  if (kind === 'skill') return toSkill(name) ? profKey('skill', toSkill(name)) : undefined;
+  if (kind === 'tool') return profKey('tool', canonical(ALL_TOOLS, name) ?? titleCase(name));
+  return profKey('lang', canonical(ALL_LANGUAGES_LIST, name) ?? titleCase(name));
+}
+
+// "anySkill", "anyTool", "anyArtisansTool"… ou um nome; sem tipo certo, tenta perícia, ferramenta e idioma.
+function tokenKeys(token: string, kind?: ProfKind): string[] {
+  switch (token) {
+    case 'anySkill':
+      return ALL_KEYS.skill;
+    case 'anyTool':
+      return ALL_KEYS.tool;
+    case 'anyArtisansTool':
+      return TOOL_GROUP_KEYS.artisan;
+    case 'anyGamingSet':
+      return TOOL_GROUP_KEYS.gaming;
+    case 'anyMusicalInstrument':
+      return TOOL_GROUP_KEYS.music;
+    case 'anyLanguage':
+      return ANY_LANGUAGE_KEYS;
+    case 'anyStandard':
+      return STANDARD_LANGUAGE_KEYS;
+    case 'anyExotic':
+    case 'anyRare':
+      return ANY_LANGUAGE_KEYS.filter((k) => !STANDARD_LANGUAGE_KEYS.includes(k));
+  }
+  const kinds: ProfKind[] = kind ? [kind] : ['skill', 'tool', 'lang'];
+  for (const k of kinds) {
+    const key = profKeyFor(k, token);
+    if (key && (k !== 'skill' || key) && (kind || ALL_KEYS[k].includes(key))) return [key];
+  }
+  return [];
+}
+
+// Formato do 5etools: [{ "elvish": true, "anyStandard": 1, choose: { from, count } }].
+// Mais de um item na lista são alternativas: viram uma escolha só, da união.
+export function grantsFrom(list: Json, kind?: ProfKind): GrantSet {
+  const entries = asArray(list).filter((e: Json) => e && typeof e === 'object');
+  const sets = entries.map((e: Json) => {
+    const fixed: string[] = [];
+    const choices: GrantChoice[] = [];
+    for (const [k, v] of Object.entries<Json>(e)) {
+      if (k === 'choose') {
+        for (const c of asArray(v)) {
+          const from = [...new Set(asArray(c?.from).flatMap((t: Json) => tokenKeys(String(t), kind)))];
+          if (from.length) choices.push({ from, count: Number(c?.count) || 1 });
+        }
+      } else if (k === 'any') {
+        const all = kind === 'lang' ? ANY_LANGUAGE_KEYS : kind ? ALL_KEYS[kind] : [];
+        if (all.length) choices.push({ from: all, count: Number(v) || 1 });
+      } else if (k.startsWith('any') && typeof v === 'number') {
+        const from = tokenKeys(k, kind);
+        if (from.length) choices.push({ from, count: v });
+      } else if (v === true) {
+        const key = tokenKeys(k, kind)[0];
+        if (key) fixed.push(key);
+      }
+    }
+    return { fixed, choices };
+  });
+  if (sets.length <= 1) return sets[0] ?? { fixed: [], choices: [] };
+  const from = [...new Set(sets.flatMap((x: GrantSet) => [...x.fixed, ...x.choices.flatMap((c) => c.from)]))];
+  const count = Math.max(1, ...sets.map((x: GrantSet) => x.fixed.length + x.choices.reduce((n, c) => n + c.count, 0)));
+  return { fixed: [], choices: [{ from, count }] };
+}
+
+function featChoiceOf(feats: Json): CatalogSpecies['featChoice'] {
+  const any = asArray(feats).find((f: Json) => f?.anyFromCategory)?.anyFromCategory;
+  return any ? { categories: asArray(any.category), count: Number(any.count) || 1 } : undefined;
+}
+
+export function mergeGrants(...sets: (GrantSet | undefined)[]): GrantSet {
+  return {
+    fixed: [...new Set(sets.flatMap((x) => x?.fixed ?? []))],
+    choices: sets.flatMap((x) => x?.choices ?? []),
+  };
+}
+
+function abilityGrants(list: Json, max: number): AbilityGrant[] {
+  return asArray(list)
+    .filter((a: Json) => a && typeof a === 'object')
+    .map((a: Json) => {
+      const fixed: Partial<Record<Ability, number>> = {};
+      for (const ab of ABILITIES) if (typeof a[ab] === 'number') fixed[ab] = a[ab];
+      const c = a.choose;
+      const from = asArray(c?.from).filter(isAbility);
+      return {
+        fixed,
+        choose: from.length ? { from, count: Number(c.count) || 1, amount: Number(c.amount) || 1 } : undefined,
+        max,
+      };
+    })
+    .filter((a: AbilityGrant) => a.choose || Object.keys(a.fixed).length);
+}
+
+function parseSpellFilter(f: string) {
+  const out = { levels: [] as number[], classes: [] as string[], schools: [] as string[] };
+  for (const part of f.split('|')) {
+    const [k, v = ''] = part.split('=');
+    const vals = v.split(';').filter(Boolean);
+    if (lc(k) === 'level') out.levels = vals.map(Number).filter((n) => !isNaN(n));
+    else if (lc(k) === 'class') out.classes = vals.map(lc);
+    else if (lc(k) === 'school') out.schools = vals.map((x) => x.toUpperCase());
+  }
+  return out;
+}
+
+const USES: Record<string, string> = { daily: 'descanso longo', rest: 'descanso curto ou longo' };
+
+export function spellGrantsFrom(list: Json): SpellGrantOption[] | undefined {
+  const opts = asArray(list)
+    .filter((o: Json) => o && typeof o === 'object')
+    .map((o: Json) => {
+      const opt: SpellGrantOption = {
+        name: stripTags(String(o.name ?? '')),
+        ability: typeof o.ability === 'string' && isAbility(o.ability) ? o.ability : undefined,
+        abilityChoice: asArray(o.ability?.choose).filter(isAbility),
+        fixed: [],
+        choices: [],
+      };
+      const walk = (val: Json, note: string, atLevel: number) => {
+        if (Array.isArray(val)) {
+          for (const it of val) {
+            if (typeof it === 'string') opt.fixed.push({ name: lc(it.split('|')[0].split('#')[0]).trim(), atLevel, note });
+            else if (typeof it?.choose === 'string') opt.choices.push({ ...parseSpellFilter(it.choose), count: Number(it.count) || 1, atLevel, note });
+          }
+        } else if (val && typeof val === 'object')
+          for (const [k, v] of Object.entries<Json>(val)) {
+            if (k === 'daily' || k === 'rest')
+              for (const [n, arr] of Object.entries<Json>(v ?? {})) walk(arr, `${n.replace(/e$/, '')}×/${USES[k]}`, atLevel);
+            else if (k === 'will') walk(v, 'à vontade', atLevel);
+            else if (k === 'ritual') walk(v, 'só como ritual', atLevel);
+            else if (k === '_') walk(v, note, atLevel);
+          }
+      };
+      for (const [kind, note] of [
+        ['known', ''],
+        ['prepared', 'Sempre preparada'],
+        ['innate', ''],
+      ] as const)
+        for (const [lvl, val] of Object.entries<Json>(o[kind] ?? {})) {
+          const atLevel = lvl === '_' ? 1 : Number(lvl);
+          if (atLevel) walk(val, note, atLevel);
+        }
+      return opt;
+    })
+    .filter((o: SpellGrantOption) => o.fixed.length || o.choices.length);
+  return opts.length ? opts : undefined;
 }
 
 // "thirsting blade|xphb", "initiate of high sorcery|dsotdq|initiate of high sorcery (nuitari)",
@@ -894,6 +1099,7 @@ function buildClasses(files: Json[], published: Published, idx: ItemIndex): Clas
           skillChoices,
           weapons: listText(c.startingProficiencies?.weapons),
           tools: listText(c.startingProficiencies?.tools),
+          toolGrants: grantsFrom(c.startingProficiencies?.toolProficiencies, 'tool'),
           armor: armorFrom(c.startingProficiencies?.armor),
           subclassLevel: base.legacy ? subclassLevel : 3,
           subclassTitle: c.subclassTitle ?? 'Subclasse',
@@ -986,6 +1192,14 @@ function buildSpecies(file: Json, published: Published): CatalogSpecies[] {
         skillText: sk.text,
         skillChoice: sk.choice,
         languages: proficiencyText(r.languageProficiencies, LANGUAGE_ANY),
+        grants: mergeGrants(
+          grantsFrom(r.skillProficiencies, 'skill'),
+          grantsFrom(r.toolProficiencies, 'tool'),
+          grantsFrom(r.languageProficiencies, 'lang'),
+          grantsFrom(r.skillToolLanguageProficiencies),
+        ),
+        featChoice: featChoiceOf(r.feats),
+        spells: spellGrantsFrom(r.additionalSpells),
         traits: traitsOf(r.entries),
       };
     })
@@ -1029,6 +1243,12 @@ function buildBackgrounds(file: Json, published: Published, idx: ItemIndex): Cat
         skillChoice: sk.choice,
         tools: proficiencyText(b.toolProficiencies, TOOL_ANY),
         languages: proficiencyText(b.languageProficiencies, LANGUAGE_ANY),
+        grants: mergeGrants(
+          grantsFrom(b.skillProficiencies, 'skill'),
+          grantsFrom(b.toolProficiencies, 'tool'),
+          grantsFrom(b.languageProficiencies, 'lang'),
+          grantsFrom(b.skillToolLanguageProficiencies),
+        ),
         equipment: equipmentGroups(b.startingEquipment, idx),
         traits: findFeatures(b.entries),
       };
@@ -1047,6 +1267,27 @@ function buildFeats(file: Json, published: Published): CatalogFeat[] {
       prerequisite: prerequisiteText(f.prerequisite),
       requires: requirementsOf(f.prerequisite),
       exclusiveCategories: asArray(asArray(f.prerequisite).find((p: Json) => p?.exclusiveFeatCategory)?.exclusiveFeatCategory),
+      grants: mergeGrants(
+        grantsFrom(f.skillProficiencies, 'skill'),
+        grantsFrom(f.toolProficiencies, 'tool'),
+        grantsFrom(f.languageProficiencies, 'lang'),
+        grantsFrom(f.skillToolLanguageProficiencies),
+      ),
+      expertise: asArray(f.expertise).reduce((n: number, e: Json) => n + (Number(e?.anyProficientSkill) || 0), 0),
+      weapons: asArray(f.weaponProficiencies).flatMap((w: Json) =>
+        Object.entries<Json>(w ?? {})
+          .filter(([, v]) => v === true)
+          .map(([k]) => (k === 'improvised' ? 'Armas improvisadas' : titleCase(k.split('|')[0]))),
+      ),
+      armor: asArray(f.armorProficiencies).flatMap((a: Json) =>
+        Object.entries<Json>(a ?? {})
+          .filter(([, v]) => v === true)
+          .map(([k]) => (k === 'shield' ? 'shields' : k))
+          .filter((k): k is 'light' | 'medium' | 'heavy' | 'shields' => ['light', 'medium', 'heavy', 'shields'].includes(k)),
+      ),
+      abilities: abilityGrants(f.ability, asArray(f.category)[0] === 'EB' ? 30 : 20),
+      saveFromAbility: asArray(f.savingThrowProficiencies).some((x: Json) => x?.choose),
+      spells: spellGrantsFrom(f.additionalSpells),
       repeatable: !!f.repeatable,
       text: text(f.entries),
     }))

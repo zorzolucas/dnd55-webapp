@@ -34,6 +34,7 @@ export interface CatalogChoices {
   optional: { pick: string; feature: CatalogOptionalFeature }[];
   spells: CatalogSpell[];
   alwaysPrepared: CatalogSpell[]; // magias da subclasse
+  grantedSpells?: { spell: CatalogSpell; note: string }[]; // de talentos e da espécie
   equipment: EquipmentItem[];
   gp: number;
   masteries: string[];
@@ -185,6 +186,8 @@ export function applyCatalogChoices(sheet: CharacterSheet, c: CatalogChoices): C
     ...c.alwaysPrepared.map((s) => spellToSheet(s, 'Sempre preparada')),
     ...c.spells.filter((s) => !c.alwaysPrepared.some((a) => a.name === s.name)).map((s) => spellToSheet(s)),
   ];
+  for (const g of c.grantedSpells ?? [])
+    if (!spells.some((x) => x.name === g.spell.name.slice(0, 80))) spells.push({ ...spellToSheet(g.spell, g.note), prepared: true });
   out.spellcasting.spells = [...out.spellcasting.spells, ...spells];
 
   out.weaponMasteries = c.masteries.slice(0, 12);

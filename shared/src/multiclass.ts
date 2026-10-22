@@ -1,5 +1,6 @@
 import type { CatalogClass, CatalogSubclass } from './catalog5etools';
 import type { Ability, ClassId, Skill } from './data';
+import { TOOL_GROUP_KEYS, type GrantSet } from './proficiencies';
 import type { SkillChoice } from './skillChoice';
 
 // Multiclasse (PHB 2024): pré-requisito de atributo, proficiências que a nova
@@ -29,24 +30,24 @@ export function meetsMulticlass(classId: ClassId, abilities: Record<Ability, num
 export interface MulticlassProficiencies {
   armor: ('light' | 'medium' | 'heavy' | 'shields')[];
   weapons: string;
-  tools: string;
+  tools: GrantSet;
   skill?: 'any' | 'class'; // uma perícia: qualquer uma ou da lista da classe
 }
 
 export const MULTICLASS_PROFICIENCIES: Record<ClassId, MulticlassProficiencies> = {
-  barbarian: { armor: ['shields'], weapons: 'Armas marciais', tools: '' },
-  bard: { armor: ['light'], weapons: '', tools: 'Um instrumento musical', skill: 'any' },
-  cleric: { armor: ['light', 'medium', 'shields'], weapons: '', tools: '' },
-  druid: { armor: ['light', 'shields'], weapons: '', tools: '' },
-  fighter: { armor: ['light', 'medium', 'shields'], weapons: 'Armas marciais', tools: '' },
-  monk: { armor: [], weapons: '', tools: '' },
-  paladin: { armor: ['light', 'medium', 'shields'], weapons: 'Armas marciais', tools: '' },
-  ranger: { armor: ['light', 'medium', 'shields'], weapons: 'Armas marciais', tools: '', skill: 'class' },
-  rogue: { armor: ['light'], weapons: '', tools: "Thieves' Tools", skill: 'class' },
-  sorcerer: { armor: [], weapons: '', tools: '' },
-  warlock: { armor: ['light'], weapons: '', tools: '' },
-  wizard: { armor: [], weapons: '', tools: '' },
-  artificer: { armor: ['light', 'medium', 'shields'], weapons: '', tools: "Thieves' Tools, Tinker's Tools" },
+  barbarian: { armor: ['shields'], weapons: 'Armas marciais', tools: { fixed: [], choices: [] } },
+  bard: { armor: ['light'], weapons: '', tools: { fixed: [], choices: [{ from: TOOL_GROUP_KEYS.music, count: 1 }] }, skill: 'any' },
+  cleric: { armor: ['light', 'medium', 'shields'], weapons: '', tools: { fixed: [], choices: [] } },
+  druid: { armor: ['light', 'shields'], weapons: '', tools: { fixed: [], choices: [] } },
+  fighter: { armor: ['light', 'medium', 'shields'], weapons: 'Armas marciais', tools: { fixed: [], choices: [] } },
+  monk: { armor: [], weapons: '', tools: { fixed: [], choices: [] } },
+  paladin: { armor: ['light', 'medium', 'shields'], weapons: 'Armas marciais', tools: { fixed: [], choices: [] } },
+  ranger: { armor: ['light', 'medium', 'shields'], weapons: 'Armas marciais', tools: { fixed: [], choices: [] }, skill: 'class' },
+  rogue: { armor: ['light'], weapons: '', tools: { fixed: ["tool:Thieves' Tools"], choices: [] }, skill: 'class' },
+  sorcerer: { armor: [], weapons: '', tools: { fixed: [], choices: [] } },
+  warlock: { armor: ['light'], weapons: '', tools: { fixed: [], choices: [] } },
+  wizard: { armor: [], weapons: '', tools: { fixed: [], choices: [] } },
+  artificer: { armor: ['light', 'medium', 'shields'], weapons: '', tools: { fixed: ["tool:Tinker's Tools"], choices: [] } },
 };
 
 export function multiclassSkillChoice(classId: ClassId, classList: SkillChoice, all: Skill[]): SkillChoice | undefined {
