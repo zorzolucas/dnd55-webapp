@@ -1,4 +1,5 @@
-import { ABILITIES, ABILITY_ABBR, CLASSES, SKILLS, type Ability, type ClassId, type Skill } from './data';
+import { ABILITIES, ABILITY_ABBR, CLASSES, SKILLS, SKILL_KEYS, type Ability, type ClassId, type Skill } from './data';
+import type { SkillChoice } from './skillChoice';
 import { entriesToText, stripTags, type EntryHook } from './import5etools';
 
 // Catálogo de criação de personagem montado a partir dos dados do 5etools
@@ -106,7 +107,7 @@ export interface CatalogClass extends CatalogOrigin {
   hitDie: number;
   saves: Ability[];
   primary: string;
-  skillChoices: { from: Skill[]; count: number };
+  skillChoices: SkillChoice;
   weapons: string;
   tools: string;
   armor: { light: boolean; medium: boolean; heavy: boolean; shields: boolean };
@@ -144,6 +145,7 @@ export interface CatalogSpecies extends CatalogOrigin {
   abilityText: string; // bônus pré-5.5, só informativo
   skills: Skill[];
   skillText: string;
+  skillChoice?: SkillChoice; // perícias à escolha
   languages: string;
   traits: CatalogTrait[];
 }
@@ -154,6 +156,7 @@ export interface CatalogBackground extends CatalogOrigin {
   featRef?: { name: string; source: string };
   skills: Skill[];
   skillText: string;
+  skillChoice?: SkillChoice; // perícias à escolha
   tools: string;
   languages: string;
   equipment: EquipmentOption[][];
@@ -370,19 +373,24 @@ const TOOL_ANY = {
   any: 'ferramenta(s)',
 };
 
-function skillsFrom(list: Json): { skills: Skill[]; text: string } {
+function skillsFrom(list: Json): { skills: Skill[]; text: string; choice?: SkillChoice } {
   const skills: Skill[] = [];
   const choices: string[] = [];
+  let choice: SkillChoice | undefined;
   for (const p of asArray(list).slice(0, 1)) {
     for (const [k, v] of Object.entries<Json>(p ?? {})) {
       if (k === 'choose') {
+        const keys = asArray(v?.from).map((s) => toSkill(String(s))).filter(Boolean);
         const from = asArray(v?.from).map((s) => SKILLS[toSkill(String(s))]?.name ?? s);
         choices.push(`${v?.count ?? 1} entre ${from.join(', ')}`);
-      } else if (k === 'any') choices.push(`${v} perícia(s) à escolha`);
-      else if (v === true && toSkill(k)) skills.push(toSkill(k));
+        choice = { from: unique([...(choice?.from ?? []), ...keys]), count: (choice?.count ?? 0) + (Number(v?.count) || 1) };
+      } else if (k === 'any') {
+        choices.push(`${v} perícia(s) à escolha`);
+        choice = { from: [...SKILL_KEYS], count: (choice?.count ?? 0) + (Number(v) || 1) };
+      } else if (v === true && toSkill(k)) skills.push(toSkill(k));
     }
   }
-  return { skills, text: choices.join('; ') };
+  return { skills, text: choices.join('; '), choice };
 }
 
 function prerequisiteText(pre: Json): string {
@@ -926,6 +934,7 @@ function buildSpecies(file: Json, published: Published): CatalogSpecies[] {
         abilityText: abilityText(r.ability),
         skills: sk.skills,
         skillText: sk.text,
+        skillChoice: sk.choice,
         languages: proficiencyText(r.languageProficiencies, LANGUAGE_ANY),
         traits: traitsOf(r.entries),
       };
@@ -967,6 +976,7 @@ function buildBackgrounds(file: Json, published: Published, idx: ItemIndex): Cat
         ...featChoice(b.feats),
         skills: sk.skills,
         skillText: sk.text,
+        skillChoice: sk.choice,
         tools: proficiencyText(b.toolProficiencies, TOOL_ANY),
         languages: proficiencyText(b.languageProficiencies, LANGUAGE_ANY),
         equipment: equipmentGroups(b.startingEquipment, idx),

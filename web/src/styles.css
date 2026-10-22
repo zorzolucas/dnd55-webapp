@@ -212,6 +212,12 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; margin: 0 14p
 .skill-toggle { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; background: var(--card); border-color: var(--line); padding: 10px 12px; }
 .skill-toggle.on { border-color: var(--accent); background: var(--accent-soft); }
 .skill-toggle .abbr { font-size: 0.7rem; color: var(--muted); letter-spacing: 0.08em; }
+.skill-toggle.locked:disabled { opacity: 1; }
+.skill-toggle.taken:disabled { cursor: not-allowed; }
+.check-row { display: flex; flex-direction: row; align-items: center; gap: 8px; text-align: left; margin: 4px 0 8px; }
+.check-row input { width: auto; margin: 0; }
+.skill-area { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px 2px; margin: 12px 0; }
+.skill-area > .row { margin-bottom: 4px; }
 .callout { border: 1px solid rgba(230, 200, 122, 0.35); background: var(--warn-bg); color: var(--gold); padding: 12px 14px; border-radius: 10px; margin: 12px 0; font-size: 0.88rem; }
 .empty-state { border: 1px dashed var(--line-strong); border-radius: 10px; padding: 28px; text-align: center; color: var(--muted); }
 
