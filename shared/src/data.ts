@@ -93,6 +93,24 @@ export const SPECIES = [
   'Tiefling',
 ];
 
+// Raças e antecedentes do PHB 2014, para quando não há o catálogo do 5etools.
+export const SPECIES_2014 = ['Anão', 'Draconato', 'Elfo', 'Gnomo', 'Halfling', 'Humano', 'Meio-Elfo', 'Meio-Orc', 'Tiefling'];
+export const BACKGROUNDS_2014 = [
+  'Acólito',
+  'Artesão de Guilda',
+  'Artista',
+  'Charlatão',
+  'Criminoso',
+  'Eremita',
+  'Forasteiro',
+  'Herói do Povo',
+  'Marinheiro',
+  'Nobre',
+  'Órfão',
+  'Sábio',
+  'Soldado',
+];
+
 // Antecedentes do PHB 2024 (a ficha aceita texto livre também).
 export const BACKGROUNDS = [
   'Acólito',

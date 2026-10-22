@@ -1,5 +1,6 @@
 import type { CharacterSheet } from './character';
-import { ABILITIES, CLASSES, SKILLS, SKILL_KEYS, type Ability, type ClassId, type ClassInfo, type Skill } from './data';
+import type { RaceAbilityOption } from './catalog5etools';
+import { ABILITIES, ABILITY_ABBR, CLASSES, SKILLS, SKILL_KEYS, type Ability, type ClassId, type ClassInfo, type Skill } from './data';
 
 export const abilityModifier = (score: number) => Math.floor((score - 10) / 2);
 
@@ -64,16 +65,34 @@ export interface DerivedStats {
   passiveInvestigation: number;
   spellSaveDc?: number;
   spellAttack?: number;
-  d20Penalty: number; // Exaustão 2024: -2 por nível em testes de d20
-  speed: number; // Exaustão 2024: -5 pés por nível
+  d20Penalty: number; // Exaustão 2024: -2 por nível em testes de d20 (0 na 2014)
+  speed: number; // Exaustão 2024: -5 pés por nível; 2014: metade no nível 2, zero no 5
+  exhaustionEffects: string; // resumo dos efeitos da exaustão atual
   carryingCapacity: number;
   attacks: { id: string; toHit: number; damage: string }[];
+}
+
+// Exaustão 2014 (PHB, apêndice A): efeitos cumulativos por nível.
+export const EXHAUSTION_2014 = [
+  'Desvantagem em testes de atributo',
+  'Deslocamento pela metade',
+  'Desvantagem em ataques e salvaguardas',
+  'PV máximos pela metade',
+  'Deslocamento 0',
+  'Morte',
+];
+
+export function exhaustionEffects(c: Pick<CharacterSheet, 'edition' | 'exhaustion'>): string {
+  if (!c.exhaustion) return '';
+  if (c.edition === '2014') return EXHAUSTION_2014.slice(0, c.exhaustion).join('; ');
+  return `${-2 * c.exhaustion} no d20, −${5 * c.exhaustion} pés${c.exhaustion === 6 ? ' · morte' : ''}`;
 }
 
 export function deriveStats(c: CharacterSheet): DerivedStats {
   const level = totalLevel(c);
   const pb = proficiencyBonus(level);
-  const d20Penalty = -2 * c.exhaustion;
+  const old = c.edition === '2014';
+  const d20Penalty = old ? 0 : -2 * c.exhaustion;
   const modifiers = Object.fromEntries(
     ABILITIES.map((a) => [a, abilityModifier(c.abilities[a])]),
   ) as Record<Ability, number>;
@@ -112,7 +131,14 @@ export function deriveStats(c: CharacterSheet): DerivedStats {
     spellSaveDc: castAbility ? 8 + pb + modifiers[castAbility] : undefined,
     spellAttack: castAbility ? pb + modifiers[castAbility] + d20Penalty : undefined,
     d20Penalty,
-    speed: Math.max(0, c.speed - 5 * c.exhaustion),
+    speed: old
+      ? c.exhaustion >= 5
+        ? 0
+        : c.exhaustion >= 2
+          ? Math.floor(c.speed / 2)
+          : c.speed
+      : Math.max(0, c.speed - 5 * c.exhaustion),
+    exhaustionEffects: exhaustionEffects(c),
     carryingCapacity: c.abilities.str * 15 * (c.size === 'Large' ? 2 : c.size === 'Tiny' ? 0.5 : 1),
     attacks: c.attacks.map((atk) => {
       const mod = modifiers[atk.ability];
@@ -175,6 +201,43 @@ export function applyBonus(
   bonus: Partial<Record<Ability, number>>,
 ): Record<Ability, number> {
   return Object.fromEntries(ABILITIES.map((a) => [a, base[a] + (bonus[a] ?? 0)])) as Record<Ability, number>;
+}
+
+// ---- Bônus de atributo da raça (regras 2014) ----
+// Cada vaga é "+amount num atributo de from" (as fixas já vêm escolhidas). Com a
+// origem customizada do Tasha (custom) todas as vagas positivas ficam livres.
+export interface BonusSlot {
+  amount: number;
+  from: readonly Ability[];
+  fixed?: Ability;
+}
+
+export function raceBonusSlots(opt: RaceAbilityOption | undefined, custom: boolean): BonusSlot[] {
+  if (!opt) return custom ? [{ amount: 2, from: ABILITIES }, { amount: 1, from: ABILITIES }] : [];
+  const fixed = (Object.entries(opt.fixed) as [Ability, number][]).map(([a, amount]): BonusSlot =>
+    custom && amount > 0 ? { amount, from: ABILITIES } : { amount, from: [a], fixed: a },
+  );
+  const choices = opt.choices.map((c): BonusSlot => ({ amount: c.amount, from: custom ? ABILITIES : c.from }));
+  return [...fixed, ...choices].sort((a, b) => Number(!!b.fixed) - Number(!!a.fixed) || b.amount - a.amount);
+}
+
+// picks[i] é o atributo da vaga i (ignorado nas fixas). Atributos não se repetem.
+export function raceBonus(slots: BonusSlot[], picks: (Ability | '')[]): { bonus: Partial<Record<Ability, number>>; missing: number } {
+  const bonus: Partial<Record<Ability, number>> = {};
+  const used = new Set<Ability>(slots.flatMap((s) => (s.fixed ? [s.fixed] : [])));
+  let missing = 0;
+  slots.forEach((s, i) => {
+    const a = s.fixed ?? picks[i];
+    if (!a || !s.from.includes(a) || (!s.fixed && used.has(a))) return void missing++;
+    if (!s.fixed) used.add(a);
+    bonus[a] = (bonus[a] ?? 0) + s.amount;
+  });
+  return { bonus, missing };
+}
+
+export function validateMaxScores(base: Record<Ability, number>, bonus: Partial<Record<Ability, number>>): string | null {
+  for (const a of ABILITIES) if (base[a] + (bonus[a] ?? 0) > 20) return `${ABILITY_ABBR[a]} não pode passar de 20.`;
+  return null;
 }
 
 // "Mago 3 / Paladino 1"

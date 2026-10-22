@@ -88,7 +88,8 @@ export const characterSheetSchema = z.object({
     .object({
       method: z.enum(['standardArray', 'pointBuy', 'roll', 'manual']),
       base: abilityScores,
-      backgroundBonus: z.partialRecord(z.enum(ABILITIES), z.number().int().min(0).max(2)).default({}),
+      // Bônus do antecedente (2024) ou da raça (2014, que pode ser negativo: Kobold −2 FOR).
+      backgroundBonus: z.partialRecord(z.enum(ABILITIES), z.number().int().min(-2).max(2)).default({}),
     })
     .optional(),
   // Sobrescrita opcional das salvaguardas; por padrão vêm da primeira classe.

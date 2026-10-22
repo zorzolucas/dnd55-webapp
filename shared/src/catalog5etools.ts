@@ -112,6 +112,7 @@ export interface CatalogSpellcasting {
   pact?: { slots: number; level: number }[];
   cantrips?: number[];
   spells?: number[]; // magias preparadas (5.5) ou conhecidas (pré-5.5)
+  preparedDivisor?: number; // 2014: prepara nível ÷ divisor + mod. do atributo (Clérigo 1, Paladino 2)
 }
 
 export interface CatalogSubclass extends CatalogOrigin {
@@ -161,7 +162,9 @@ export interface CatalogSpecies extends CatalogOrigin {
   speed: number;
   speedText: string;
   darkvision: number;
-  abilityText: string; // bônus pré-5.5, só informativo
+  abilityText: string; // bônus pré-5.5 (na 5.5 só informativo)
+  abilities: RaceAbilityOption[]; // bônus de atributo da raça (regras 2014); alternativas
+  requiresSubrace?: boolean; // raça 2014 que só vale com uma sub-raça (ex.: Elf → High Elf)
   skills: Skill[];
   skillText: string;
   skillChoice?: SkillChoice; // perícias à escolha
@@ -200,6 +203,13 @@ export interface CatalogFeat extends CatalogOrigin {
   spells?: SpellGrantOption[]; // opções (ex.: Magic Initiate: Cleric, Druid, Wizard)
   repeatable: boolean;
   text: string;
+}
+
+// Bônus de atributo de raça (2014): fixos e escolhas de "um atributo de from, +amount".
+// Cada escolha é um atributo diferente. Alternativas: ex. +2/+1 ou +1/+1/+1 (MPMM).
+export interface RaceAbilityOption {
+  fixed: Partial<Record<Ability, number>>;
+  choices: { from: Ability[]; amount: number }[];
 }
 
 // Aumento de atributo de talento: fixo e/ou "count" atributos de "from", +amount cada.
@@ -537,9 +547,56 @@ export function grantsFrom(list: Json, kind?: ProfKind): GrantSet {
   return { fixed: [], choices: [{ from, count }] };
 }
 
+// Categorias vazias: qualquer talento (Humano Variante 2014: { any: 1 }).
 function featChoiceOf(feats: Json): CatalogSpecies['featChoice'] {
-  const any = asArray(feats).find((f: Json) => f?.anyFromCategory)?.anyFromCategory;
-  return any ? { categories: asArray(any.category), count: Number(any.count) || 1 } : undefined;
+  const list = asArray(feats);
+  const any = list.find((f: Json) => f?.anyFromCategory)?.anyFromCategory;
+  if (any) return { categories: asArray(any.category), count: Number(any.count) || 1 };
+  const free = list.find((f: Json) => typeof f?.any === 'number');
+  return free ? { categories: [], count: Number(free.any) || 1 } : undefined;
+}
+
+// "ability" do 5etools: [{ "cha": 2, "choose": { "from": [...], "count": 2 } }], com
+// "choose.weighted" ({ from, weights: [2, 1] }); "lineage" é a regra do MPMM/VRGR
+// (+2/+1 ou +1/+1/+1 à escolha) ou da Custom Lineage (+2).
+const ALL_ABILITIES = [...ABILITIES];
+export function raceAbilityOptions(ability: Json, lineage?: Json): RaceAbilityOption[] {
+  if (!ability && lineage === 'VRGR')
+    return [
+      { fixed: {}, choices: [{ from: ALL_ABILITIES, amount: 2 }, { from: ALL_ABILITIES, amount: 1 }] },
+      { fixed: {}, choices: [1, 1, 1].map((amount) => ({ from: ALL_ABILITIES, amount })) },
+    ];
+  if (!ability && lineage) return [{ fixed: {}, choices: [{ from: ALL_ABILITIES, amount: 2 }] }];
+  return asArray(ability)
+    .filter((a: Json) => a && typeof a === 'object')
+    .map((a: Json) => {
+      const fixed: Partial<Record<Ability, number>> = {};
+      for (const ab of ABILITIES) if (typeof a[ab] === 'number') fixed[ab] = a[ab];
+      const c = a.choose;
+      const choices: RaceAbilityOption['choices'] = [];
+      if (c?.weighted) {
+        const from = asArray(c.weighted.from).filter(isAbility);
+        for (const w of asArray(c.weighted.weights)) choices.push({ from, amount: Number(w) || 1 });
+      } else if (c) {
+        const from = asArray(c.from).filter(isAbility);
+        for (let i = 0; i < (Number(c.count) || 1); i++) choices.push({ from, amount: Number(c.amount) || 1 });
+      }
+      return { fixed, choices };
+    })
+    .filter((o: RaceAbilityOption) => o.choices.length || Object.keys(o.fixed).length);
+}
+
+// Raça + sub-raça: os bônus somam (Anão +2 CON, Anão da Colina +1 SAB).
+function mergeAbility(race: Json, sub: Json): Json {
+  const r = asArray(race);
+  const s = asArray(sub);
+  if (!s.length) return race;
+  if (!r.length) return sub;
+  return s.map((x: Json) => {
+    const out = { ...r[0], ...x };
+    if (r[0]?.choose && !x?.choose) out.choose = r[0].choose;
+    return out;
+  });
 }
 
 export function mergeGrants(...sets: (GrantSet | undefined)[]): GrantSet {
@@ -928,6 +985,9 @@ function spellcastingFrom(x: Json, tables: Json): CatalogSpellcasting | undefine
     progression: x.casterProgression,
     cantrips: x.cantripProgression ? countsFrom(x.cantripProgression) : undefined,
   };
+  // "<$level$> / 2 + <$cha_mod$>" (2014): o total depende do atributo, calculado na ficha.
+  const formula = typeof x.preparedSpells === 'string' ? x.preparedSpells : '';
+  if (formula.includes('<$level$>')) sc.preparedDivisor = Number(/<\$level\$>\s*\/\s*(\d+)/.exec(formula)?.[1]) || 1;
   const known = x.preparedSpellsProgression ?? x.spellsKnownProgression;
   if (known) sc.spells = countsFrom(known);
   else if (x.spellsKnownProgressionFixed) {
@@ -1170,11 +1230,20 @@ function traitsOf(entries: Json): CatalogTrait[] {
 }
 
 function buildSpecies(file: Json, published: Published): CatalogSpecies[] {
-  const races = resolveCopies(asArray(file?.race));
+  const subraces = asArray(file?.subrace);
+  const sameRace = (r: Json, sub: Json) => lc(r.name) === lc(sub.raceName) && lc(r.source) === lc(sub.raceSource);
+  // Sub-raça sem nome é a versão padrão da raça (ex.: Humano 2014 com +1 em tudo).
+  const races = resolveCopies(asArray(file?.race)).map((r) => {
+    const std = subraces.find((s) => !s?.name && !s?._copy && sameRace(r, s));
+    // Raça 2014 com sub-raças obrigatórias (Elf, Dwarf…); "Variant; …" são opcionais.
+    const required = !std && subraces.some((s) => s?.name && !/^variant/i.test(s.name) && sameRace(r, s));
+    // Sub-raças nomeadas (Variant…) partem da raça sem a versão padrão.
+    return { ...r, ...(std?.ability ? { ability: mergeAbility(r.ability, std.ability) } : {}), _ownAbility: r.ability, _requiresSubrace: required };
+  });
   const all: Json[] = [...races];
-  for (const sub of asArray(file?.subrace)) {
+  for (const sub of subraces) {
     if (!sub?.name || sub._copy) continue;
-    const race = races.find((r) => lc(r.name) === lc(sub.raceName) && lc(r.source) === lc(sub.raceSource));
+    const race = races.find((r) => sameRace(r, sub));
     if (!race) continue;
     let entries = asArray(race.entries);
     for (const e of asArray(sub.entries)) {
@@ -1187,7 +1256,9 @@ function buildSpecies(file: Json, published: Published): CatalogSpecies[] {
       ...sub,
       name: `${race.name} (${sub.name})`,
       entries,
-      ability: sub.ability ?? race.ability,
+      ability: mergeAbility(race._ownAbility, sub.ability),
+      lineage: sub.lineage ?? race.lineage,
+      _requiresSubrace: false,
       speed: sub.speed ?? race.speed,
       size: sub.size ?? race.size,
       edition: sub.edition ?? race.edition,
@@ -1206,7 +1277,9 @@ function buildSpecies(file: Json, published: Published): CatalogSpecies[] {
         speed,
         speedText,
         darkvision: Number(r.darkvision) || 0,
-        abilityText: abilityText(r.ability),
+        abilityText: abilityText(r.ability) || (r.lineage ? '+2/+1 ou +1/+1/+1 à escolha' : ''),
+        abilities: raceAbilityOptions(r.ability, r.lineage),
+        ...(r._requiresSubrace ? { requiresSubrace: true } : {}),
         skills: sk.skills,
         skillText: sk.text,
         skillChoice: sk.choice,
@@ -1277,8 +1350,24 @@ function buildBackgrounds(file: Json, published: Published, idx: ItemIndex): Cat
 
 // ---- Talentos e opções de classe ----
 
+// No PHB 2014 o Aumento de Atributo é uma característica de classe (não um talento):
+// entra como opção do "Aumento de Atributo ou talento" das classes 2014.
+const ASI_2014: Json = {
+  name: 'Ability Score Improvement',
+  source: 'PHB',
+  edition: 'classic',
+  ability: [
+    { choose: { from: ALL_ABILITIES, amount: 2 } },
+    { choose: { from: ALL_ABILITIES, count: 2 } },
+  ],
+  repeatable: true,
+  entries: ["Increase one ability score of your choice by 2, or two ability scores of your choice by 1. You can't increase an ability score above 20 using this feature."],
+};
+
 function buildFeats(file: Json, published: Published): CatalogFeat[] {
-  return resolveCopies(asArray(file?.feat))
+  const feats = resolveCopies(asArray(file?.feat));
+  if (!feats.some((f) => lc(f?.name) === 'ability score improvement' && isPre55(f, published))) feats.push(ASI_2014);
+  return feats
     .filter((f) => f?.name)
     .map((f) => ({
       ...origin(f, published),

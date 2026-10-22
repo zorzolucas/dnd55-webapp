@@ -35,6 +35,21 @@ não muda depois de criada (o servidor ignora a troca no `PUT`).
   navegador). Tela inicial, bestiário, catálogo de monstros e gerador mostram só a edição em
   uso; abrir uma campanha, ficha, monstro ou combate troca para a edição dele. A 2014 tem
   acento carmesim (`:root[data-edition='2014']`).
+- Criação de ficha 5e 2014 (mesmo assistente, `is2014` em `CreateCharacterPage`):
+  - aumentos de atributo da raça (`CatalogSpecies.abilities`, `raceBonusSlots`/`raceBonus`):
+    fixos, à escolha e alternativas (MPMM/VRGR: +2/+1 ou +1/+1/+1); raça e sub-raça somam
+    (Anão +2 CON, da Colina +1 SAB); a sub-raça sem nome do 5etools é a versão padrão
+    (Humano +1 em tudo); raça que exige sub-raça (`requiresSubrace`) só aparece pelas
+    sub-raças. Opção "Origem customizada" do Tasha: os mesmos valores em quaisquer atributos;
+  - antecedente sem aumento de atributo nem talento de origem; idiomas vêm da raça e do
+    antecedente; Humano Variante escolhe um talento qualquer;
+  - subclasse no nível de cada classe (Clérigo 1, Mago 2…) e Aumento de Atributo como
+    opção "Ability Score Improvement" (PHB, criada no catálogo) do "Aumento de Atributo ou
+    talento"; sem maestria em armas;
+  - Clérigo, Druida, Paladino e Artífice 2014 preparam nível ÷ n + modificador
+    (`preparedDivisor`); magias de raça e talento usam a versão 2014;
+  - na ficha: exaustão 2014 (efeitos por nível, deslocamento pela metade no 2 e zero no 5,
+    sem −2 no d20), "Raça" e "Inspiração", sem coluna de maestria.
 
 ## Modelo de dados
 

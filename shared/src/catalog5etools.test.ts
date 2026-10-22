@@ -226,7 +226,9 @@ describe('catálogo de criação do 5etools', () => {
 
   it('espécies: subraça mesclada, bônus antigo só informativo e filtro pré-5.5', () => {
     const drow = catalog.species.find((s) => s.name === 'Elf (Drow)')!;
-    expect(drow).toMatchObject({ legacy: true, darkvision: 120, abilityText: 'CAR +1' });
+    // Na 2014 os bônus da raça e da sub-raça somam.
+    expect(drow).toMatchObject({ legacy: true, darkvision: 120, abilityText: 'DES +2, CAR +1' });
+    expect(drow.abilities).toEqual([{ fixed: { dex: 2, cha: 1 }, choices: [] }]);
     const old = catalog.species.find((s) => s.name === 'Elf' && s.source === 'PHB')!;
     const novo = catalog.species.find((s) => s.name === 'Elf' && s.source === 'XPHB')!;
     // Espécie com versão 5.5 nunca aparece na versão antiga, nem em compatibilidade.
@@ -381,6 +383,58 @@ describe('magias do 5etools', () => {
       duration: 'Instantânea',
       text: 'Boom for 8d6.',
     });
+  });
+
+  it('regras 2014: bônus de raça, raça que exige sub-raça, Humano Variante e Aumento de Atributo', () => {
+    const { catalog } = buildCharacterCatalog({
+      ...files,
+      races: {
+        race: [
+          { name: 'Elf', source: 'PHB', size: ['M'], speed: 30, ability: [{ dex: 2 }], entries: [] },
+          { name: 'Human', source: 'PHB', size: ['M'], speed: 30, entries: [] },
+          { name: 'Goliath', source: 'MPMM', size: ['M'], speed: 30, lineage: 'VRGR', entries: [] },
+        ],
+        subrace: [
+          { name: 'High', source: 'PHB', raceName: 'Elf', raceSource: 'PHB', ability: [{ int: 1 }] },
+          { source: 'PHB', raceName: 'Human', raceSource: 'PHB', ability: [{ str: 1, dex: 1, con: 1, int: 1, wis: 1, cha: 1 }] },
+          {
+            name: 'Variant',
+            source: 'PHB',
+            raceName: 'Human',
+            raceSource: 'PHB',
+            ability: [{ choose: { from: ['str', 'dex', 'con', 'int', 'wis', 'cha'], count: 2 } }],
+            feats: [{ any: 1 }],
+          },
+        ],
+      },
+    });
+    const sp = (name: string) => catalog.species.find((s) => s.name === name)!;
+    expect(sp('Elf').requiresSubrace).toBe(true);
+    expect(sp('Elf (High)')).toMatchObject({ abilities: [{ fixed: { dex: 2, int: 1 }, choices: [] }] });
+    expect(sp('Elf (High)').requiresSubrace).toBeUndefined();
+    expect(sp('Human').abilities[0].fixed).toEqual({ str: 1, dex: 1, con: 1, int: 1, wis: 1, cha: 1 });
+    expect(sp('Human').requiresSubrace).toBeUndefined();
+    // Variante: substitui o +1 em tudo por +1 em dois e ganha um talento qualquer.
+    expect(sp('Human (Variant)').abilities).toEqual([{ fixed: {}, choices: [{ from: expect.any(Array), amount: 1 }, { from: expect.any(Array), amount: 1 }] }]);
+    expect(sp('Human (Variant)').featChoice).toEqual({ categories: [], count: 1 });
+    expect(sp('Goliath').abilities.map((o) => o.choices.map((c) => c.amount))).toEqual([[2, 1], [1, 1, 1]]);
+
+    const asi = catalog.feats.find((f) => f.name === 'Ability Score Improvement' && f.legacy)!;
+    expect(asi).toMatchObject({ source: 'PHB', category: '', repeatable: true });
+    expect(asi.abilities.map((a) => a.choose)).toEqual([
+      { from: expect.any(Array), count: 1, amount: 2 },
+      { from: expect.any(Array), count: 2, amount: 1 },
+    ]);
+  });
+
+  it('2014: conjurador que prepara nível ÷ n + modificador', () => {
+    const { catalog } = buildCharacterCatalog(files);
+    const paladin = {
+      ...catalog.classes[0],
+      spellcasting: { ability: 'cha' as const, progression: '1/2', preparedDivisor: 2, slots: Array(20).fill([2, 0, 0, 0, 0, 0, 0, 0, 0]) },
+    };
+    expect(catalogSpellcasting(paladin, undefined, 5, { cha: 16 })?.spells).toBe(5);
+    expect(catalogSpellcasting(paladin, undefined, 2, { cha: 8 })?.spells).toBe(1);
   });
 
   it('espaços de magia por nível, inclusive de subclasse conjuradora e pacto', () => {

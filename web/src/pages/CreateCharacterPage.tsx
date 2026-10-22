@@ -5,6 +5,7 @@ import {
   ABILITY_ABBR,
   ABILITY_NAMES,
   BACKGROUNDS,
+  BACKGROUNDS_2014,
   BACKGROUND_SKILLS,
   CLASS_SKILL_CHOICES,
   CLASSES,
@@ -13,6 +14,7 @@ import {
   SKILLS,
   SKILL_KEYS,
   SPECIES,
+  SPECIES_2014,
   MULTICLASS_PROFICIENCIES,
   SPECIES_SKILL_CHOICES,
   STANDARD_ARRAY,
@@ -53,7 +55,10 @@ import {
   roll4d6DropLowest,
   suggestedMaxHp,
   unarmoredAc,
+  raceBonus,
+  raceBonusSlots,
   validateBackgroundBonus,
+  validateMaxScores,
   type Ability,
   type CatalogBackground,
   type CatalogClass,
@@ -244,6 +249,11 @@ export function CreateCharacterPage() {
   const { edition } = useEdition();
   const [compat, setCompat] = useState(false);
   const mode = editionMode(edition, compat);
+  const is2014 = edition === '2014';
+  // Vocabulário e listas do SRD de cada edição (2014: "raça").
+  const speciesWord = is2014 ? 'Raça' : 'Espécie';
+  const speciesList = is2014 ? SPECIES_2014 : SPECIES;
+  const backgroundList = is2014 ? BACKGROUNDS_2014 : BACKGROUNDS;
   const visible = <T extends Parameters<typeof contentVisible>[0]>(xs: T[]) => xs.filter((x) => contentVisible(x, mode));
 
   const [concept, setConcept] = useState({
@@ -277,6 +287,9 @@ export function CreateCharacterPage() {
   const [manual, setManual] = useState<Scores>(filled(10));
   const [bonusMode, setBonusMode] = useState<'2-1' | '1-1-1'>('2-1');
   const [bonusPicks, setBonusPicks] = useState<(Ability | '')[]>(['', '', '']);
+  const [racePicks, setRacePicks] = useState<(Ability | '')[]>([]);
+  const [raceAlt, setRaceAlt] = useState(0);
+  const [tasha, setTasha] = useState(false);
 
   // Proficiências
   const [profPicks, setProfPicks] = useState<ProfPicks>({});
@@ -314,8 +327,40 @@ export function CreateCharacterPage() {
   const allClasses: ClassEntry[] = cls
     ? [{ key: catalogKey(cls), cls, subclass, level: concept.level, detail: detail ?? undefined }, ...extraClasses]
     : [];
+  // ---- Atributos ----
+  const base: Scores | null = useMemo(() => {
+    if (method === 'pointBuy') return pointBuy;
+    if (method === 'manual') return manual;
+    if (ABILITIES.some((a) => assign[a] === null)) return null;
+    return Object.fromEntries(ABILITIES.map((a) => [a, pool[assign[a]!]])) as Scores;
+  }, [method, pointBuy, manual, assign, pool]);
+
+  // Valores parciais para a prévia: o que não foi distribuído conta como 8.
+  const partialBase: Scores = useMemo(() => {
+    if (base) return base;
+    return Object.fromEntries(ABILITIES.map((a) => [a, assign[a] === null ? 8 : pool[assign[a]!]])) as Scores;
+  }, [base, assign, pool]);
+
+  const backgroundBonus = useMemo(() => {
+    const out: Partial<Scores> = {};
+    const amounts = bonusMode === '2-1' ? [2, 1] : [1, 1, 1];
+    amounts.forEach((v, i) => {
+      const a = bonusPicks[i];
+      if (a) out[a] = (out[a] ?? 0) + v;
+    });
+    return out;
+  }, [bonusMode, bonusPicks]);
+  // 2014: o bônus vem da raça (fixo e/ou à escolha), ou livre com a origem customizada do Tasha.
+  const raceOptions = species?.abilities ?? [];
+  const raceOption = raceOptions[Math.min(raceAlt, raceOptions.length - 1)];
+  const raceSlots = is2014 ? raceBonusSlots(raceOption, tasha || !species) : [];
+  const race = raceBonus(raceSlots, racePicks);
+  const bonus = is2014 ? race.bonus : backgroundBonus;
+  // Antecedente 2024 diz quais três atributos podem subir; antigo deixa livre.
+  const bonusAbilities: readonly Ability[] = background?.abilities.length ? background.abilities : ABILITIES;
+
   const casters = allClasses
-    .map((k) => ({ ...k, sc: catalogSpellcasting(k.cls, k.subclass, k.level)! }))
+    .map((k) => ({ ...k, sc: catalogSpellcasting(k.cls, k.subclass, k.level, applyBonus(partialBase, bonus))! }))
     .filter((k) => k.sc);
   const { data: spellCatalog } = useSpellCatalog(
     !!cat && (visited.has('magic') || visited.has('review') || visited.has('prof') || !!find(cat?.species, pick.species)?.spells),
@@ -380,7 +425,7 @@ export function CreateCharacterPage() {
     return [...new Set(names)]
       .map((n) => {
         const all = spellCatalog.filter((s) => s.name.toLowerCase() === n);
-        return all.find((s) => !s.legacy) ?? all[0];
+        return all.find((s) => s.legacy === is2014) ?? all[0];
       })
       .filter((s): s is CatalogSpell => !!s);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -402,33 +447,7 @@ export function CreateCharacterPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cls, background, equipSel]);
 
-  // ---- Atributos ----
-  const base: Scores | null = useMemo(() => {
-    if (method === 'pointBuy') return pointBuy;
-    if (method === 'manual') return manual;
-    if (ABILITIES.some((a) => assign[a] === null)) return null;
-    return Object.fromEntries(ABILITIES.map((a) => [a, pool[assign[a]!]])) as Scores;
-  }, [method, pointBuy, manual, assign, pool]);
-
-  // Valores parciais para a prévia: o que não foi distribuído conta como 8.
-  const partialBase: Scores = useMemo(() => {
-    if (base) return base;
-    return Object.fromEntries(ABILITIES.map((a) => [a, assign[a] === null ? 8 : pool[assign[a]!]])) as Scores;
-  }, [base, assign, pool]);
-
-  const bonus = useMemo(() => {
-    const out: Partial<Scores> = {};
-    const amounts = bonusMode === '2-1' ? [2, 1] : [1, 1, 1];
-    amounts.forEach((v, i) => {
-      const a = bonusPicks[i];
-      if (a) out[a] = (out[a] ?? 0) + v;
-    });
-    return out;
-  }, [bonusMode, bonusPicks]);
-  // Antecedente 2024 diz quais três atributos podem subir; antigo deixa livre.
-  const bonusAbilities: readonly Ability[] = background?.abilities.length ? background.abilities : ABILITIES;
-
-  const bonusError = base ? validateBackgroundBonus(base, bonus) : null;
+  const bonusError = base ? (is2014 ? validateMaxScores(base, bonus) : validateBackgroundBonus(base, bonus)) : null;
   const pbCost = pointBuyCost(pointBuy);
   const classId: ClassId = cls?.classId ?? (concept.classId || 'fighter');
   const classInfo = CLASSES[classId];
@@ -443,7 +462,9 @@ export function CreateCharacterPage() {
       : originFeat.name
     : customAll
       ? prof.originFeat
-      : (BACKGROUND_ORIGIN[concept.background]?.feat ?? '');
+      : is2014
+        ? ''
+        : (BACKGROUND_ORIGIN[concept.background]?.feat ?? '');
   // Armas e armaduras da classe (catálogo ou PHB 2024).
   const training = cls
     ? { weapons: cls.weapons, armor: cls.armor }
@@ -551,18 +572,20 @@ export function CreateCharacterPage() {
     ...featState[i.key],
     ...(i.presetOption !== undefined && i.presetOption >= 0 ? { option: i.presetOption } : {}),
   });
+  // Magias dadas por talento ou raça: na 2014, a versão 2014 de cada magia.
+  const grantSpells = useMemo(() => (spellCatalog ?? []).filter((s) => !is2014 || s.legacy), [spellCatalog, is2014]);
   const featResults = featInstances.map((inst) => {
     const st = featStateOf(inst);
     const label = st.ability ? `${inst.label}, ${ABILITY_ABBR[st.ability]}` : inst.label;
     return {
       inst,
       st,
-      spells: resolveSpellGrant(inst.feat.spells, st, spellCatalog ?? [], charLevel, label),
+      spells: resolveSpellGrant(inst.feat.spells, st, grantSpells, charLevel, label),
       ab: resolveAbilityGrant(inst.feat.abilities, st),
     };
   });
   const speciesSpells = species?.spells
-    ? resolveSpellGrant(species.spells, featState.species, spellCatalog ?? [], charLevel, `Espécie: ${species.name}`)
+    ? resolveSpellGrant(species.spells, featState.species, grantSpells, charLevel, `${speciesWord}: ${species.name}`)
     : undefined;
   const withFeatBonus = (scores: Scores): Scores => {
     const out = { ...scores };
@@ -588,12 +611,13 @@ export function CreateCharacterPage() {
             BACKGROUND_ORIGIN[concept.background]?.tools,
           ),
     );
-  if (speciesName) addGrants('species', `Espécie: ${speciesName}`, species ? species.grants : skillGrant(SPECIES_SKILL_CHOICES[concept.species]));
+  if (speciesName) addGrants('species', `${speciesWord}: ${speciesName}`, species ? species.grants : skillGrant(SPECIES_SKILL_CHOICES[concept.species]));
   if (hasClass) {
     addGrants('class', `Classe: ${classInfo.name}`, skillGrant(cls?.skillChoices ?? CLASS_SKILL_CHOICES[classId]));
     addGrants('class-tools', `Classe: ${classInfo.name}`, cls ? cls.toolGrants : CLASS_TOOL_GRANTS[classId]);
   }
-  addGrants('languages', 'Idiomas de origem (Comum + 2)', ORIGIN_LANGUAGES);
+  // 2014: os idiomas vêm da raça e do antecedente.
+  if (!is2014) addGrants('languages', 'Idiomas de origem (Comum + 2)', ORIGIN_LANGUAGES);
   for (const e of extraBase) {
     const label = `${CLASSES[e.cls.classId].name} (multiclasse)`;
     addGrants(`multi:${e.key}`, label, skillGrant(multiclassSkillChoice(e.cls.classId, e.cls.skillChoices, [...SKILL_KEYS])));
@@ -668,6 +692,8 @@ export function CreateCharacterPage() {
 
   function chooseSpecies(s: CatalogSpecies) {
     setPick({ ...pick, species: catalogKey(s), size: '', speciesFeat: '' });
+    setRacePicks([]);
+    setRaceAlt(0);
     setConcept({ ...concept, species: s.name });
     setProfPicks(Object.fromEntries(Object.entries(profPicks).filter(([k]) => !k.startsWith('species') && !k.startsWith('extra:'))));
     setFeatState(Object.fromEntries(Object.entries(featState).filter(([k]) => k !== 'species' && k !== 'speciesFeat')));
@@ -734,7 +760,7 @@ export function CreateCharacterPage() {
       originFeatName,
       extraClasses,
       feats: [
-        ...(speciesFeat ? [{ pick: `Espécie: ${speciesName}`, feat: speciesFeat }] : []),
+        ...(speciesFeat ? [{ pick: `${speciesWord}: ${speciesName}`, feat: speciesFeat }] : []),
         ...activePicks
           .filter((a) => a.pick.kind === 'feat')
           .flatMap((a) => optionalOf(a).map((feat) => ({ pick: a.label, feat: feat as CatalogFeat }))),
@@ -757,7 +783,7 @@ export function CreateCharacterPage() {
 
   const pending: Pending[] = [];
   if (!concept.name.trim()) pending.push({ text: 'Dê um nome ao personagem.', step: 'identity', blocking: true });
-  if (!speciesName) pending.push({ text: 'Escolha uma espécie.', step: 'identity', blocking: false });
+  if (!speciesName) pending.push({ text: `Escolha uma ${speciesWord.toLowerCase()}.`, step: 'identity', blocking: false });
   if (!hasClass) pending.push({ text: 'Escolha uma classe.', step: 'class', blocking: true });
   if (cls && concept.level >= cls.subclassLevel && cls.subclasses.length && !subclass)
     pending.push({ text: `Escolha a subclasse (${cls.subclassTitle}).`, step: 'class', blocking: false });
@@ -766,7 +792,9 @@ export function CreateCharacterPage() {
     pending.push({ text: `Pontos acima de ${POINT_BUY_BUDGET}.`, step: 'abilities', blocking: true });
   if (!backgroundName) pending.push({ text: 'Escolha um antecedente.', step: 'abilities', blocking: false });
   if (bonusError) pending.push({ text: bonusError, step: 'abilities', blocking: true });
-  else if (!bonusPicks.slice(0, bonusMode === '2-1' ? 2 : 3).every(Boolean))
+  else if (is2014) {
+    if (race.missing) pending.push({ text: `Aplique o bônus de atributo da raça (faltam ${race.missing}).`, step: 'abilities', blocking: false });
+  } else if (!bonusPicks.slice(0, bonusMode === '2-1' ? 2 : 3).every(Boolean))
     pending.push({ text: 'Aplique o bônus de atributo do antecedente.', step: 'abilities', blocking: false });
   if (profAlloc.custom) {
     if (profAlloc.missing > 0) pending.push({ text: `Proficiências: escolha mais ${profAlloc.missing}.`, step: 'prof', blocking: false });
@@ -781,14 +809,14 @@ export function CreateCharacterPage() {
   for (const r of expAlloc.sources)
     if (r.missing > 0) pending.push({ text: `${r.label}: escolha ${r.missing} especialização(ões).`, step: 'prof', blocking: false });
   if (species?.featChoice && !speciesFeat)
-    pending.push({ text: `Espécie ${species.name}: escolha o talento de origem extra.`, step: 'prof', blocking: false });
+    pending.push({ text: `${speciesWord} ${species.name}: escolha o talento ${is2014 ? '' : 'de origem '}extra.`, step: 'prof', blocking: false });
   for (const r of featResults) {
     const n = r.spells.missing + r.ab.missing;
     if (n > 0) pending.push({ text: `Talento ${r.inst.label}: faltam ${n} escolha(s).`, step: r.inst.step, blocking: false });
   }
   if (speciesSpells?.missing)
-    pending.push({ text: `Espécie ${speciesName}: faltam ${speciesSpells.missing} escolha(s) de magia/linhagem.`, step: 'identity', blocking: false });
-  if (cat && backgroundName && !originFeatName)
+    pending.push({ text: `${speciesWord} ${speciesName}: faltam ${speciesSpells.missing} escolha(s) de magia/linhagem.`, step: 'identity', blocking: false });
+  if (cat && !is2014 && backgroundName && !originFeatName)
     pending.push({ text: 'Escolha o talento de origem.', step: 'prof', blocking: false });
   for (const a of activePicks)
     if ((validPicks[a.key]?.length ?? 0) < a.count) pending.push({ text: `${a.label}: escolha ${a.count}.`, step: 'magic', blocking: false });
@@ -890,7 +918,7 @@ export function CreateCharacterPage() {
                   {subs.map((sc) => (
                     <option key={catalogKey(sc)} value={catalogKey(sc)}>
                       {sc.name} ({sc.source}
-                      {sc.legacy ? ', pré-5.5' : ''})
+                      {sc.legacy && !is2014 ? ', pré-5.5' : ''})
                     </option>
                   ))}
                 </select>
@@ -999,11 +1027,16 @@ export function CreateCharacterPage() {
                   </button>
                 ))}
               </div>
-              <SectionHead icon="🧝" title="Espécie" hint="Define tamanho, deslocamento e traços inatos." />
+              <SectionHead
+                icon="🧝"
+                title={speciesWord}
+                hint={is2014 ? 'Define tamanho, deslocamento, traços e os aumentos de atributo.' : 'Define tamanho, deslocamento e traços inatos.'}
+              />
               {cat ? (
                 <>
                   <CatalogList
-                    items={visible(cat.species)}
+                    // Na 2014 a raça que exige sub-raça (Elf, Dwarf…) aparece só pelas sub-raças.
+                    items={visible(cat.species).filter((s) => !(is2014 && s.requiresSubrace))}
                     books={books}
                     selected={pick.species ? [pick.species] : []}
                     onToggle={chooseSpecies}
@@ -1019,7 +1052,8 @@ export function CreateCharacterPage() {
                         {species.darkvision ? ` · Visão no escuro ${species.darkvision} pés` : ''}
                         {species.skillText ? ` · Perícia: ${species.skillText}` : ''}
                       </p>
-                      {species.abilityText && (
+                      {is2014 && species.abilityText && <p className="small">Aumentos de atributo: {species.abilityText}</p>}
+                      {!is2014 && species.abilityText && (
                         <div className="callout">
                           No livro original esta espécie dava {species.abilityText}. Nas regras 5.5 isso não se aplica: os
                           aumentos de atributo vêm do antecedente.
@@ -1044,7 +1078,7 @@ export function CreateCharacterPage() {
                       {species.spells && (
                         <>
                           <span className="field-label" style={{ marginTop: 12 }}>
-                            {species.spells.length > 1 ? 'Linhagem / legado e magias' : 'Magias da espécie'}
+                            {species.spells.length > 1 ? 'Linhagem / legado e magias' : `Magias da ${speciesWord.toLowerCase()}`}
                           </span>
                           <FeatChoices
                             spells={species.spells}
@@ -1064,7 +1098,7 @@ export function CreateCharacterPage() {
               ) : (
                 <>
                   <div className="choice-grid compact">
-                    {SPECIES.map((s) => (
+                    {speciesList.map((s) => (
                       <button
                         key={s}
                         className={`choice ${concept.species === s ? 'on' : ''}`}
@@ -1075,10 +1109,10 @@ export function CreateCharacterPage() {
                     ))}
                   </div>
                   <label style={{ marginTop: 12 }}>
-                    <span className="field-label">Outra espécie</span>
+                    <span className="field-label">Outra {speciesWord.toLowerCase()}</span>
                     <input
                       placeholder="Digite se não estiver na lista"
-                      value={SPECIES.includes(concept.species) ? '' : concept.species}
+                      value={speciesList.includes(concept.species) ? '' : concept.species}
                       onChange={(e) => setConcept({ ...concept, species: e.target.value })}
                     />
                   </label>
@@ -1153,7 +1187,9 @@ export function CreateCharacterPage() {
                 hint={
                   cls
                     ? `Subclasse a partir do nível ${cls.subclassLevel}.${mode === 'compat' ? ' Subclasses pré-5.5 recebem as características dos níveis 1 e 2 no nível 3.' : ''}`
-                    : 'No PHB 2024 todas as classes escolhem a subclasse no nível 3.'
+                    : is2014
+                      ? 'No PHB 2014 cada classe escolhe a subclasse num nível próprio (Clérigo, Feiticeiro e Bruxo no 1; Druida e Mago no 2; as demais no 3).'
+                      : 'No PHB 2024 todas as classes escolhem a subclasse no nível 3.'
                 }
               />
               <div className="grid2">
@@ -1242,7 +1278,7 @@ export function CreateCharacterPage() {
               <SectionHead
                 icon="🎲"
                 title="Atributos"
-                hint="Modificadores e bônus do antecedente atualizam a prévia na hora."
+                hint={`Modificadores e bônus ${is2014 ? 'da raça' : 'do antecedente'} atualizam a prévia na hora.`}
               />
               <div className="pills">
                 {(
@@ -1291,7 +1327,7 @@ export function CreateCharacterPage() {
                       <div className="top">
                         <span>
                           <span className={`score ${assigned ? '' : 'empty'}`}>{assigned ? score : '—'}</span>
-                          {bonus[a] ? <span className="bonus">+{bonus[a]} antec.</span> : null}
+                          {bonus[a] ? <span className="bonus">{formatModifier(bonus[a]!)} {is2014 ? 'raça' : 'antec.'}</span> : null}
                         </span>
                         <span className="mod">{assigned ? formatModifier(abilityModifier(score)) : ''}</span>
                       </div>
@@ -1343,10 +1379,85 @@ export function CreateCharacterPage() {
                 })}
               </div>
 
+              {is2014 && (
+                <>
+                  <span className="field-label">Bônus da raça{species ? ` (${species.name})` : ''}</span>
+                  {species && raceOptions.length > 1 && !tasha && (
+                    <div className="pills" style={{ marginTop: 8 }}>
+                      {raceOptions.map((o, i) => (
+                        <button
+                          key={i}
+                          className={`pill ${Math.min(raceAlt, raceOptions.length - 1) === i ? 'on' : ''}`}
+                          onClick={() => {
+                            setRaceAlt(i);
+                            setRacePicks([]);
+                          }}
+                        >
+                          {[...Object.values(o.fixed), ...o.choices.map((c) => c.amount)].map((n) => formatModifier(n)).join(', ')}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {raceSlots.map((slot, i) => (
+                    <div key={i} className="row wrap">
+                      <strong style={{ width: 28, color: 'var(--gold)' }}>{formatModifier(slot.amount)}</strong>
+                      <div className="value-chips">
+                        {slot.fixed ? (
+                          <button className="on" disabled>
+                            {ABILITY_ABBR[slot.fixed]}
+                          </button>
+                        ) : (
+                          slot.from.map((a) => (
+                            <button
+                              key={a}
+                              className={racePicks[i] === a ? 'on' : ''}
+                              disabled={raceSlots.some((o, j) => j !== i && (o.fixed ?? racePicks[j]) === a)}
+                              onClick={() => {
+                                const next = [...racePicks];
+                                next[i] = racePicks[i] === a ? '' : a;
+                                setRacePicks(next);
+                              }}
+                            >
+                              {ABILITY_ABBR[a]}
+                            </button>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                  {species && !raceSlots.length && <p className="muted small">Esta raça não dá aumentos de atributo.</p>}
+                  {species && (
+                    <label className="check-row small">
+                      <input
+                        type="checkbox"
+                        checked={tasha}
+                        onChange={(e) => {
+                          setTasha(e.target.checked);
+                          setRacePicks([]);
+                        }}
+                      />
+                      Origem customizada (Tasha&apos;s Cauldron of Everything): os mesmos aumentos, em quaisquer atributos.
+                    </label>
+                  )}
+                  {bonusError ? (
+                    <div className="callout">⚠ {bonusError}</div>
+                  ) : (
+                    <p className="muted small">
+                      {species
+                        ? 'Nas regras 2014 os aumentos de atributo vêm da raça; nenhum valor pode passar de 20.'
+                        : 'Sem raça do catálogo: distribua +2 e +1 (regra do Tasha). Nenhum valor pode passar de 20.'}
+                    </p>
+                  )}
+                </>
+              )}
               <SectionHead
                 icon="📚"
                 title="Antecedente"
-                hint="No D&D 5.5 é o antecedente que dá os aumentos de atributo e um talento de origem."
+                hint={
+                  is2014
+                    ? 'Nas regras 2014 o antecedente dá perícias, ferramentas, idiomas, equipamento e uma característica.'
+                    : 'No D&D 5.5 é o antecedente que dá os aumentos de atributo e um talento de origem.'
+                }
               />
               {cat ? (
                 <>
@@ -1355,7 +1466,13 @@ export function CreateCharacterPage() {
                     books={books}
                     selected={pick.background ? [pick.background] : []}
                     onToggle={chooseBackground}
-                    describe={(b) => (b.abilities.length ? b.abilities.map((a) => ABILITY_ABBR[a]).join(' · ') : 'Atributos à escolha')}
+                    describe={(b) =>
+                      is2014
+                        ? b.skills.map((k) => SKILLS[k].name).join(' · ') || b.skillText
+                        : b.abilities.length
+                          ? b.abilities.map((a) => ABILITY_ABBR[a]).join(' · ')
+                          : 'Atributos à escolha'
+                    }
                   />
                   {background && (
                     <div className="catalog-detail">
@@ -1376,7 +1493,7 @@ export function CreateCharacterPage() {
                           .filter(Boolean)
                           .join(' · ')}
                       </p>
-                      {!background.abilities.length && (
+                      {!is2014 && !background.abilities.length && (
                         <div className="callout">
                           Antecedente pré-5.5: bônus de atributo antigos são ignorados. Distribua +2/+1 ou +1/+1/+1 entre
                           quaisquer atributos e escolha um talento de origem adequado à história do personagem.
@@ -1391,7 +1508,7 @@ export function CreateCharacterPage() {
               ) : (
                 <>
                   <div className="choice-grid compact">
-                    {BACKGROUNDS.map((b) => (
+                    {backgroundList.map((b) => (
                       <button
                         key={b}
                         className={`choice ${concept.background === b ? 'on' : ''}`}
@@ -1405,54 +1522,58 @@ export function CreateCharacterPage() {
                     <span className="field-label">Outro antecedente</span>
                     <input
                       placeholder="Digite se não estiver na lista"
-                      value={BACKGROUNDS.includes(concept.background) ? '' : concept.background}
+                      value={backgroundList.includes(concept.background) ? '' : concept.background}
                       onChange={(e) => setConcept({ ...concept, background: e.target.value })}
                     />
                   </label>
                 </>
               )}
 
-              <span className="field-label">Bônus do antecedente</span>
-              <div className="pills" style={{ marginTop: 8 }}>
-                {(
-                  [
-                    ['2-1', '+2 e +1'],
-                    ['1-1-1', '+1, +1 e +1'],
-                  ] as const
-                ).map(([m, label]) => (
-                  <button
-                    key={m}
-                    className={`pill ${bonusMode === m ? 'on' : ''}`}
-                    onClick={() => {
-                      setBonusMode(m);
-                      setBonusPicks(['', '', '']);
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              {(bonusMode === '2-1' ? ['+2', '+1'] : ['+1', '+1', '+1']).map((label, i) => (
-                <div key={i} className="row wrap">
-                  <strong style={{ width: 28, color: 'var(--gold)' }}>{label}</strong>
-                  <div className="value-chips">
-                    {bonusAbilities.map((a) => (
-                      <button
-                        key={a}
-                        className={bonusPicks[i] === a ? 'on' : ''}
-                        disabled={bonusPicks.some((p, j) => j !== i && p === a)}
-                        onClick={() => setBonusPicks(bonusPicks.map((p, j) => (j === i ? (p === a ? '' : a) : p)))}
-                      >
-                        {ABILITY_ABBR[a]}
-                      </button>
-                    ))}
-                  </div>
+              {!is2014 && (
+                <>
+                <span className="field-label">Bônus do antecedente</span>
+                <div className="pills" style={{ marginTop: 8 }}>
+                  {(
+                    [
+                      ['2-1', '+2 e +1'],
+                      ['1-1-1', '+1, +1 e +1'],
+                    ] as const
+                  ).map(([m, label]) => (
+                    <button
+                      key={m}
+                      className={`pill ${bonusMode === m ? 'on' : ''}`}
+                      onClick={() => {
+                        setBonusMode(m);
+                        setBonusPicks(['', '', '']);
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
                 </div>
-              ))}
-              {bonusError ? (
-                <div className="callout">⚠ {bonusError}</div>
-              ) : (
-                <p className="muted small">O antecedente lista três atributos; nenhum valor pode passar de 20.</p>
+                {(bonusMode === '2-1' ? ['+2', '+1'] : ['+1', '+1', '+1']).map((label, i) => (
+                  <div key={i} className="row wrap">
+                    <strong style={{ width: 28, color: 'var(--gold)' }}>{label}</strong>
+                    <div className="value-chips">
+                      {bonusAbilities.map((a) => (
+                        <button
+                          key={a}
+                          className={bonusPicks[i] === a ? 'on' : ''}
+                          disabled={bonusPicks.some((p, j) => j !== i && p === a)}
+                          onClick={() => setBonusPicks(bonusPicks.map((p, j) => (j === i ? (p === a ? '' : a) : p)))}
+                        >
+                          {ABILITY_ABBR[a]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+                {bonusError ? (
+                  <div className="callout">⚠ {bonusError}</div>
+                ) : (
+                  <p className="muted small">O antecedente lista três atributos; nenhum valor pode passar de 20.</p>
+                )}
+                </>
               )}
             </>
           )}
@@ -1615,59 +1736,67 @@ export function CreateCharacterPage() {
 
               {cat && (
                 <>
-                  <SectionHead
-                    icon="🌟"
-                    title="Talento de origem"
-                    hint={
-                      background?.feat
-                        ? `${background.name} dá ${background.feat}.`
-                        : 'Escolha um talento de origem (antecedentes antigos não definem um).'
-                    }
-                  />
-                  {background?.featRef && !customAll ? (
-                    <p className="muted small">
-                      Definido pelo antecedente. Para trocar, ligue a customização completa no topo desta etapa.
-                    </p>
-                  ) : (
-                    <CatalogList
-                      items={visible(cat.feats).filter((f) => f.category === 'O')}
-                      books={books}
-                      selected={pick.originFeat ? [pick.originFeat] : []}
-                      details={(f) => f.text}
-                      onToggle={(f) => {
-                        setPick({ ...pick, originFeat: pick.originFeat === catalogKey(f) ? '' : catalogKey(f) });
-                        setFeatState({ ...featState, origin: {} });
-                      }}
-                    />
-                  )}
-                  {originFeat && <RulesText title={originFeatName} text={originFeat.text} />}
-                  {featResults
-                    .filter((r) => r.inst.key === 'origin')
-                    .map((r) => (
-                      <FeatChoices
-                        key={r.inst.key}
-                        spells={r.inst.feat.spells}
-                        abilities={r.inst.feat.abilities}
-                        state={r.st}
-                        onChange={(st) => setFeat(r.inst.key, st)}
-                        spellCatalog={spellCatalog}
-                        visibleSpell={(x) => contentVisible(x, mode)}
-                        books={books}
-                        level={charLevel}
-                        lockedOption={r.inst.presetOption !== undefined && r.inst.presetOption >= 0}
-                        optionLabel="Lista de magias"
+                  {(!is2014 || originFeat) && (
+                    <>
+                      <SectionHead
+                        icon="🌟"
+                        title="Talento de origem"
+                        hint={
+                          background?.feat
+                            ? `${background.name} dá ${background.feat}.`
+                            : 'Escolha um talento de origem (antecedentes antigos não definem um).'
+                        }
                       />
-                    ))}
+                      {background?.featRef && !customAll ? (
+                        <p className="muted small">
+                          Definido pelo antecedente. Para trocar, ligue a customização completa no topo desta etapa.
+                        </p>
+                      ) : (
+                        <CatalogList
+                          items={visible(cat.feats).filter((f) => f.category === 'O')}
+                          books={books}
+                          selected={pick.originFeat ? [pick.originFeat] : []}
+                          details={(f) => f.text}
+                          onToggle={(f) => {
+                            setPick({ ...pick, originFeat: pick.originFeat === catalogKey(f) ? '' : catalogKey(f) });
+                            setFeatState({ ...featState, origin: {} });
+                          }}
+                        />
+                      )}
+                      {originFeat && <RulesText title={originFeatName} text={originFeat.text} />}
+                      {featResults
+                        .filter((r) => r.inst.key === 'origin')
+                        .map((r) => (
+                          <FeatChoices
+                            key={r.inst.key}
+                            spells={r.inst.feat.spells}
+                            abilities={r.inst.feat.abilities}
+                            state={r.st}
+                            onChange={(st) => setFeat(r.inst.key, st)}
+                            spellCatalog={spellCatalog}
+                            visibleSpell={(x) => contentVisible(x, mode)}
+                            books={books}
+                            level={charLevel}
+                            lockedOption={r.inst.presetOption !== undefined && r.inst.presetOption >= 0}
+                            optionLabel="Lista de magias"
+                          />
+                        ))}
+                    </>
+                  )}
                   {species?.featChoice && (
                     <>
                       <SectionHead
                         icon="🧑"
-                        title={`Talento da espécie (${species.name})`}
-                        hint="Esta espécie dá mais um talento de origem (Versatile)."
+                        title={`Talento da ${speciesWord.toLowerCase()} (${species.name})`}
+                        hint={is2014 ? 'Esta raça dá um talento à sua escolha.' : 'Esta espécie dá mais um talento de origem (Versatile).'}
                       />
                       <CatalogList
                         items={visible(cat.feats).filter(
-                          (f) => species.featChoice!.categories.includes(f.category) && (f.repeatable || catalogKey(f) !== pick.originFeat),
+                          (f) =>
+                            (!species.featChoice!.categories.length
+                              ? f.name !== 'Ability Score Improvement'
+                              : species.featChoice!.categories.includes(f.category)) &&
+                            (f.repeatable || catalogKey(f) !== pick.originFeat),
                         )}
                         books={books}
                         selected={pick.speciesFeat ? [pick.speciesFeat] : []}
@@ -1763,7 +1892,9 @@ export function CreateCharacterPage() {
                       icon={a.pick.kind === 'feat' ? '🌟' : '✦'}
                       title={`${a.label} (${chosen.length}/${n})`}
                       hint={
-                        a.pick.categories.includes('G')
+                        a.pick.categories.includes('G') && is2014
+                          ? 'Escolha "Ability Score Improvement" (+2 em um atributo ou +1 em dois) ou um talento, se o mestre usar talentos.'
+                          : a.pick.categories.includes('G')
                           ? 'O PHB 2024 trata o Aumento de Atributo como um talento: escolha "Ability Score Improvement" e os atributos logo abaixo.'
                           : 'Só aparecem as opções cujos pré-requisitos o personagem já cumpre.'
                       }
@@ -1981,7 +2112,7 @@ export function CreateCharacterPage() {
                 {(
                   [
                     ['Personagem', concept.name || '—', 'identity'],
-                    ['Espécie', speciesName || '—', 'identity'],
+                    [speciesWord, speciesName || '—', 'identity'],
                     ['Classe', hasClass ? classSummary : '—', 'class'],
                     ['Subclasse', subclassName || '—', 'class'],
                     ['Antecedente', backgroundName || '—', 'abilities'],

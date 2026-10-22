@@ -94,7 +94,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
             disabled={readOnly}
             onChange={(e) => set({ heroicInspiration: e.target.checked })}
           />
-          Inspiração heroica
+          {sheet.edition === '2014' ? 'Inspiração' : 'Inspiração heroica'}
         </label>
       </header>
 
@@ -283,8 +283,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                 <Field
                   label="Exaustão"
                   hint={
-                    sheet.exhaustion > 0 &&
-                    `${d.d20Penalty} no d20, −${5 * sheet.exhaustion} pés${sheet.exhaustion === 6 ? ' · morte' : ''}`
+                    sheet.exhaustion > 0 && d.exhaustionEffects
                   }
                 >
                   {num(sheet.exhaustion, (n) => set({ exhaustion: Math.max(0, Math.min(6, n)) }), { min: 0, max: 6 })}
@@ -424,7 +423,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                   <th>Ataque</th>
                   <th>Dano</th>
                   <th>Tipo</th>
-                  <th>Maestria</th>
+                  {sheet.edition !== '2014' && <th>Maestria</th>}
                   <th />
                 </tr>
               </thead>
@@ -466,7 +465,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                         <span className="muted small">{derived.damage}</span>
                       </td>
                       <td>{text(atk.damageType, (s) => upd({ damageType: s }))}</td>
-                      <td>{text(atk.mastery, (s) => upd({ mastery: s }))}</td>
+                      {sheet.edition !== '2014' && <td>{text(atk.mastery, (s) => upd({ mastery: s }))}</td>}
                       <td>
                         {!readOnly && (
                           <button
@@ -753,9 +752,11 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
       {tab === 'Traços' && (
         <div className="sheet-grid">
           <section className="card span-all">
-            <p>
-              Talento de origem: <strong>{sheet.originFeat || '—'}</strong>
-            </p>
+            {(sheet.edition !== '2014' || sheet.originFeat) && (
+              <p>
+                Talento de origem: <strong>{sheet.originFeat || '—'}</strong>
+              </p>
+            )}
             {sheet.features.map((f, i) => {
               const upd = (p: Partial<typeof f>) =>
                 set({ features: sheet.features.map((x, j) => (j === i ? { ...x, ...p } : x)) });
@@ -797,7 +798,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
             <div className="grid2">
               <label>Jogador{text(sheet.playerName, (s) => set({ playerName: s }))}</label>
               <label>Alinhamento{text(sheet.alignment, (s) => set({ alignment: s }))}</label>
-              <label>Espécie{text(sheet.species, (s) => set({ species: s }))}</label>
+              <label>{sheet.edition === '2014' ? 'Raça' : 'Espécie'}{text(sheet.species, (s) => set({ species: s }))}</label>
               <label>Antecedente{text(sheet.background, (s) => set({ background: s }))}</label>
               <label>XP{num(sheet.xp, (n) => set({ xp: Math.max(0, n) }), { min: 0 })}</label>
             </div>
