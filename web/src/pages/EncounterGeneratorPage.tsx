@@ -4,8 +4,10 @@ import {
   CREATURE_TYPES,
   CR_VALUES,
   DIFFICULTY_HINT,
-  DIFFICULTY_LABEL,
-  DIFFICULTY_LEVELS,
+  DIFFICULTY_HINT_2014,
+  difficultyLabel,
+  difficultyLevels,
+  DEFAULT_EDITION_FILTER,
   EDITION_FILTERS,
   ENCOUNTER_SHAPES,
   ENVIRONMENT_NAMES,
@@ -29,6 +31,7 @@ import {
   type MonsterSummary,
 } from '@dnd55/shared';
 import { api } from '../lib/api';
+import { useEdition, useFollowEdition } from '../lib/edition';
 import { addCatalogMonsters, loadMonsterCatalog } from '../lib/monsterCatalog';
 
 type Source = 'bestiary' | 'catalog';
@@ -57,11 +60,17 @@ const encounterName = (g: GeneratedEncounter) =>
     .slice(0, 80);
 
 // Gerador de encontros: o mestre descreve o grupo, a dificuldade e que tipo de
-// monstro quer; o gerador monta opções dentro do orçamento de XP de 2024.
+// monstro quer; o gerador monta opções dentro do orçamento de XP da edição (DMG 2024,
+// ou limiares e multiplicador do DMG 2014).
 export function EncounterGeneratorPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const [campaigns, setCampaigns] = useState<CampaignDto[]>([]);
+  const { edition } = useEdition();
+  const [allCampaigns, setCampaigns] = useState<CampaignDto[]>([]);
+  const [allBestiary, setBestiary] = useState<MonsterSummary[] | null>(null);
+  // Campanhas e bestiário da edição em uso.
+  const campaigns = useMemo(() => allCampaigns.filter((c) => c.edition === edition), [allCampaigns, edition]);
+  const bestiary = useMemo(() => allBestiary && allBestiary.filter((m) => m.edition === edition), [allBestiary, edition]);
   const [campaignId, setCampaignId] = useState(params.get('campanha') ?? '');
   const [party, setParty] = useState<PartyRow[]>([{ count: 4, level: 3 }]);
   const [difficulty, setDifficulty] = useState<GeneratorDifficulty>('moderate');
@@ -72,10 +81,10 @@ export function EncounterGeneratorPage() {
   const [types, setTypes] = useState<CreatureType[]>([]);
   const [required, setRequired] = useState<string[]>([]);
   const [query, setQuery] = useState('');
-  const [bestiary, setBestiary] = useState<MonsterSummary[] | null>(null);
   const [catalog, setCatalog] = useState<CatalogMonster[] | null>(null);
   const [source, setSource] = useState<Source>('bestiary');
-  const [edition, setEdition] = useState<EditionFilter>('55compat');
+  const [chosenFilter, setEditionFilter] = useState<EditionFilter>(DEFAULT_EDITION_FILTER[edition]);
+  const editionFilter = EDITION_FILTERS[edition].some(([k]) => k === chosenFilter) ? chosenFilter : DEFAULT_EDITION_FILTER[edition];
   const [environments, setEnvironments] = useState<string[]>([]);
   const [npcs, setNpcs] = useState(false);
   const [out, setOut] = useState<GeneratorOutput | null>(null);
@@ -95,20 +104,31 @@ export function EncounterGeneratorPage() {
       .catch(() => {});
   }, []);
 
-  // Com uma campanha, o grupo vem das fichas dela.
-  const campaign = campaigns.find((c) => c.id === campaignId);
+  // Com uma campanha, o grupo vem das fichas dela (e a edição também).
+  const campaign = allCampaigns.find((c) => c.id === campaignId);
+  useFollowEdition(campaign?.edition);
+  // Trocou a edição no topo: a campanha de outra edição sai da escolha.
+  useEffect(() => {
+    if (campaign && campaign.edition !== edition) setCampaignId('');
+  }, [edition]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (campaign?.characters.length) setParty(rowsFromLevels(campaign.characters.map((c) => c.level)));
   }, [campaign]);
 
   const levels = party.flatMap((r) => Array.from({ length: r.count }, () => r.level));
-  const budget = encounterDifficulty(levels, []).budget;
+  const partyXp = encounterDifficulty(levels, [], edition);
+  const budget = partyXp.budget;
+  const hint = (d: GeneratorDifficulty) => (edition === '2014' ? DIFFICULTY_HINT_2014[d] : DIFFICULTY_HINT[d]) ?? '';
+  // Na 2014 "Baixa" não existe: vira Fácil.
+  useEffect(() => {
+    if (!difficultyLevels(edition).includes(difficulty)) setDifficulty('easy');
+  }, [edition, difficulty]);
   const candidates = useMemo<MonsterCandidate[]>(
     () =>
       source === 'catalog'
         ? (catalog ?? [])
             // Invocações têm PV que dependem de quem conjura; fora do sorteio.
-            .filter((m) => !m.summon && (npcs || !m.npc) && m.crNum >= 0 && editionVisible(m.edition, edition))
+            .filter((m) => !m.summon && (npcs || !m.npc) && m.crNum >= 0 && editionVisible(m, editionFilter))
             .map((m) => ({
               id: CATALOG + monsterKey(m),
               name: m.name,
@@ -119,7 +139,7 @@ export function EncounterGeneratorPage() {
               is55: m.edition !== 'legacy',
             }))
         : (bestiary ?? []).map((m) => ({ id: m.id, name: m.name, cr: m.cr, type: m.type, source: m.source })),
-    [source, catalog, bestiary, edition, npcs],
+    [source, catalog, bestiary, editionFilter, npcs],
   );
   const autoMax = defaultMaxCr(levels, difficulty);
 
@@ -127,6 +147,7 @@ export function EncounterGeneratorPage() {
     setOut(
       generateEncounters(candidates, {
         levels,
+        edition,
         difficulty,
         shape,
         maxMonsters,
@@ -155,7 +176,7 @@ export function EncounterGeneratorPage() {
     });
     const missing = g.monsters.filter((_, i) => ids[i] === null).map((x) => ({ name: x.monster.name, source: x.monster.source! }));
     if (missing.length) {
-      const created = await addCatalogMonsters(missing, { campaignId });
+      const created = await addCatalogMonsters(missing, { edition, campaignId });
       for (let i = 0, j = 0; i < ids.length; i++) if (ids[i] === null) ids[i] = created[j++];
     }
     return ids as string[];
@@ -192,7 +213,10 @@ export function EncounterGeneratorPage() {
         <div>
           <span className="eyebrow accent">Mestre</span>
           <h1>Gerar encontro</h1>
-          <p className="muted">Diga quem vai lutar e o quanto deve doer; o gerador monta opções pelo orçamento de XP de 2024.</p>
+          <p className="muted">
+            Diga quem vai lutar e o quanto deve doer; o gerador monta opções pelo{' '}
+            {edition === '2014' ? 'XP ajustado do DMG 2014 (com o multiplicador pela quantidade de monstros)' : 'orçamento de XP de 2024'}.
+          </p>
         </div>
       </div>
 
@@ -248,14 +272,14 @@ export function EncounterGeneratorPage() {
 
             <h2>Dificuldade</h2>
             <div className="difficulty-pick">
-              {DIFFICULTY_LEVELS.map((d) => (
-                <button key={d} className={`pill ${difficulty === d ? 'on' : ''}`} title={DIFFICULTY_HINT[d]} onClick={() => setDifficulty(d)}>
-                  <strong>{DIFFICULTY_LABEL[d]}</strong>
-                  <span>até {fmt(budget[d])} XP</span>
+              {difficultyLevels(edition).map((d) => (
+                <button key={d} className={`pill ${difficulty === d ? 'on' : ''}`} title={hint(d)} onClick={() => setDifficulty(d)}>
+                  <strong>{difficultyLabel(d, edition)}</strong>
+                  <span>{partyXp.thresholds ? `a partir de ${fmt(partyXp.thresholds[d])}` : `até ${fmt(budget[d])}`} XP</span>
                 </button>
               ))}
             </div>
-            <p className="muted small">{DIFFICULTY_HINT[difficulty]}</p>
+            <p className="muted small">{hint(difficulty)}</p>
           </section>
 
           <section className="card">
@@ -331,8 +355,8 @@ export function EncounterGeneratorPage() {
               <>
                 <label className="field">
                   <span className="field-label">Edição</span>
-                  <select value={edition} onChange={(e) => setEdition(e.target.value as EditionFilter)}>
-                    {EDITION_FILTERS.map(([k, label, hint]) => (
+                  <select value={editionFilter} onChange={(e) => setEditionFilter(e.target.value as EditionFilter)}>
+                    {EDITION_FILTERS[edition].map(([k, label, hint]) => (
                       <option key={k} value={k} title={hint}>
                         {label}
                       </option>
@@ -416,9 +440,10 @@ export function EncounterGeneratorPage() {
           {out?.options.map((g, i) => (
             <section key={i} className="card generated">
               <div className="row between">
-                <span className={`badge diff-${g.result.difficulty}`}>{DIFFICULTY_LABEL[g.result.difficulty]}</span>
+                <span className={`badge diff-${g.result.difficulty}`}>{difficultyLabel(g.result.difficulty, edition)}</span>
                 <span className="muted small">
                   {fmt(g.result.xp)} de {fmt(g.target)} XP
+                  {g.result.multiplier !== undefined && ` (ajustado: ${fmt(g.result.rawXp!)} × ${g.result.multiplier.toLocaleString('pt-BR')})`}
                 </span>
               </div>
               <div className="budget-bar">

@@ -49,7 +49,13 @@ export interface SpellcastingAtLevel {
   listClass?: string; // lista de magias usada ("Wizard|XPHB")
 }
 
-export function catalogSpellcasting(cls: CatalogClass, subclass: CatalogSubclass | undefined, level: number): SpellcastingAtLevel | undefined {
+// scores: atributos, para as classes 2014 que preparam nível ÷ n + modificador.
+export function catalogSpellcasting(
+  cls: CatalogClass,
+  subclass: CatalogSubclass | undefined,
+  level: number,
+  scores?: Partial<Record<Ability, number>>,
+): SpellcastingAtLevel | undefined {
   const own = cls.spellcasting?.progression ? cls.spellcasting : undefined;
   const sc = own ?? subclass?.spellcasting;
   if (!sc) return undefined;
@@ -58,10 +64,14 @@ export function catalogSpellcasting(cls: CatalogClass, subclass: CatalogSubclass
   const pact = sc.pact?.[i];
   if (pact && pact.level >= 1) slots[pact.level - 1] = pact.slots;
   const maxLevel = slots.reduce((m, n, k) => (n > 0 ? k + 1 : m), 0);
+  const prepared =
+    sc.preparedDivisor && sc.ability && maxLevel > 0
+      ? Math.max(1, Math.floor((i + 1) / sc.preparedDivisor) + abilityModifier(scores?.[sc.ability] ?? 10))
+      : 0;
   return {
     ability: sc.ability,
     cantrips: sc.cantrips?.[i] ?? 0,
-    spells: sc.spells?.[i] ?? 0,
+    spells: sc.spells?.[i] ?? prepared,
     slots,
     maxLevel,
     // Cavaleiro Arcano e Trapaceiro Arcano usam a lista do Mago.

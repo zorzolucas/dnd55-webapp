@@ -7,12 +7,13 @@ import {
   monsterSchema,
   monsterTypeKey,
   sizeLabel,
+  type Edition,
   type Monster,
   type MonsterDto,
   type MonsterSummary,
 } from '@dnd55/shared';
 import { requireUser } from '../auth';
-import { campaignRole, monsterAccess } from '../access';
+import { campaignEdition, campaignRole, monsterAccess } from '../access';
 import { newId, now, type Db } from '../db';
 
 interface MonsterRow {
@@ -41,7 +42,8 @@ export function toMonsterSummary(row: MonsterRow, userId: string): MonsterSummar
     source: data.origin.source,
     sizes: data.size,
     typeKey: monsterTypeKey(data.type),
-    edition: data.origin.kind === 'custom' ? 'custom' : isPre55({ source: data.origin.source }) ? 'pre55' : '55',
+    edition: data.edition ?? '55',
+    sourceEdition: data.origin.kind === 'custom' ? 'custom' : isPre55({ source: data.origin.source }) ? 'pre55' : '55',
     legendary: data.legendaryActions.length > 0,
     spellcaster: [...data.traits, ...data.actions, ...data.bonusActions, ...data.reactions].some((e) => /spellcasting|conjura/i.test(e.name)),
     campaignId: row.campaign_id,
@@ -80,9 +82,13 @@ export function monsterRoutes(db: Db) {
 
   const getRow = (id: string) => db.get<MonsterRow>(`${SELECT} WHERE m.id = ?`, id);
 
-  // Só dá para ligar um monstro a uma campanha em que se é mestre.
-  async function checkCampaign(campaignId: string | null, userId: string) {
-    return !campaignId || (await campaignRole(db, campaignId, userId)) === 'gm';
+  // Só dá para ligar um monstro a uma campanha em que se é mestre e da mesma edição.
+  async function checkCampaign(campaignId: string | null, userId: string, editions: Edition[]): Promise<string | null> {
+    if (!campaignId) return null;
+    if ((await campaignRole(db, campaignId, userId)) !== 'gm') return 'Só o mestre da campanha pode incluir monstros nela.';
+    const edition = await campaignEdition(db, campaignId);
+    if (editions.some((e) => e !== edition)) return 'O monstro e a campanha precisam ser da mesma edição (5.5 ou 5e 2014).';
+    return null;
   }
 
   async function insert(t: Db, userId: string, data: Monster, origin: 'custom' | 'import', campaignId: string | null) {
@@ -111,9 +117,8 @@ export function monsterRoutes(db: Db) {
 
   r.post('/', async (req, res) => {
     const { data, campaignId } = monsterCreateSchema.parse(req.body);
-    if (!(await checkCampaign(campaignId, req.user!.id))) {
-      return void res.status(403).json({ error: 'Só o mestre da campanha pode incluir monstros nela.' });
-    }
+    const refused = await checkCampaign(campaignId, req.user!.id, [data.edition]);
+    if (refused) return void res.status(403).json({ error: refused });
     const origin = data.origin.kind === 'custom' ? 'custom' : 'import';
     const id = await insert(db, req.user!.id, data, origin, campaignId);
     res.status(201).json(toDto((await getRow(id))!, 'owner'));
@@ -121,9 +126,8 @@ export function monsterRoutes(db: Db) {
 
   r.post('/import', async (req, res) => {
     const { monsters, campaignId } = monsterImportSchema.parse(req.body);
-    if (!(await checkCampaign(campaignId, req.user!.id))) {
-      return void res.status(403).json({ error: 'Só o mestre da campanha pode incluir monstros nela.' });
-    }
+    const refused = await checkCampaign(campaignId, req.user!.id, monsters.map((m) => m.edition));
+    if (refused) return void res.status(403).json({ error: refused });
     const ids = await db.tx(async (t) => {
       const out: string[] = [];
       for (const m of monsters) out.push(await insert(t, req.user!.id, m, 'import', campaignId));
@@ -142,6 +146,8 @@ export function monsterRoutes(db: Db) {
     const access = await monsterAccess(db, req.params.id, req.user!.id);
     if (!access) return void res.status(404).json({ error: 'Monstro não encontrado.' });
     const { version, data } = updateSchema.parse(req.body);
+    const stored = await getRow(req.params.id);
+    data.edition = (JSON.parse(stored!.data) as Monster).edition ?? '55'; // a edição não muda
     const result = await db.run(
       `UPDATE monsters SET data = ?, name = ?, version = version + 1, updated_at = ?
        WHERE id = ? AND version = ?`,
@@ -164,9 +170,9 @@ export function monsterRoutes(db: Db) {
       return void res.status(403).json({ error: 'Só o dono pode mudar a campanha do monstro.' });
     }
     const campaignId = z.string().nullable().parse(req.body.campaignId ?? null);
-    if (!(await checkCampaign(campaignId, uid))) {
-      return void res.status(403).json({ error: 'Só o mestre da campanha pode incluir monstros nela.' });
-    }
+    const edition = (JSON.parse((await getRow(req.params.id))!.data) as Monster).edition ?? '55';
+    const refused = await checkCampaign(campaignId, uid, [edition]);
+    if (refused) return void res.status(403).json({ error: refused });
     await db.run('UPDATE monsters SET campaign_id = ? WHERE id = ?', campaignId, req.params.id);
     res.json({ campaignId });
   });

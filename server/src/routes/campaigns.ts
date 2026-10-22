@@ -16,8 +16,8 @@ export function campaignRoutes(db: Db) {
   async function load(id: string, userId: string): Promise<CampaignDto | null> {
     const role = await campaignRole(db, id, userId);
     if (!role) return null;
-    const c = (await db.get<{ id: string; name: string; description: string; invite_code: string }>(
-      'SELECT id, name, description, invite_code FROM campaigns WHERE id = ?',
+    const c = (await db.get<{ id: string; name: string; description: string; edition: CampaignDto['edition']; invite_code: string }>(
+      'SELECT id, name, description, edition, invite_code FROM campaigns WHERE id = ?',
       id,
     ))!;
     const members = await db.all<{ user_id: string; display_name: string; role: 'gm' | 'player' }>(
@@ -33,6 +33,7 @@ export function campaignRoutes(db: Db) {
       id: c.id,
       name: c.name,
       description: c.description,
+      edition: c.edition,
       role,
       inviteCode: role === 'gm' ? c.invite_code : undefined,
       members: members.map((m) => ({ userId: m.user_id, displayName: m.display_name, role: m.role })),
@@ -57,10 +58,11 @@ export function campaignRoutes(db: Db) {
     const id = newId();
     await db.tx(async (t) => {
       await t.run(
-        'INSERT INTO campaigns (id, name, description, invite_code, created_at) VALUES (?, ?, ?, ?, ?)',
+        'INSERT INTO campaigns (id, name, description, edition, invite_code, created_at) VALUES (?, ?, ?, ?, ?, ?)',
         id,
         body.name,
         body.description,
+        body.edition,
         inviteCode(),
         now(),
       );

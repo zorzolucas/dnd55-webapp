@@ -11,7 +11,7 @@ import {
   type CharacterSummary,
 } from '@dnd55/shared';
 import { requireUser } from '../auth';
-import { campaignRole, characterAccess, isCharacterGm } from '../access';
+import { campaignEdition, campaignRole, characterAccess, isCharacterGm } from '../access';
 import { newId, now, type Db } from '../db';
 
 interface CharacterRow {
@@ -35,6 +35,7 @@ export function toSummary(row: CharacterRow, access: Access): CharacterSummary {
     classLabel: classLabel(data),
     level: totalLevel(data),
     species: data.species,
+    edition: data.edition ?? '55',
     ownerId: row.owner_id,
     ownerName: row.owner_name,
     access,
@@ -117,6 +118,9 @@ export function characterRoutes(db: Db) {
     if (!access) return void res.status(404).json({ error: 'Ficha não encontrada.' });
     if (access === 'view') return void res.status(403).json({ error: 'Você só pode visualizar esta ficha.' });
     const { version, data } = updateSchema.parse(req.body);
+    // A edição é escolhida na criação e não muda (as campanhas da ficha dependem dela).
+    const stored = await getCharacterRow(db, req.params.id);
+    data.edition = (JSON.parse(stored!.data) as CharacterSheet).edition ?? '55';
     const result = await db.run(
       `UPDATE characters SET data = ?, name = ?, version = version + 1, updated_at = ?
        WHERE id = ? AND version = ?`,
@@ -165,9 +169,13 @@ export function characterRoutes(db: Db) {
       return void res.status(403).json({ error: 'Só o dono pode mudar as campanhas da ficha.' });
     }
     const ids = [...new Set(z.array(z.string()).parse(req.body.campaignIds))];
+    const edition = (JSON.parse((await getCharacterRow(db, req.params.id))!.data) as CharacterSheet).edition ?? '55';
     for (const cid of ids) {
       if (!(await campaignRole(db, cid, uid))) {
         return void res.status(403).json({ error: 'Você não participa de uma das campanhas.' });
+      }
+      if ((await campaignEdition(db, cid)) !== edition) {
+        return void res.status(400).json({ error: 'A ficha e a campanha precisam ser da mesma edição (5.5 ou 5e 2014).' });
       }
     }
     await db.tx(async (t) => {

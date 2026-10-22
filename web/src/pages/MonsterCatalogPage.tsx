@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   CR_VALUES,
+  DEFAULT_EDITION_FILTER,
+  EDITIONS,
   EDITION_FILTERS,
   ENVIRONMENT_NAMES,
   MONSTER_EDITIONS,
@@ -26,6 +28,7 @@ import {
 } from '@dnd55/shared';
 import { MonsterStatblock } from '../components/MonsterStatblock';
 import { api } from '../lib/api';
+import { useEdition } from '../lib/edition';
 import { addCatalogMonsters, fetchCatalogEntries, loadMonsterCatalog } from '../lib/monsterCatalog';
 
 // Catálogo completo do 5etools: todos os monstros disponíveis sem importar nada.
@@ -62,7 +65,7 @@ interface Filters {
 
 const INITIAL: Filters = {
   query: '',
-  edition: '55compat',
+  edition: '55',
   crMin: '0',
   crMax: '30',
   types: [],
@@ -86,9 +89,14 @@ function loadFilters(): { filters: Filters; grouping: MonsterGrouping } {
 
 export function MonsterCatalogPage() {
   const navigate = useNavigate();
+  const { edition } = useEdition();
   const [index, setIndex] = useState<MonsterCatalogIndex | null>(null);
   const [error, setError] = useState('');
-  const [{ filters: f, grouping }, setState] = useState(loadFilters);
+  const [{ filters: saved, grouping }, setState] = useState(loadFilters);
+  // O filtro de edição salvo pode ser da outra edição: aí vale o padrão desta.
+  const editionFilters = EDITION_FILTERS[edition];
+  const f = editionFilters.some(([k]) => k === saved.edition) ? saved : { ...saved, edition: DEFAULT_EDITION_FILTER[edition] };
+  const adjustable = edition === '55';
   const setF = (patch: Partial<Filters>) => setState((s) => ({ ...s, filters: { ...s.filters, ...patch } }));
   const [open, setOpen] = useState<Record<string, number>>({}); // seção → quantos itens mostrar
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -105,16 +113,16 @@ export function MonsterCatalogPage() {
   useEffect(() => {
     loadMonsterCatalog().then(setIndex).catch((e) => setError(e.message));
     api<MonsterSummary[]>('GET', '/monsters').then(setBestiary);
-    api<CampaignDto[]>('GET', '/campaigns').then((cs) => setCampaigns(cs.filter((c) => c.role === 'gm')));
-  }, []);
+    api<CampaignDto[]>('GET', '/campaigns').then((cs) => setCampaigns(cs.filter((c) => c.role === 'gm' && c.edition === edition)));
+  }, [edition]);
 
   useEffect(() => {
     try {
-      localStorage.setItem(FILTERS_KEY, JSON.stringify({ filters: f, grouping }));
+      localStorage.setItem(FILTERS_KEY, JSON.stringify({ filters: saved, grouping }));
     } catch {
       // sem armazenamento local: os filtros só não ficam salvos
     }
-  }, [f, grouping]);
+  }, [saved, grouping]);
 
   // Ficha da prévia: busca o JSON e converte como seria adicionado.
   useEffect(() => {
@@ -123,16 +131,16 @@ export function MonsterCatalogPage() {
     setPreviewData(null);
     fetchCatalogEntries([monsterKey(preview)])
       .then((raw) => {
-        const r = import5etools(raw, { adjustPre55: adjust, published: index.published });
+        const r = import5etools(raw, { edition, adjustPre55: adjust, published: index.published });
         if (alive) setPreviewData(r.monsters[0] ?? null);
       })
       .catch((e) => alive && setError(e.message));
     return () => {
       alive = false;
     };
-  }, [preview, adjust, index]);
+  }, [preview, adjust, index, edition]);
 
-  const inBestiary = useMemo(() => new Set(bestiary.filter((m) => m.origin === 'import').map((m) => `${m.name}|${m.source}`)), [bestiary]);
+  const inBestiary = useMemo(() => new Set(bestiary.filter((m) => m.origin === 'import' && m.edition === edition).map((m) => `${m.name}|${m.source}`)), [bestiary, edition]);
 
   const shown = useMemo(() => {
     if (!index) return [];
@@ -141,7 +149,7 @@ export function MonsterCatalogPage() {
     const hi = crToNumber(f.crMax);
     return index.monsters.filter(
       (m) =>
-        editionVisible(m.edition, f.edition) &&
+        editionVisible(m, f.edition) &&
         (!q || norm(m.name).includes(q) || norm(m.tags).includes(q)) &&
         (m.crNum < 0 ? lo === 0 : m.crNum >= lo && m.crNum <= hi) &&
         (!f.types.length || f.types.includes(m.type)) &&
@@ -156,7 +164,7 @@ export function MonsterCatalogPage() {
 
   const groups = useMemo(() => groupCatalogMonsters(shown, grouping, index?.books), [shown, grouping, index]);
   const sources = useMemo(
-    () => [...new Set((index?.monsters ?? []).filter((m) => editionVisible(m.edition, f.edition)).map((m) => m.source))].sort(),
+    () => [...new Set((index?.monsters ?? []).filter((m) => editionVisible(m, f.edition)).map((m) => m.source))].sort(),
     [index, f.edition],
   );
 
@@ -182,7 +190,7 @@ export function MonsterCatalogPage() {
     setDone('');
     setBusy(`Adicionando ${items.length} ${items.length === 1 ? 'monstro' : 'monstros'}…`);
     try {
-      const ids = await addCatalogMonsters(items, { campaignId: campaignId || null, adjustPre55: adjust });
+      const ids = await addCatalogMonsters(items, { edition, campaignId: campaignId || null, adjustPre55: adjust });
       setBestiary(await api<MonsterSummary[]>('GET', '/monsters'));
       if (ids.length === 1) return navigate(`/monstros/${ids[0]}`);
       setSelected(new Set());
@@ -214,6 +222,7 @@ export function MonsterCatalogPage() {
         <div>
           <span className="eyebrow accent">Bestiário</span>
           <h1>Catálogo de monstros</h1>
+          <p className="muted small">Adicionados ao bestiário {EDITIONS[edition].name}.</p>
           <p className="muted">
             Todos os {index.monsters.length.toLocaleString('pt-BR')} monstros do 5etools. Abra qualquer um para ver a ficha;
             adicione ao bestiário para editar ou usar no combate.
@@ -225,7 +234,7 @@ export function MonsterCatalogPage() {
       </div>
 
       <div className="pills content-mode">
-        {EDITION_FILTERS.map(([key, label, hint]) => (
+        {editionFilters.map(([key, label, hint]) => (
           <button key={key} title={hint} className={`pill ${f.edition === key ? 'on' : ''}`} onClick={() => setF({ edition: key, source: '' })}>
             {label}
           </button>
@@ -382,7 +391,9 @@ export function MonsterCatalogPage() {
                           <span className={`tag ${m.edition === '55' ? 'gold' : ''}`} title={index.books[m.source] ?? m.source}>
                             {m.source}
                           </span>
-                          {m.edition !== '55' && (
+                          {edition === '2014' && m.edition === '55' && <span className="tag">5.5</span>}
+                          {edition === '2014' && m.supersededLegacy && <span className="tag">Substituído</span>}
+                          {adjustable && m.edition !== '55' && (
                             <span className="tag" title={m.reprintedAs ? `Versão 5.5: ${m.reprintedAs.replace('|', ', ')}` : 'Ajustado ao adicionar'}>
                               {MONSTER_EDITIONS[m.edition]}
                             </span>
@@ -442,10 +453,12 @@ export function MonsterCatalogPage() {
           {done && <span className="ok-text"> · {done}</span>}
           {error && <span className="error"> · {error}</span>}
         </span>
-        <label className="inline" title="Monstros pré-5.5 de ND 5 a 16 ganham bônus em ataques, CDs e dano">
-          <input type="checkbox" checked={adjust} onChange={(e) => setAdjust(e.target.checked)} />
-          Ajustar pré-5.5
-        </label>
+        {adjustable && (
+          <label className="inline" title="Monstros pré-5.5 de ND 5 a 16 ganham bônus em ataques, CDs e dano">
+            <input type="checkbox" checked={adjust} onChange={(e) => setAdjust(e.target.checked)} />
+            Ajustar pré-5.5
+          </label>
+        )}
         <select value={campaignId} onChange={(e) => setCampaignId(e.target.value)}>
           <option value="">Sem campanha</option>
           {campaigns.map((c) => (

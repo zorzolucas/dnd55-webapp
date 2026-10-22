@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { characterSheetSchema, newCharacterSheet } from './character';
+import type { Ability } from './data';
 import {
   abilityModifier,
   classLabel,
@@ -9,7 +10,10 @@ import {
   proficiencyBonus,
   roll4d6DropLowest,
   suggestedMaxHp,
+  raceBonus,
+  raceBonusSlots,
   validateBackgroundBonus,
+  validateMaxScores,
 } from './rules';
 
 describe('modificadores e proficiência', () => {
@@ -100,6 +104,28 @@ describe('criação', () => {
     expect(validateBackgroundBonus(array, { str: 1, dex: 1, con: 1 })).toBeNull();
     expect(validateBackgroundBonus(array, { str: 2, dex: 2 })).not.toBeNull();
     expect(validateBackgroundBonus({ ...array, str: 19 }, { str: 2, dex: 1 })).not.toBeNull();
+  });
+
+  it('bônus de raça 2014: fixos, escolhas sem repetir e origem customizada (Tasha)', () => {
+    const halfElf = { fixed: { cha: 2 }, choices: [{ from: ['str', 'dex', 'con', 'int', 'wis'] as Ability[], amount: 1 }, { from: ['str', 'dex', 'con', 'int', 'wis'] as Ability[], amount: 1 }] };
+    const slots = raceBonusSlots(halfElf, false);
+    expect(slots.map((s) => [s.amount, s.fixed ?? ''])).toEqual([[2, 'cha'], [1, ''], [1, '']]);
+    expect(raceBonus(slots, ['', 'dex', 'con'])).toEqual({ bonus: { cha: 2, dex: 1, con: 1 }, missing: 0 });
+    expect(raceBonus(slots, ['', 'dex', 'dex']).missing).toBe(1);
+    expect(raceBonus(slots, ['', 'cha', '']).missing).toBe(2); // CAR não está na lista
+    // Tasha: o +2 do Carisma pode ir para a Força.
+    const free = raceBonusSlots(halfElf, true);
+    expect(raceBonus(free, ['str', 'dex', 'cha']).bonus).toEqual({ str: 2, dex: 1, cha: 1 });
+    expect(validateMaxScores({ ...array, str: 19 }, { str: 2 })).not.toBeNull();
+  });
+
+  it('exaustão 2014: sem penalidade no d20, deslocamento pela metade no nível 2', () => {
+    const c = { ...newCharacterSheet('X', 'fighter', '2014'), exhaustion: 2 };
+    const d = deriveStats(c);
+    expect(d.d20Penalty).toBe(0);
+    expect(d.speed).toBe(15);
+    expect(d.exhaustionEffects).toBe('Desvantagem em testes de atributo; Deslocamento pela metade');
+    expect(deriveStats({ ...c, edition: '55' }).speed).toBe(20);
   });
 
   it('4d6 descarta o menor', () => {

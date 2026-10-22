@@ -1,4 +1,5 @@
 import { isPre55, resolveCopies, type Published } from './catalog5etools';
+import type { Edition } from './data';
 import { MONSTER_TYPE_NAMES, crOf } from './import5etools';
 import { SIZES, SIZE_NAMES, crToNumber, type Size } from './monster';
 
@@ -7,9 +8,11 @@ import { SIZES, SIZE_NAMES, crToNumber, type Size } from './monster';
 // navegador filtra o índice e busca a ficha completa de um monstro quando abre
 // ou adiciona ao bestiário (a conversão continua em import5etools).
 
-// 5.5: livros a partir do PHB 2024 (e o Spelljammer revisado).
-// compat: pré-5.5 sem versão 5.5; entra com o ajuste de ND na importação.
+// 5.5: livros a partir do PHB 2024.
+// compat: pré-5.5 sem versão 5.5; numa mesa 5.5 entra com o ajuste de ND na importação.
 // legacy: pré-5.5 que ganhou versão 5.5 (ex.: Goblin do MM 2014 → Goblin Warrior do MM 2024).
+// Numa mesa 2014 valem compat e legacy, menos os que ganharam versão pré-5.5 mais nova
+// (supersededLegacy, ex.: VGM → MPMM).
 export type MonsterEdition = '55' | 'compat' | 'legacy';
 export const MONSTER_EDITIONS: Record<MonsterEdition, string> = {
   '55': '5.5',
@@ -17,19 +20,29 @@ export const MONSTER_EDITIONS: Record<MonsterEdition, string> = {
   legacy: 'Substituído',
 };
 
-// Filtro de edição da tela: "5.5 e compatíveis" separa o que serve à mesa 5.5 do resto.
-export type EditionFilter = '55' | '55compat' | 'others' | 'all';
-export const EDITION_FILTERS: [EditionFilter, string, string][] = [
-  ['55compat', '5.5 e compatíveis', 'Livros 5.5 e monstros anteriores que não ganharam versão 5.5 (ajustados ao adicionar)'],
-  ['55', 'Só 5.5', 'PHB/DMG/MM 2024, Arcana Unleashed, Ravenloft, Eberron, Heroes of Faerûn, Spelljammer revisado…'],
-  ['others', 'Demais', 'Versões pré-5.5 de monstros que já têm versão 5.5'],
-  ['all', 'Todos', 'Todos os monstros do 5etools'],
-];
+// Filtro de edição da tela. Mesa 5.5: "5.5 e compatíveis" separa o que serve à mesa do
+// resto. Mesa 2014: só os livros 2014, na versão mais recente de cada monstro.
+export type EditionFilter = '55' | '55compat' | 'others' | '2014' | 'all';
+export const EDITION_FILTERS: Record<Edition, [EditionFilter, string, string][]> = {
+  '55': [
+    ['55', 'Só 5.5', 'PHB/DMG/MM 2024, Arcana Unleashed, Ravenloft, Eberron, Heroes of Faerûn…'],
+    ['55compat', '5.5 e compatíveis', 'Livros 5.5 e monstros anteriores que não ganharam versão 5.5 (ajustados ao adicionar)'],
+    ['others', 'Demais', 'Versões pré-5.5 de monstros que já têm versão 5.5'],
+    ['all', 'Todos', 'Todos os monstros do 5etools'],
+  ],
+  '2014': [
+    ['2014', 'Só 2014', 'Livros anteriores às regras 2024, sem as versões substituídas por um livro 2014 mais novo (ex.: VGM → MPMM)'],
+    ['all', 'Todos', 'Todos os monstros do 5etools, inclusive os 5.5'],
+  ],
+};
+export const DEFAULT_EDITION_FILTER: Record<Edition, EditionFilter> = { '55': '55', '2014': '2014' };
 
-export function editionVisible(e: MonsterEdition, f: EditionFilter): boolean {
+export function editionVisible(m: Pick<CatalogMonster, 'edition' | 'supersededLegacy'>, f: EditionFilter): boolean {
+  const e = m.edition;
   if (f === 'all') return true;
   if (f === '55') return e === '55';
   if (f === '55compat') return e !== 'legacy';
+  if (f === '2014') return e !== '55' && !m.supersededLegacy;
   return e === 'legacy';
 }
 
@@ -64,6 +77,7 @@ export interface CatalogMonster {
   npc: boolean;
   summon: boolean; // criatura de magia/classe (PV variáveis)
   edition: MonsterEdition;
+  supersededLegacy?: boolean; // pré-5.5 com versão pré-5.5 mais nova (some na mesa 2014)
   reprintedAs?: string; // "Goblin Warrior|XMM"
 }
 
@@ -109,7 +123,10 @@ export function buildMonsterCatalog(f: { bestiaryFiles: Json[]; published: Publi
     raw.set(key, m);
     const { cr } = crOf(m.cr);
     const pre55 = isPre55(m, f.published);
-    const reprinted = asArray(ownReprint.get(key)).map((r) => (typeof r === 'string' ? r : r?.uid)).find(Boolean);
+    const reprints: string[] = asArray(ownReprint.get(key))
+      .map((r) => (typeof r === 'string' ? r : r?.uid))
+      .filter(Boolean);
+    const reprinted = reprints[0];
     monsters.push({
       name: String(m.name),
       source: String(m.source),
@@ -127,6 +144,7 @@ export function buildMonsterCatalog(f: { bestiaryFiles: Json[]; published: Publi
       npc: !!m.isNpc,
       summon: !!(m.summonedBySpell || m.summonedByClass),
       edition: !pre55 ? '55' : reprinted ? 'legacy' : 'compat',
+      supersededLegacy: pre55 && reprints.some((r) => isPre55({ source: r.split('|')[1] }, f.published)) ? true : undefined,
       reprintedAs: pre55 ? reprinted : undefined,
     });
   }

@@ -1,4 +1,4 @@
-import { ABILITIES, ABILITY_ABBR, CLASSES, SKILLS, SKILL_KEYS, type Ability, type ClassId, type Skill } from './data';
+import { ABILITIES, ABILITY_ABBR, CLASSES, SKILLS, SKILL_KEYS, type Ability, type ClassId, type Edition, type Skill } from './data';
 import type { CatalogRequirement } from './prerequisites';
 import {
   ALL_KEYS,
@@ -20,35 +20,40 @@ import { entriesToText, stripTags, type EntryHook } from './import5etools';
 // os livros). Fica separado do SRD: o servidor só o monta quando a pasta
 // data/5etools ou FIVETOOLS_URL existe. Os textos continuam em inglês.
 //
-// Pré-5.5 x 5.5: o app segue as regras 5.5 (PHB 2024). "5.5" são os livros a partir do
-// PHB 2024 (DMG/MM 2024, Arcana Unleashed, Ravenloft: The Horrors Within, Eberron:
-// Forge of the Artificer…) e o Spelljammer revisado; todo o resto é pré-5.5
-// (`legacy`). Entradas que ganharam versão nova (`superseded`, ex.: Elf PHB → Elf
-// XPHB) nunca aparecem: vale estritamente o bloco novo. Material pré-5.5 só entra no
-// modo de compatibilidade, adaptado: subclasse com características dos níveis 1 e 2
-// movidas para o nível 3 e, se repetir uma característica da classe 5.5, a da classe
-// prevalece; espécie sem bônus de atributo; antecedente com atributos e talento de
-// origem à escolha.
+// Duas edições (regra do Lucas): "5.5" são os livros a partir do PHB 2024 (DMG/MM
+// 2024, Arcana Unleashed, Ravenloft: The Horrors Within, Eberron: Forge of the
+// Artificer, Heroes of Faerûn…); todo o resto é 5e 2014 (`legacy`). Cada campanha e
+// ficha é de uma edição, e o catálogo mostra só o material dela:
+// - 5.5: entradas 5.5 que não ganharam versão mais nova;
+// - 2014: entradas pré-5.5 que não ganharam versão pré-5.5 mais nova (ex.: Aasimar VGM
+//   → MPMM some, Elf PHB fica, porque o Elf XPHB é de outra edição).
+// O modo de compatibilidade (só na 5.5) inclui o material antigo adaptado: subclasse com
+// características dos níveis 1 e 2 movidas para o nível 3 e, se repetir uma
+// característica da classe 5.5, a da classe prevalece; espécie sem bônus de atributo;
+// antecedente com atributos e talento de origem à escolha.
 
 type Json = any;
 
-export type ContentMode = '55' | 'compat';
+export type ContentMode = '55' | 'compat' | '2014';
 
 export interface CatalogOrigin {
   name: string;
   source: string;
-  legacy: boolean; // pré-5.5
+  legacy: boolean; // pré-5.5 (5e 2014)
   superseded: boolean; // existe versão mais nova
+  supersededLegacy?: boolean; // existe versão pré-5.5 mais nova (ex.: VGM → MPMM)
   adapted?: boolean; // subclasse pré-5.5 ligada a uma classe 5.5
 }
 
 export function contentVisible(x: CatalogOrigin, mode: ContentMode): boolean {
+  if (mode === '2014') return x.legacy && !x.supersededLegacy;
   if (x.superseded) return false;
   return mode === 'compat' || !x.legacy;
 }
 
-// Spelljammer: Adventures in Space revisado conta como 5.5, embora seja de 2022.
-export const SOURCES_55_EXTRA = new Set(['AAG', 'BAM', 'SjA']);
+// Modo do catálogo para uma edição (o compatível só existe na 5.5).
+export const editionMode = (edition: Edition, compat = false): ContentMode =>
+  edition === '2014' ? '2014' : compat ? 'compat' : '55';
 
 export const catalogKey = (x: { name: string; source: string }) => `${x.name}|${x.source}`;
 
@@ -107,6 +112,7 @@ export interface CatalogSpellcasting {
   pact?: { slots: number; level: number }[];
   cantrips?: number[];
   spells?: number[]; // magias preparadas (5.5) ou conhecidas (pré-5.5)
+  preparedDivisor?: number; // 2014: prepara nível ÷ divisor + mod. do atributo (Clérigo 1, Paladino 2)
 }
 
 export interface CatalogSubclass extends CatalogOrigin {
@@ -156,7 +162,9 @@ export interface CatalogSpecies extends CatalogOrigin {
   speed: number;
   speedText: string;
   darkvision: number;
-  abilityText: string; // bônus pré-5.5, só informativo
+  abilityText: string; // bônus pré-5.5 (na 5.5 só informativo)
+  abilities: RaceAbilityOption[]; // bônus de atributo da raça (regras 2014); alternativas
+  requiresSubrace?: boolean; // raça 2014 que só vale com uma sub-raça (ex.: Elf → High Elf)
   skills: Skill[];
   skillText: string;
   skillChoice?: SkillChoice; // perícias à escolha
@@ -195,6 +203,13 @@ export interface CatalogFeat extends CatalogOrigin {
   spells?: SpellGrantOption[]; // opções (ex.: Magic Initiate: Cleric, Druid, Wizard)
   repeatable: boolean;
   text: string;
+}
+
+// Bônus de atributo de raça (2014): fixos e escolhas de "um atributo de from, +amount".
+// Cada escolha é um atributo diferente. Alternativas: ex. +2/+1 ou +1/+1/+1 (MPMM).
+export interface RaceAbilityOption {
+  fixed: Partial<Record<Ability, number>>;
+  choices: { from: Ability[]; amount: number }[];
 }
 
 // Aumento de atributo de talento: fixo e/ou "count" atributos de "from", +amount cada.
@@ -311,15 +326,29 @@ const KNOWN_55 = new Set(['XPHB', 'XDMG', 'XMM', 'XSAC', 'FRAiF', 'FRHoF', 'NF',
 // Livro sem data conhecida (Plane Shift, UA…) conta como pré-5.5.
 export function isPre55(x: { source?: string; edition?: string }, published: Published = {}): boolean {
   const source = String(x.source ?? '');
-  if (SOURCES_55_EXTRA.has(source)) return false;
   if (x.edition === 'one') return false;
   if (x.edition === 'classic') return true;
   if (published[source] !== undefined) return published[source] < NEW_RULES;
   return !(KNOWN_55.has(source) || source.startsWith('DrDe-'));
 }
 
+export const editionOf = (x: { source?: string; edition?: string }, published: Published = {}): Edition =>
+  isPre55(x, published) ? '2014' : '55';
+
+// reprintedAs: ["Aasimar|MPMM", { uid: "Aasimar|XPHB" }]
+const reprintSources = (x: Json) =>
+  asArray(x?.reprintedAs).map((r: Json) => String((typeof r === 'string' ? r : r?.uid) ?? '').split('|')[1] ?? '');
+
 function origin(x: Json, published: Published): CatalogOrigin {
-  return { name: x.name, source: x.source, legacy: isPre55(x, published), superseded: asArray(x.reprintedAs).length > 0 };
+  const legacy = isPre55(x, published);
+  const reprints = reprintSources(x);
+  return {
+    name: x.name,
+    source: x.source,
+    legacy,
+    superseded: reprints.length > 0,
+    supersededLegacy: legacy && reprints.some((s) => s && isPre55({ source: s }, published)),
+  };
 }
 
 // ---- _copy: entradas que copiam outra (com _mod nos textos) ----
@@ -518,9 +547,56 @@ export function grantsFrom(list: Json, kind?: ProfKind): GrantSet {
   return { fixed: [], choices: [{ from, count }] };
 }
 
+// Categorias vazias: qualquer talento (Humano Variante 2014: { any: 1 }).
 function featChoiceOf(feats: Json): CatalogSpecies['featChoice'] {
-  const any = asArray(feats).find((f: Json) => f?.anyFromCategory)?.anyFromCategory;
-  return any ? { categories: asArray(any.category), count: Number(any.count) || 1 } : undefined;
+  const list = asArray(feats);
+  const any = list.find((f: Json) => f?.anyFromCategory)?.anyFromCategory;
+  if (any) return { categories: asArray(any.category), count: Number(any.count) || 1 };
+  const free = list.find((f: Json) => typeof f?.any === 'number');
+  return free ? { categories: [], count: Number(free.any) || 1 } : undefined;
+}
+
+// "ability" do 5etools: [{ "cha": 2, "choose": { "from": [...], "count": 2 } }], com
+// "choose.weighted" ({ from, weights: [2, 1] }); "lineage" é a regra do MPMM/VRGR
+// (+2/+1 ou +1/+1/+1 à escolha) ou da Custom Lineage (+2).
+const ALL_ABILITIES = [...ABILITIES];
+export function raceAbilityOptions(ability: Json, lineage?: Json): RaceAbilityOption[] {
+  if (!ability && lineage === 'VRGR')
+    return [
+      { fixed: {}, choices: [{ from: ALL_ABILITIES, amount: 2 }, { from: ALL_ABILITIES, amount: 1 }] },
+      { fixed: {}, choices: [1, 1, 1].map((amount) => ({ from: ALL_ABILITIES, amount })) },
+    ];
+  if (!ability && lineage) return [{ fixed: {}, choices: [{ from: ALL_ABILITIES, amount: 2 }] }];
+  return asArray(ability)
+    .filter((a: Json) => a && typeof a === 'object')
+    .map((a: Json) => {
+      const fixed: Partial<Record<Ability, number>> = {};
+      for (const ab of ABILITIES) if (typeof a[ab] === 'number') fixed[ab] = a[ab];
+      const c = a.choose;
+      const choices: RaceAbilityOption['choices'] = [];
+      if (c?.weighted) {
+        const from = asArray(c.weighted.from).filter(isAbility);
+        for (const w of asArray(c.weighted.weights)) choices.push({ from, amount: Number(w) || 1 });
+      } else if (c) {
+        const from = asArray(c.from).filter(isAbility);
+        for (let i = 0; i < (Number(c.count) || 1); i++) choices.push({ from, amount: Number(c.amount) || 1 });
+      }
+      return { fixed, choices };
+    })
+    .filter((o: RaceAbilityOption) => o.choices.length || Object.keys(o.fixed).length);
+}
+
+// Raça + sub-raça: os bônus somam (Anão +2 CON, Anão da Colina +1 SAB).
+function mergeAbility(race: Json, sub: Json): Json {
+  const r = asArray(race);
+  const s = asArray(sub);
+  if (!s.length) return race;
+  if (!r.length) return sub;
+  return s.map((x: Json) => {
+    const out = { ...r[0], ...x };
+    if (r[0]?.choose && !x?.choose) out.choose = r[0].choose;
+    return out;
+  });
 }
 
 export function mergeGrants(...sets: (GrantSet | undefined)[]): GrantSet {
@@ -909,6 +985,9 @@ function spellcastingFrom(x: Json, tables: Json): CatalogSpellcasting | undefine
     progression: x.casterProgression,
     cantrips: x.cantripProgression ? countsFrom(x.cantripProgression) : undefined,
   };
+  // "<$level$> / 2 + <$cha_mod$>" (2014): o total depende do atributo, calculado na ficha.
+  const formula = typeof x.preparedSpells === 'string' ? x.preparedSpells : '';
+  if (formula.includes('<$level$>')) sc.preparedDivisor = Number(/<\$level\$>\s*\/\s*(\d+)/.exec(formula)?.[1]) || 1;
   const known = x.preparedSpellsProgression ?? x.spellsKnownProgression;
   if (known) sc.spells = countsFrom(known);
   else if (x.spellsKnownProgressionFixed) {
@@ -1151,11 +1230,20 @@ function traitsOf(entries: Json): CatalogTrait[] {
 }
 
 function buildSpecies(file: Json, published: Published): CatalogSpecies[] {
-  const races = resolveCopies(asArray(file?.race));
+  const subraces = asArray(file?.subrace);
+  const sameRace = (r: Json, sub: Json) => lc(r.name) === lc(sub.raceName) && lc(r.source) === lc(sub.raceSource);
+  // Sub-raça sem nome é a versão padrão da raça (ex.: Humano 2014 com +1 em tudo).
+  const races = resolveCopies(asArray(file?.race)).map((r) => {
+    const std = subraces.find((s) => !s?.name && !s?._copy && sameRace(r, s));
+    // Raça 2014 com sub-raças obrigatórias (Elf, Dwarf…); "Variant; …" são opcionais.
+    const required = !std && subraces.some((s) => s?.name && !/^variant/i.test(s.name) && sameRace(r, s));
+    // Sub-raças nomeadas (Variant…) partem da raça sem a versão padrão.
+    return { ...r, ...(std?.ability ? { ability: mergeAbility(r.ability, std.ability) } : {}), _ownAbility: r.ability, _requiresSubrace: required };
+  });
   const all: Json[] = [...races];
-  for (const sub of asArray(file?.subrace)) {
+  for (const sub of subraces) {
     if (!sub?.name || sub._copy) continue;
-    const race = races.find((r) => lc(r.name) === lc(sub.raceName) && lc(r.source) === lc(sub.raceSource));
+    const race = races.find((r) => sameRace(r, sub));
     if (!race) continue;
     let entries = asArray(race.entries);
     for (const e of asArray(sub.entries)) {
@@ -1168,7 +1256,9 @@ function buildSpecies(file: Json, published: Published): CatalogSpecies[] {
       ...sub,
       name: `${race.name} (${sub.name})`,
       entries,
-      ability: sub.ability ?? race.ability,
+      ability: mergeAbility(race._ownAbility, sub.ability),
+      lineage: sub.lineage ?? race.lineage,
+      _requiresSubrace: false,
       speed: sub.speed ?? race.speed,
       size: sub.size ?? race.size,
       edition: sub.edition ?? race.edition,
@@ -1187,7 +1277,9 @@ function buildSpecies(file: Json, published: Published): CatalogSpecies[] {
         speed,
         speedText,
         darkvision: Number(r.darkvision) || 0,
-        abilityText: abilityText(r.ability),
+        abilityText: abilityText(r.ability) || (r.lineage ? '+2/+1 ou +1/+1/+1 à escolha' : ''),
+        abilities: raceAbilityOptions(r.ability, r.lineage),
+        ...(r._requiresSubrace ? { requiresSubrace: true } : {}),
         skills: sk.skills,
         skillText: sk.text,
         skillChoice: sk.choice,
@@ -1258,8 +1350,24 @@ function buildBackgrounds(file: Json, published: Published, idx: ItemIndex): Cat
 
 // ---- Talentos e opções de classe ----
 
+// No PHB 2014 o Aumento de Atributo é uma característica de classe (não um talento):
+// entra como opção do "Aumento de Atributo ou talento" das classes 2014.
+const ASI_2014: Json = {
+  name: 'Ability Score Improvement',
+  source: 'PHB',
+  edition: 'classic',
+  ability: [
+    { choose: { from: ALL_ABILITIES, amount: 2 } },
+    { choose: { from: ALL_ABILITIES, count: 2 } },
+  ],
+  repeatable: true,
+  entries: ["Increase one ability score of your choice by 2, or two ability scores of your choice by 1. You can't increase an ability score above 20 using this feature."],
+};
+
 function buildFeats(file: Json, published: Published): CatalogFeat[] {
-  return resolveCopies(asArray(file?.feat))
+  const feats = resolveCopies(asArray(file?.feat));
+  if (!feats.some((f) => lc(f?.name) === 'ability score improvement' && isPre55(f, published))) feats.push(ASI_2014);
+  return feats
     .filter((f) => f?.name)
     .map((f) => ({
       ...origin(f, published),

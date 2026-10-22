@@ -1,4 +1,4 @@
-import type { Access } from '@dnd55/shared';
+import type { Access, Edition } from '@dnd55/shared';
 import type { Db } from './db';
 
 // Dono edita tudo; mestre de uma campanha onde a ficha está também edita
@@ -29,6 +29,11 @@ export async function isCharacterGm(db: Db, characterId: string, userId: string)
     userId,
   );
   return !!row;
+}
+
+export async function campaignEdition(db: Db, campaignId: string): Promise<Edition | null> {
+  const row = await db.get<{ edition: Edition }>('SELECT edition FROM campaigns WHERE id = ?', campaignId);
+  return row?.edition ?? null;
 }
 
 export async function campaignRole(db: Db, campaignId: string, userId: string): Promise<'gm' | 'player' | null> {

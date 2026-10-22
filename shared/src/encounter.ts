@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { CharacterSheet } from './character';
-import { CONDITIONS, CONDITION_KEYS, type Condition } from './data';
+import { CONDITIONS, CONDITION_KEYS, type Condition, type Edition } from './data';
 
 // Encontro (combate) como documento JSON versionado, guardado por campanha.
 // A ordem do array `combatants` é a ordem de iniciativa: rolar ou mudar a
@@ -414,16 +414,78 @@ export const DIFFICULTY_HINT: Record<DifficultyLevel, string> = {
   extreme: 'Além do DMG: luta de chefe, fuga pode ser a saída.',
 };
 
+// DMG 2014: limiares Fácil, Médio, Difícil e Mortal por personagem; o XP dos monstros é
+// multiplicado pela quantidade deles (×1 um, ×1,5 dois, ×2 de 3 a 6…), um degrau acima
+// com menos de 3 personagens e um abaixo com 6 ou mais.
+const XP_THRESHOLDS_2014: [number, number, number, number][] = [
+  [25, 50, 75, 100], [50, 100, 150, 200], [75, 150, 225, 400], [125, 250, 375, 500], [250, 500, 750, 1100],
+  [300, 600, 900, 1400], [350, 750, 1100, 1700], [450, 900, 1400, 2100], [550, 1100, 1600, 2400], [600, 1200, 1900, 2800],
+  [800, 1600, 2400, 3600], [1000, 2000, 3000, 4500], [1100, 2200, 3400, 5100], [1250, 2500, 3800, 5700], [1400, 2800, 4300, 6400],
+  [1600, 3200, 4800, 7200], [2000, 3900, 5900, 8800], [2100, 4200, 6300, 9500], [2400, 4900, 7300, 10900], [2800, 5700, 8500, 12700],
+];
+const MULTIPLIERS_2014 = [0.5, 1, 1.5, 2, 2.5, 3, 4];
+
+export function xpMultiplier2014(monsters: number, party: number): number {
+  if (monsters <= 0) return 1;
+  let i = monsters === 1 ? 1 : monsters === 2 ? 2 : monsters <= 6 ? 3 : monsters <= 10 ? 4 : monsters <= 14 ? 5 : 6;
+  if (party < 3) i++;
+  else if (party >= 6) i--;
+  return MULTIPLIERS_2014[Math.max(0, Math.min(6, i))];
+}
+
+// Na 2014 a escala é Fácil, Média, Difícil e Mortal (mais Épica = 1,5× Mortal, além do DMG).
+export const DIFFICULTY_LEVELS_2014: DifficultyLevel[] = ['easy', 'moderate', 'high', 'deadly', 'extreme'];
+export const difficultyLevels = (edition: Edition = '55'): readonly DifficultyLevel[] =>
+  edition === '2014' ? DIFFICULTY_LEVELS_2014 : DIFFICULTY_LEVELS;
+const LABEL_2014: Partial<Record<Difficulty, string>> = { moderate: 'Média', high: 'Difícil' };
+export const difficultyLabel = (d: Difficulty, edition: Edition = '55') =>
+  (edition === '2014' && LABEL_2014[d]) || DIFFICULTY_LABEL[d];
+export const DIFFICULTY_HINT_2014: Partial<Record<DifficultyLevel, string>> = {
+  easy: 'DMG 2014: não deve ser um desafio real.',
+  moderate: 'DMG 2014: um ou dois sustos, sem mortes.',
+  high: 'DMG 2014: pode derrubar alguém.',
+  deadly: 'DMG 2014: pode ser letal para um ou mais personagens.',
+  extreme: 'Além do DMG: luta de chefe, fuga pode ser a saída.',
+};
+
 export interface EncounterDifficulty {
-  xp: number;
-  budget: Record<DifficultyLevel, number>;
+  xp: number; // na 2014, o XP ajustado (com o multiplicador)
+  budget: Record<DifficultyLevel, number>; // teto de cada faixa
   difficulty: Difficulty;
+  // Só na 2014: XP sem ajuste, multiplicador e o limiar (mínimo) de cada faixa.
+  rawXp?: number;
+  multiplier?: number;
+  thresholds?: Record<DifficultyLevel, number>;
 }
 
 // Soma o XP dos monstros e compara com o orçamento do grupo: a dificuldade é a
-// primeira faixa cujo orçamento comporta o XP.
-export function encounterDifficulty(levels: number[], monsterXp: number[]): EncounterDifficulty {
+// primeira faixa cujo orçamento comporta o XP. Na 2014 é o maior limiar que o XP
+// ajustado alcança (o teto de uma faixa é o limiar da seguinte menos 1).
+export function encounterDifficulty(levels: number[], monsterXp: number[], edition: Edition = '55'): EncounterDifficulty {
   const budget: Record<DifficultyLevel, number> = { easy: 0, low: 0, moderate: 0, high: 0, deadly: 0, extreme: 0 };
+  const raw = monsterXp.reduce((a, b) => a + b, 0);
+  if (edition === '2014') {
+    const t = { easy: 0, low: 0, moderate: 0, high: 0, deadly: 0, extreme: 0 };
+    for (const lvl of levels) {
+      const [e, m, h, d] = XP_THRESHOLDS_2014[Math.min(20, Math.max(1, lvl)) - 1];
+      t.easy += e;
+      t.moderate += m;
+      t.high += h;
+      t.deadly += d;
+    }
+    t.low = t.easy;
+    t.extreme = Math.floor(t.deadly * 1.5);
+    budget.easy = budget.low = t.moderate - 1;
+    budget.moderate = t.high - 1;
+    budget.high = t.deadly - 1;
+    budget.deadly = t.extreme - 1;
+    budget.extreme = t.deadly * 2;
+    const multiplier = xpMultiplier2014(monsterXp.length, levels.length);
+    const xp = Math.round(raw * multiplier);
+    const difficulty: Difficulty =
+      xp < t.easy ? 'trivial' : (DIFFICULTY_LEVELS_2014.find((d) => xp <= budget[d]) ?? 'extreme');
+    return { xp, budget, difficulty, rawXp: raw, multiplier, thresholds: t };
+  }
   for (const lvl of levels) {
     const [l, m, h] = XP_BUDGET[Math.min(20, Math.max(1, lvl)) - 1];
     budget.low += l;
@@ -433,7 +495,7 @@ export function encounterDifficulty(levels: number[], monsterXp: number[]): Enco
   budget.easy = Math.floor(budget.low / 2);
   budget.deadly = Math.floor(budget.high * 1.5);
   budget.extreme = budget.high * 2;
-  const xp = monsterXp.reduce((a, b) => a + b, 0);
+  const xp = raw;
   const difficulty: Difficulty =
     xp < budget.easy / 2 ? 'trivial' : (DIFFICULTY_LEVELS.find((d) => xp <= budget[d]) ?? 'extreme');
   return { xp, budget, difficulty };

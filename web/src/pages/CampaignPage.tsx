@@ -4,6 +4,7 @@ import type { CampaignDto, EncounterDto, EncounterSummary, MonsterSummary } from
 import { Avatar } from '../components/ui';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { EditionTag, useFollowEdition } from '../lib/edition';
 import { CharacterList } from './HomePage';
 import { MonsterList } from './MonstersPage';
 
@@ -28,6 +29,8 @@ export function CampaignPage() {
   useEffect(() => {
     if (campaign?.role === 'gm') api<MonsterSummary[]>('GET', `/monsters?campaign=${id}`).then(setMonsters);
   }, [id, campaign?.role]);
+
+  useFollowEdition(campaign?.edition);
 
   if (error) return <p className="error center">{error}</p>;
   if (!campaign) return <p className="center muted">Carregando…</p>;
@@ -54,6 +57,7 @@ export function CampaignPage() {
         <div>
           <span className="eyebrow accent">{isGm ? 'Você é o mestre' : 'Campanha'}</span>
           <h1>{campaign.name}</h1>
+          <EditionTag edition={campaign.edition} />
           {campaign.description && <p className="muted">{campaign.description}</p>}
         </div>
         {isGm && (
@@ -113,7 +117,7 @@ export function CampaignPage() {
           <h2>Fichas na campanha</h2>
           <CharacterList items={campaign.characters} />
           <p className="muted small">
-            Para incluir uma ficha, abra-a e marque esta campanha em “Compartilhar”. O mestre pode editar as fichas da
+            Para incluir uma ficha ({campaign.edition === '2014' ? '5e 2014' : '5.5'}, como a campanha), abra-a e marque esta campanha em “Compartilhar”. O mestre pode editar as fichas da
             campanha; os demais jogadores só visualizam.
           </p>
           {isGm && (

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ABILITIES, SKILL_KEYS, type Ability, type Skill } from './data';
+import { ABILITIES, EDITION_KEYS, SKILL_KEYS, type Ability, type Edition, type Skill } from './data';
 import { abilityModifier } from './rules';
 
 // Ficha de monstro (statblock 5.5e) como documento JSON versionado, no mesmo
@@ -50,6 +50,9 @@ const bonus = z.number().int().min(-20).max(50);
 
 export const monsterSchema = z.object({
   schemaVersion: z.literal(1),
+  // Edição da mesa em que o monstro é usado (não a do livro: um monstro do MM 2014
+  // ajustado para a 5.5 é '55'). Monstros antigos são 5.5.
+  edition: z.enum(EDITION_KEYS as [Edition, ...Edition[]]).default('55'),
   name: z.string().min(1).max(120),
   size: z.array(z.enum(SIZES)).min(1).max(6).default(['M']), // alguns são "Médio ou Pequeno"
   type: z.string().max(200).default('Humanoide'),
@@ -114,9 +117,10 @@ export const MONSTER_SECTIONS = [
   ['legendaryActions', 'Ações lendárias'],
 ] as const;
 
-export function newMonster(name = 'Novo monstro'): Monster {
+export function newMonster(name = 'Novo monstro', edition: Edition = '55'): Monster {
   return monsterSchema.parse({
     schemaVersion: 1,
+    edition,
     name,
     ac: 12,
     hp: { average: 9, formula: '2d8' },

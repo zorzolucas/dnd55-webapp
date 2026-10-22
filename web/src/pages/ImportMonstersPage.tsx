@@ -11,11 +11,13 @@ import {
 import { MonsterStatblock } from '../components/MonsterStatblock';
 import { SectionHead } from '../components/ui';
 import { api } from '../lib/api';
+import { useEdition } from '../lib/edition';
 
 type Mode = 'paste' | 'catalog';
 
 export function ImportMonstersPage() {
   const navigate = useNavigate();
+  const { edition } = useEdition();
   const [mode, setMode] = useState<Mode>('paste');
   const [catalog, setCatalog] = useState<CatalogSources | null>(null);
   const [campaigns, setCampaigns] = useState<CampaignDto[]>([]);
@@ -34,11 +36,11 @@ export function ImportMonstersPage() {
 
   useEffect(() => {
     api<CatalogSources>('GET', '/catalog/monsters').then(setCatalog).catch(() => setCatalog({ available: false, sources: [] }));
-    api<CampaignDto[]>('GET', '/campaigns').then((cs) => setCampaigns(cs.filter((c) => c.role === 'gm')));
-  }, []);
+    api<CampaignDto[]>('GET', '/campaigns').then((cs) => setCampaigns(cs.filter((c) => c.role === 'gm' && c.edition === edition)));
+  }, [edition]);
 
   const convert = (raw: unknown, adj = adjust) =>
-    import5etools(raw, { adjustPre55: adj, published: catalog?.published });
+    import5etools(raw, { edition, adjustPre55: adj, published: catalog?.published });
 
   function show(raw: unknown, selectAll: boolean) {
     const r = convert(raw);
@@ -199,6 +201,7 @@ export function ImportMonstersPage() {
               title={`${result.monsters.length} monstros encontrados`}
               hint={`${selected.size} selecionados${result.errors.length ? ` · ${result.errors.length} com erro` : ''}`}
             />
+            {edition === '55' && (
             <label className="row small">
               <input
                 type="checkbox"
@@ -214,6 +217,7 @@ export function ImportMonstersPage() {
                 {adjust && ` ${result.adjusted} ${result.adjusted === 1 ? 'ajustado' : 'ajustados'}.`}
               </span>
             </label>
+            )}
             {result.errors.map((e, i) => (
               <p key={i} className="error small">
                 {e.name && <strong>{e.name}: </strong>}

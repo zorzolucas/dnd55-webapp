@@ -1,6 +1,14 @@
 // Dados de regras do D&D 5.5e (Player's Handbook 2024 / SRD 5.2).
 // Só o que é necessário para calcular a ficha; textos de regras ficam de fora.
 
+// Edições do app. Cada campanha, ficha e monstro é de uma delas; regras e catálogo seguem a edição.
+export type Edition = '55' | '2014';
+export const EDITIONS: Record<Edition, { name: string; short: string; rules: string }> = {
+  '55': { name: 'D&D 5.5 (2024)', short: '5.5', rules: 'Regras 2024: PHB/DMG/MM 2024, Ravenloft, Forgotten Realms, Eberron e Arcana Unleashed' },
+  '2014': { name: 'D&D 5e (2014)', short: '5e', rules: 'Regras 2014: PHB/DMG/MM 2014 e todo o material anterior às regras 2024' },
+};
+export const EDITION_KEYS = Object.keys(EDITIONS) as Edition[];
+
 export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;
 export type Ability = (typeof ABILITIES)[number];
 
@@ -83,6 +91,24 @@ export const SPECIES = [
   'Humano',
   'Orc',
   'Tiefling',
+];
+
+// Raças e antecedentes do PHB 2014, para quando não há o catálogo do 5etools.
+export const SPECIES_2014 = ['Anão', 'Draconato', 'Elfo', 'Gnomo', 'Halfling', 'Humano', 'Meio-Elfo', 'Meio-Orc', 'Tiefling'];
+export const BACKGROUNDS_2014 = [
+  'Acólito',
+  'Artesão de Guilda',
+  'Artista',
+  'Charlatão',
+  'Criminoso',
+  'Eremita',
+  'Forasteiro',
+  'Herói do Povo',
+  'Marinheiro',
+  'Nobre',
+  'Órfão',
+  'Sábio',
+  'Soldado',
 ];
 
 // Antecedentes do PHB 2024 (a ficha aceita texto livre também).

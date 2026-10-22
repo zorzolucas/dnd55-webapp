@@ -17,6 +17,40 @@ salvaguardas, perícias, CD de magia, PV sugerido, penalidades de exaustão 2024
 calculados por `deriveStats` em vez de armazenados. Assim a ficha nunca fica
 inconsistente e a mesma lógica vai servir para monstros e combate.
 
+## Edições: 5.5 (2024) e 5e (2014)
+
+O app tem duas edições no mesmo deploy e no mesmo banco. Cada campanha é de uma edição
+(coluna `campaigns.edition`, escolhida ao criar) e fichas e monstros guardam a sua no
+documento (`edition`, padrão `55` para o que já existia). Uma ficha ou monstro só entra em
+campanha da mesma edição, e um combate só aceita monstros da edição da campanha. A edição
+não muda depois de criada (o servidor ignora a troca no `PUT`).
+
+- 5.5: PHB/DMG/MM 2024, Ravenloft: The Horrors Within, Forgotten Realms (Heroes of
+  Faerûn…), Eberron: Forge of the Artificer, Arcana Unleashed e o que vier depois de
+  2024-09-01 (`isPre55`).
+- 5e 2014: todo o resto, juntos. Entradas que ganharam versão pré-5.5 mais nova
+  (`supersededLegacy`, ex.: Aasimar VGM → MPMM) somem; as que só ganharam versão 5.5
+  (Elf PHB → XPHB) ficam.
+- No navegador, `web/src/lib/edition.tsx` guarda a edição em uso (seletor no topo, salvo no
+  navegador). Tela inicial, bestiário, catálogo de monstros e gerador mostram só a edição em
+  uso; abrir uma campanha, ficha, monstro ou combate troca para a edição dele. A 2014 tem
+  acento carmesim (`:root[data-edition='2014']`).
+- Criação de ficha 5e 2014 (mesmo assistente, `is2014` em `CreateCharacterPage`):
+  - aumentos de atributo da raça (`CatalogSpecies.abilities`, `raceBonusSlots`/`raceBonus`):
+    fixos, à escolha e alternativas (MPMM/VRGR: +2/+1 ou +1/+1/+1); raça e sub-raça somam
+    (Anão +2 CON, da Colina +1 SAB); a sub-raça sem nome do 5etools é a versão padrão
+    (Humano +1 em tudo); raça que exige sub-raça (`requiresSubrace`) só aparece pelas
+    sub-raças. Opção "Origem customizada" do Tasha: os mesmos valores em quaisquer atributos;
+  - antecedente sem aumento de atributo nem talento de origem; idiomas vêm da raça e do
+    antecedente; Humano Variante escolhe um talento qualquer;
+  - subclasse no nível de cada classe (Clérigo 1, Mago 2…) e Aumento de Atributo como
+    opção "Ability Score Improvement" (PHB, criada no catálogo) do "Aumento de Atributo ou
+    talento"; sem maestria em armas;
+  - Clérigo, Druida, Paladino e Artífice 2014 preparam nível ÷ n + modificador
+    (`preparedDivisor`); magias de raça e talento usam a versão 2014;
+  - na ficha: exaustão 2014 (efeitos por nível, deslocamento pela metade no 2 e zero no 5,
+    sem −2 no d20), "Raça" e "Inspiração", sem coluna de maestria.
+
 ## Modelo de dados
 
 Documentos de jogo ficam em colunas JSON versionadas (`schemaVersion`); relações e
@@ -26,7 +60,7 @@ permissões ficam em tabelas normais.
 |---|---|
 | `users` | conta (e-mail, nome, hash scrypt da senha) |
 | `sessions` | tokens de login (só o hash SHA-256 é guardado) |
-| `campaigns` | mesa de jogo, com código de convite |
+| `campaigns` | mesa de jogo, com código de convite e edição (`55` ou `2014`) |
 | `campaign_members` | quem está na campanha e com qual papel (`gm` ou `player`) |
 | `characters` | ficha: dono, documento JSON, `version`, token de link público |
 | `campaign_characters` | em quais campanhas cada ficha aparece |
@@ -80,9 +114,10 @@ permissões ficam em tabelas normais.
   que usam). Sem dados, `available: false` e o assistente volta às listas do SRD.
 - Pré-5.5 x 5.5 (regra do Lucas): 5.5 são os livros a partir do PHB 2024 (DMG/MM 2024,
   Arcana Unleashed, Ravenloft: The Horrors Within, Eberron: Forge of the Artificer,
-  Heroes of Faerûn…) e o Spelljammer revisado (AAG, BAM, SjA); o resto é pré-5.5
-  (`isPre55`, pela edição da entrada ou pela data do livro). O assistente mostra só 5.5
-  por padrão; o modo "Compatível com pré-5.5" inclui o material antigo, adaptado:
+  Heroes of Faerûn…); o resto é pré-5.5 (`isPre55`, pela edição da entrada ou pela data do
+  livro), inclusive o Spelljammer revisado. Numa ficha 5e 2014 o assistente mostra só o
+  material pré-5.5 (`contentVisible(x, '2014')`). Numa ficha 5.5 mostra só 5.5 por padrão;
+  o modo "Compatível com pré-5.5" inclui o material antigo, adaptado:
   - entrada que ganhou versão nova (`superseded`, ex.: Elf PHB → Elf XPHB) nunca aparece;
   - subclasse pré-5.5 numa classe 5.5: características dos níveis 1 e 2 vão para o 3; se
     tiver o mesmo nome de uma característica da classe 5.5 (ex.: Channel Divinity), o
@@ -117,6 +152,10 @@ permissões ficam em tabelas normais.
 - Atualização: a tela consulta `GET /api/encounters/:id?etag=...` a cada 3 s; o etag
   junta a versão do encontro e das fichas envolvidas, e sem mudança a resposta é 204.
 - Dificuldade pelo orçamento de XP do DMG 2024 (`encounterDifficulty`), só para o mestre.
+  Em campanha 5e 2014 vale o DMG 2014: limiares Fácil/Média/Difícil/Mortal por personagem e
+  XP ajustado pelo multiplicador de quantidade de monstros (`xpMultiplier2014`, um degrau
+  acima com menos de 3 personagens e um abaixo com 6 ou mais); Épica = 1,5× Mortal. O
+  gerador usa o mesmo XP ajustado (`edition` em `GeneratorOptions`).
 - Gerador de encontros (`shared/src/encounterGenerator.ts`, tela `/encontros/gerar`): a
   partir dos níveis do grupo, da dificuldade (Baixa/Moderada/Alta do DMG 2024, mais Fácil = metade da Baixa, Mortal = 1,5× e Épica = 2× a Alta) e de filtros (ND,
   tipo, formato, limite de monstros, monstros obrigatórios), sorteia ~400 composições

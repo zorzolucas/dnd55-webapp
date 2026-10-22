@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { CharacterSheet } from './character';
-import type { Condition } from './data';
+import { EDITION_KEYS, type Condition, type Edition } from './data';
 import type { CombatHp, Combatant, EncounterStatus, Health } from './encounter';
 import { monsterSchema, type Monster, type Size } from './monster';
 
@@ -32,6 +32,7 @@ export interface CharacterSummary {
   classLabel: string;
   level: number;
   species: string;
+  edition: Edition;
   ownerId: string;
   ownerName: string;
   access: Access;
@@ -54,12 +55,14 @@ export interface CharacterDto {
 export const campaignCreateSchema = z.object({
   name: z.string().min(1).max(80),
   description: z.string().max(2000).default(''),
+  edition: z.enum(EDITION_KEYS as [Edition, ...Edition[]]).default('55'),
 });
 
 export interface CampaignDto {
   id: string;
   name: string;
   description: string;
+  edition: Edition; // fichas, monstros e regras da campanha seguem esta edição
   role: 'gm' | 'player';
   inviteCode?: string; // só o mestre vê
   members: { userId: string; displayName: string; role: 'gm' | 'player' }[];
@@ -78,7 +81,8 @@ export interface MonsterSummary {
   // Para os filtros do bestiário:
   sizes: Size[];
   typeKey: string; // chave do tipo base (humanoid, dragon…), como no catálogo
-  edition: 'custom' | '55' | 'pre55';
+  edition: Edition; // edição da mesa
+  sourceEdition: 'custom' | '55' | 'pre55'; // edição do livro de origem
   legendary: boolean;
   spellcaster: boolean;
   campaignId: string | null;
@@ -157,6 +161,7 @@ export interface EncounterDto {
   id: string;
   campaignId: string;
   campaignName: string;
+  edition: Edition;
   name: string;
   role: 'gm' | 'player';
   status: EncounterStatus;

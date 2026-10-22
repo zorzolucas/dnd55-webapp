@@ -1,4 +1,4 @@
-import { ABILITIES, CONDITIONS, SKILLS, type Ability, type Skill } from './data';
+import { ABILITIES, CONDITIONS, SKILLS, type Ability, type Edition, type Skill } from './data';
 import { abilityModifier, formatModifier } from './rules';
 import { isPre55 } from './catalog5etools';
 import { CR_VALUES, SIZES, SIZE_NAMES, crProficiencyBonus, monsterSchema, type Monster, type MonsterEntry } from './monster';
@@ -558,6 +558,7 @@ function adjustPre55(m: Json, adj: Pre55Adjustment): Json {
 }
 
 export interface ImportOptions {
+  edition?: Edition; // edição da mesa (padrão 5.5); na 2014 não há ajuste pré-5.5
   adjustPre55?: boolean;
   published?: Record<string, string>; // datas dos livros, para saber o que é pré-5.5
 }
@@ -589,9 +590,10 @@ export function import5etools(input: unknown, opts: ImportOptions = {}): ImportR
     const name = String(m?.name ?? '(sem nome)');
     try {
       let full = resolve(m);
-      const adj = opts.adjustPre55 && isPre55(full, opts.published) ? pre55Adjustment(crOf(full.cr).cr) : null;
+      const adj = opts.adjustPre55 && opts.edition !== '2014' && isPre55(full, opts.published) ? pre55Adjustment(crOf(full.cr).cr) : null;
       if (adj) full = adjustPre55(full, adj);
       const { monster, warnings } = convert5etoolsMonster(full);
+      monster.edition = opts.edition ?? '55';
       if (adj) {
         result.adjusted++;
         monster.notes = [
