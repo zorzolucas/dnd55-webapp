@@ -56,3 +56,14 @@ describe('catálogo de monstros', () => {
     expect(groupCatalogMonsters(index.monsters, 'source', index.books)[0].title).toBe('Monster Manual (2014) (MM)');
   });
 });
+
+describe('tipo base do bestiário', () => {
+  it('reconhece o tipo em português, inglês, plural e enxame', async () => {
+    const { monsterTypeKey } = await import('./monsterCatalog');
+    expect(
+      ['Fada (goblinoid)', 'Enxame de Feras de tamanho Miúdo', 'Morto-vivo (wizard)', 'dragon', 'humanoide', 'Corruptor (demon)', 'Sei lá'].map(
+        monsterTypeKey,
+      ),
+    ).toEqual(['fey', 'beast', 'undead', 'dragon', 'humanoid', 'fiend', 'other']);
+  });
+});

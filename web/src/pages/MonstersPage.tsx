@@ -1,6 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { crToNumber, newMonster, type CampaignDto, type MonsterDto, type MonsterSummary } from '@dnd55/shared';
+import {
+  CR_VALUES,
+  MONSTER_TYPE_NAMES,
+  SIZES,
+  SIZE_NAMES,
+  crToNumber,
+  newMonster,
+  type CampaignDto,
+  type MonsterDto,
+  type MonsterSummary,
+  type Size,
+} from '@dnd55/shared';
 import { Avatar } from '../components/ui';
 import { api } from '../lib/api';
 
@@ -31,34 +42,132 @@ export function MonsterList({ items, campaigns = [] }: { items: MonsterSummary[]
   );
 }
 
+const norm = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
 const SORTS = {
   name: (a: MonsterSummary, b: MonsterSummary) => a.name.localeCompare(b.name, 'pt-BR'),
   cr: (a: MonsterSummary, b: MonsterSummary) => crToNumber(a.cr) - crToNumber(b.cr) || SORTS.name(a, b),
 };
 
+type Origin = '' | 'custom' | '55' | 'pre55';
+const ORIGINS: [Origin, string][] = [
+  ['', 'Todos'],
+  ['custom', 'Criados no app'],
+  ['55', '5.5 (importados)'],
+  ['pre55', 'Pré-5.5 (importados)'],
+];
+
+interface Filters {
+  query: string;
+  campaign: string;
+  sort: keyof typeof SORTS;
+  origin: Origin;
+  crMin: string;
+  crMax: string;
+  types: string[];
+  sizes: Size[];
+  source: string;
+  legendary: boolean;
+  spellcaster: boolean;
+}
+
+const INITIAL: Filters = {
+  query: '',
+  campaign: '',
+  sort: 'name',
+  origin: '',
+  crMin: '0',
+  crMax: '30',
+  types: [],
+  sizes: [],
+  source: '',
+  legendary: false,
+  spellcaster: false,
+};
+
+// Filtros ficam salvos no navegador (menos a busca).
+const FILTERS_KEY = 'dnd55.bestiaryFilters';
+function loadFilters(): Filters {
+  try {
+    return { ...INITIAL, ...JSON.parse(localStorage.getItem(FILTERS_KEY) ?? ''), query: '' };
+  } catch {
+    return INITIAL;
+  }
+}
+
+const toggled = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+
 export function MonstersPage() {
   const navigate = useNavigate();
   const [monsters, setMonsters] = useState<MonsterSummary[] | null>(null);
   const [campaigns, setCampaigns] = useState<CampaignDto[]>([]);
-  const [query, setQuery] = useState('');
-  const [campaign, setCampaign] = useState('');
-  const [sort, setSort] = useState<keyof typeof SORTS>('name');
+  const [f, setFilters] = useState(loadFilters);
+  const setF = (patch: Partial<Filters>) => setFilters((prev) => ({ ...prev, ...patch }));
+  const [showFilters, setShowFilters] = useState(false);
 
   useEffect(() => {
     api<MonsterSummary[]>('GET', '/monsters').then(setMonsters);
     api<CampaignDto[]>('GET', '/campaigns').then(setCampaigns);
   }, []);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(FILTERS_KEY, JSON.stringify(f));
+    } catch {
+      // sem armazenamento local: os filtros só não ficam salvos
+    }
+  }, [f]);
+
   const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = norm(f.query.trim());
+    const lo = crToNumber(f.crMin);
+    const hi = crToNumber(f.crMax);
     return (monsters ?? [])
-      .filter((m) => !q || m.name.toLowerCase().includes(q) || m.type.toLowerCase().includes(q))
-      .filter((m) => !campaign || (campaign === 'none' ? !m.campaignId : m.campaignId === campaign))
-      .sort(SORTS[sort]);
-  }, [monsters, query, campaign, sort]);
+      .filter(
+        (m) =>
+          (!q || norm(m.name).includes(q) || norm(m.type).includes(q)) &&
+          (!f.campaign || (f.campaign === 'none' ? !m.campaignId : m.campaignId === f.campaign)) &&
+          (!f.origin || m.edition === f.origin) &&
+          crToNumber(m.cr) >= lo &&
+          crToNumber(m.cr) <= hi &&
+          (!f.types.length || f.types.includes(m.typeKey)) &&
+          (!f.sizes.length || m.sizes.some((s) => f.sizes.includes(s))) &&
+          (!f.source || m.source === f.source) &&
+          (!f.legendary || m.legendary) &&
+          (!f.spellcaster || m.spellcaster),
+      )
+      .sort(SORTS[f.sort]);
+  }, [monsters, f]);
+
+  // Só oferece tipos, tamanhos e livros que existem no bestiário.
+  const present = useMemo(() => {
+    const list = monsters ?? [];
+    return {
+      types: Object.keys(MONSTER_TYPE_NAMES).filter((k) => list.some((m) => m.typeKey === k)),
+      sizes: SIZES.filter((s) => list.some((m) => m.sizes.includes(s))),
+      sources: [...new Set(list.map((m) => m.source).filter(Boolean))].sort(),
+    };
+  }, [monsters]);
+
+  // Quantos filtros do painel estão ativos (busca, campanha e ordem ficam à vista).
+  const active =
+    (f.origin ? 1 : 0) +
+    (f.crMin !== '0' || f.crMax !== '30' ? 1 : 0) +
+    (f.types.length ? 1 : 0) +
+    (f.sizes.length ? 1 : 0) +
+    (f.source ? 1 : 0) +
+    (f.legendary ? 1 : 0) +
+    (f.spellcaster ? 1 : 0);
 
   async function create() {
-    const m = await api<MonsterDto>('POST', '/monsters', { data: newMonster(), campaignId: campaign && campaign !== 'none' ? campaign : null });
+    const m = await api<MonsterDto>('POST', '/monsters', {
+      data: newMonster(),
+      campaignId: f.campaign && f.campaign !== 'none' ? f.campaign : null,
+    });
     navigate(`/monstros/${m.id}?editar`);
   }
 
@@ -89,8 +198,8 @@ export function MonstersPage() {
       </div>
       <section className="card">
         <div className="row wrap filters">
-          <input className="grow" placeholder="Buscar por nome ou tipo" value={query} onChange={(e) => setQuery(e.target.value)} />
-          <select value={campaign} onChange={(e) => setCampaign(e.target.value)}>
+          <input className="grow" placeholder="Buscar por nome ou tipo" value={f.query} onChange={(e) => setF({ query: e.target.value })} />
+          <select value={f.campaign} onChange={(e) => setF({ campaign: e.target.value })}>
             <option value="">Todas as campanhas</option>
             <option value="none">Sem campanha</option>
             {gmCampaigns.map((c) => (
@@ -99,12 +208,103 @@ export function MonstersPage() {
               </option>
             ))}
           </select>
-          <select value={sort} onChange={(e) => setSort(e.target.value as keyof typeof SORTS)}>
+          <select value={f.sort} onChange={(e) => setF({ sort: e.target.value as keyof typeof SORTS })}>
             <option value="name">Nome</option>
             <option value="cr">Nível de desafio</option>
           </select>
+          <button className={showFilters || active ? 'primary' : ''} onClick={() => setShowFilters(!showFilters)}>
+            Filtros{active ? ` (${active})` : ''}
+          </button>
         </div>
-        {monsters === null ? <p className="muted">Carregando…</p> : <MonsterList items={shown} campaigns={campaigns} />}
+
+        {showFilters && (
+          <div className="bestiary-filters">
+            <div>
+              <span className="field-label">Origem</span>
+              <div className="chips">
+                {ORIGINS.map(([o, label]) => (
+                  <button key={o} className={`chip ${f.origin === o ? 'on' : ''}`} onClick={() => setF({ origin: o })}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="row">
+              <label className="field">
+                <span className="field-label">ND mínimo</span>
+                <select value={f.crMin} onChange={(e) => setF({ crMin: e.target.value })}>
+                  {CR_VALUES.map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span className="field-label">ND máximo</span>
+                <select value={f.crMax} onChange={(e) => setF({ crMax: e.target.value })}>
+                  {CR_VALUES.map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </select>
+              </label>
+              {present.sources.length > 0 && (
+                <label className="field">
+                  <span className="field-label">Livro</span>
+                  <select value={f.source} onChange={(e) => setF({ source: e.target.value })}>
+                    <option value="">Todos</option>
+                    {present.sources.map((s) => (
+                      <option key={s}>{s}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
+            {present.types.length > 0 && (
+              <div>
+                <span className="field-label">Tipo</span>
+                <div className="chips">
+                  {present.types.map((t) => (
+                    <button key={t} className={`chip ${f.types.includes(t) ? 'on' : ''}`} onClick={() => setF({ types: toggled(f.types, t) })}>
+                      {MONSTER_TYPE_NAMES[t][0]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {present.sizes.length > 0 && (
+              <div>
+                <span className="field-label">Tamanho</span>
+                <div className="chips">
+                  {present.sizes.map((s) => (
+                    <button key={s} className={`chip ${f.sizes.includes(s) ? 'on' : ''}`} onClick={() => setF({ sizes: toggled(f.sizes, s) })}>
+                      {SIZE_NAMES[s]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="row wrap">
+              <label className="inline">
+                <input type="checkbox" checked={f.legendary} onChange={(e) => setF({ legendary: e.target.checked })} />
+                Só lendários
+              </label>
+              <label className="inline">
+                <input type="checkbox" checked={f.spellcaster} onChange={(e) => setF({ spellcaster: e.target.checked })} />
+                Só conjuradores
+              </label>
+              <button className="link" onClick={() => setFilters({ ...INITIAL, query: f.query, campaign: f.campaign, sort: f.sort })}>
+                limpar filtros
+              </button>
+            </div>
+          </div>
+        )}
+
+        {monsters === null ? (
+          <p className="muted">Carregando…</p>
+        ) : monsters.length && !shown.length ? (
+          <div className="empty-state">Nenhum monstro com esses filtros.</div>
+        ) : (
+          <MonsterList items={shown} campaigns={campaigns} />
+        )}
         {monsters && monsters.length > 0 && (
           <p className="muted small">
             {shown.length} de {monsters.length} monstros

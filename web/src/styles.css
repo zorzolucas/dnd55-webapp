@@ -686,3 +686,10 @@ input.full { width: 100%; margin-bottom: 8px; }
 .mcat-preview .monster-ability:nth-child(3), .monster-edit-preview .monster-ability:nth-child(3), .import-preview .monster-ability:nth-child(3) { border-right: none; }
 .mcat-preview .monster-ability:nth-child(-n + 3), .monster-edit-preview .monster-ability:nth-child(-n + 3), .import-preview .monster-ability:nth-child(-n + 3) { border-bottom: 1px solid var(--line); }
 .generated-list .name { font-family: var(--serif); font-weight: 700; }
+
+/* Filtros do bestiário */
+.bestiary-filters { display: flex; flex-direction: column; gap: 10px; padding: 14px; margin: 4px 0 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card-2); }
+.bestiary-filters .chips { margin: 6px 0 0; }
+.bestiary-filters .row { margin: 0; gap: 12px; align-items: flex-end; }
+.bestiary-filters label.field { margin: 0; }
+.bestiary-filters label.inline { margin: 0 12px 0 0; }

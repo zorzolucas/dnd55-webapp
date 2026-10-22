@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { CharacterSheet } from './character';
 import type { Condition } from './data';
 import type { CombatHp, Combatant, EncounterStatus, Health } from './encounter';
-import { monsterSchema, type Monster } from './monster';
+import { monsterSchema, type Monster, type Size } from './monster';
 
 // Contratos entre web e server.
 
@@ -75,6 +75,12 @@ export interface MonsterSummary {
   cr: string;
   origin: 'custom' | 'import';
   source: string; // livro de origem na importação (ex.: XMM)
+  // Para os filtros do bestiário:
+  sizes: Size[];
+  typeKey: string; // chave do tipo base (humanoid, dragon…), como no catálogo
+  edition: 'custom' | '55' | 'pre55';
+  legendary: boolean;
+  spellcaster: boolean;
   campaignId: string | null;
   ownerName: string;
   access: Exclude<Access, 'view'>;

@@ -182,3 +182,22 @@ export function groupCatalogMonsters(
     .sort((a, b) => (typeof a.order === 'number' ? (a.order as number) - (b.order as number) : String(a.order).localeCompare(String(b.order), 'pt-BR')))
     .map(({ key, title, items }) => ({ key, title, items }));
 }
+
+// Tipo base a partir do texto livre do monstro ("Fada (goblinoid)", "Enxame de Feras…",
+// "dragon"), para filtrar o bestiário pelas mesmas chaves do catálogo.
+const typeNorm = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const TYPE_WORDS: [string, string][] = Object.entries(MONSTER_TYPE_NAMES).flatMap(([key, [one, many]]) => [
+  [typeNorm(many), key],
+  [typeNorm(one), key],
+  [key, key],
+]);
+
+export function monsterTypeKey(type: string): string {
+  const t = typeNorm(type);
+  let best: { at: number; key: string } | null = null;
+  for (const [word, key] of TYPE_WORDS) {
+    const at = t.search(new RegExp(`(^|[^a-z])${word.replace(/[-]/g, '\\-')}([^a-z]|$)`));
+    if (at >= 0 && (!best || at < best.at)) best = { at, key };
+  }
+  return best?.key ?? 'other';
+}
