@@ -71,6 +71,15 @@ describe('gerador de encontros', () => {
     expect(best.result.xp).toBeGreaterThan(600);
   });
 
+  it('completa com outros monstros quando os escolhidos não fecham a dificuldade', () => {
+    // 4 goblins (200 XP) não chegam à moderada de 4×3 (acima de 600): entram outros.
+    const out = generateEncounters(POOL, { levels: [3, 3, 3, 3], difficulty: 'moderate', shape: 'any', maxMonsters: 4, required: ['Goblin'] }, 3, seeded(9));
+    const best = out.options[0];
+    expect(best.monsters.some((x) => x.monster.name === 'Goblin')).toBe(true);
+    expect(best.monsters.length).toBeGreaterThan(1);
+    expect(best.result.difficulty).toBe('moderate');
+  });
+
   it('explica quando não dá', () => {
     expect(generateEncounters(POOL, { levels: [1], difficulty: 'low', shape: 'any', maxMonsters: 4, types: ['undead'] }).message).toMatch(/filtros/);
     expect(generateEncounters(POOL, { levels: [1], difficulty: 'low', shape: 'any', maxMonsters: 4, required: ['Dragão Jovem'] }).message).toMatch(/passam do orçamento/);

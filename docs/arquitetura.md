@@ -122,8 +122,10 @@ permissões ficam em tabelas normais.
   tipo, formato, limite de monstros, monstros obrigatórios), sorteia ~400 composições
   e devolve as 3 mais próximas do orçamento sem passar dele. ND máximo padrão: nível
   médio do grupo − 1 (Fácil) até + 4 (Épica). Os candidatos são uma interface
-  simples (`MonsterCandidate`), hoje vindos do bestiário do mestre; "Criar combate"
-  cria o encontro na campanha e adiciona os monstros.
+  simples (`MonsterCandidate`), vindos do catálogo do 5etools (filtros de edição e
+  ambiente; sem invocações e, por padrão, sem PdMs nomeados) ou do bestiário do mestre.
+  "Criar combate" importa para o bestiário os monstros do catálogo que ainda não estão
+  lá (com o ajuste pré-5.5), cria o encontro na campanha e adiciona os monstros.
 
 ### Concorrência
 

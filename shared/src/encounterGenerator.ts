@@ -149,13 +149,28 @@ function fill(p: Pick, pool: MonsterCandidate[], target: number, maxMonsters: nu
   }
 }
 
-function attempt(pool: MonsterCandidate[], required: MonsterCandidate[], o: GeneratorOptions, target: number, rng: () => number): Pick {
+function attempt(
+  pool: MonsterCandidate[],
+  required: MonsterCandidate[],
+  o: GeneratorOptions,
+  target: number,
+  floor: number,
+  rng: () => number,
+): Pick {
   const p: Pick = new Map(required.map((m) => [m, 1]));
   const shape = o.shape === 'any' ? choose(rng, ['solo', 'leader', 'group', 'horde'] as const) : o.shape;
   const sorted = [...pool].sort((a, b) => crXp(b.cr) - crXp(a.cr));
   if (required.length) {
-    // Só os escolhidos, em quantidades que fecham o orçamento.
-    fill(p, required, target, o.maxMonsters, required.length, rng);
+    // Primeiro só os escolhidos; se não fecham a dificuldade (limite de monstros),
+    // completa com outros dos filtros.
+    const reach = o.maxMonsters * Math.max(...required.map((m) => crXp(m.cr)));
+    if (reach >= floor) {
+      fill(p, required, target, o.maxMonsters, required.length, rng);
+      return p;
+    }
+    // Deixa vagas para os complementos.
+    fill(p, required, target, randInt(rng, required.length, Math.max(required.length, o.maxMonsters - 1)), required.length, rng);
+    fill(p, pool, target, o.maxMonsters, required.length + 2, rng);
     return p;
   }
   if (shape === 'solo') {
@@ -216,7 +231,7 @@ export function generateEncounters(
 
   const seen = new Map<string, { p: Pick; score: number }>();
   for (let i = 0; i < 400; i++) {
-    const p = attempt(pool, required, o, target, rng);
+    const p = attempt(pool, required, o, target, floor, rng);
     if (!p.size) continue;
     const xp = xpOf(p);
     // Melhor: dentro da faixa e perto do alvo; passar do alvo pesa mais que ficar abaixo.

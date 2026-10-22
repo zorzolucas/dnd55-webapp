@@ -77,6 +77,7 @@ export function EncounterGeneratorPage() {
   const [source, setSource] = useState<Source>('bestiary');
   const [edition, setEdition] = useState<EditionFilter>('55compat');
   const [environments, setEnvironments] = useState<string[]>([]);
+  const [npcs, setNpcs] = useState(false);
   const [out, setOut] = useState<GeneratorOutput | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -107,7 +108,7 @@ export function EncounterGeneratorPage() {
       source === 'catalog'
         ? (catalog ?? [])
             // Invocações têm PV que dependem de quem conjura; fora do sorteio.
-            .filter((m) => !m.summon && m.crNum >= 0 && editionVisible(m.edition, edition))
+            .filter((m) => !m.summon && (npcs || !m.npc) && m.crNum >= 0 && editionVisible(m.edition, edition))
             .map((m) => ({
               id: CATALOG + monsterKey(m),
               name: m.name,
@@ -118,7 +119,7 @@ export function EncounterGeneratorPage() {
               is55: m.edition !== 'legacy',
             }))
         : (bestiary ?? []).map((m) => ({ id: m.id, name: m.name, cr: m.cr, type: m.type, source: m.source })),
-    [source, catalog, bestiary, edition],
+    [source, catalog, bestiary, edition, npcs],
   );
   const autoMax = defaultMaxCr(levels, difficulty);
 
@@ -337,6 +338,9 @@ export function EncounterGeneratorPage() {
                       </option>
                     ))}
                   </select>
+                </label>
+                <label className="inline">
+                  <input type="checkbox" checked={npcs} onChange={(e) => setNpcs(e.target.checked)} /> Incluir PdMs com nome (Strahd, Maude…)
                 </label>
                 <span className="field-label">Ambiente</span>
                 <div className="chips">
