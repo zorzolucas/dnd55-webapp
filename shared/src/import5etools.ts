@@ -27,7 +27,7 @@ const ABILITY_EN: Record<Ability, string> = {
   cha: 'Charisma',
 };
 
-const TYPE_NAMES: Record<string, [string, string]> = {
+export const MONSTER_TYPE_NAMES: Record<string, [string, string]> = {
   aberration: ['Aberração', 'Aberrações'],
   beast: ['Fera', 'Feras'],
   celestial: ['Celestial', 'Celestiais'],
@@ -261,15 +261,15 @@ function spellcastingEntry(sc: Json): { place: string; entry: MonsterEntry } {
 
 function typeText(t: Json): string {
   if (t == null) return '';
-  if (typeof t === 'string') return TYPE_NAMES[t]?.[0] ?? t;
+  if (typeof t === 'string') return MONSTER_TYPE_NAMES[t]?.[0] ?? t;
   const base = typeof t.type === 'string' ? t.type : (t.type?.choose ?? []).join(' ou ');
   const tags = (t.tags ?? []).map((x: Json) => (typeof x === 'string' ? x : [x.prefix, x.tag].filter(Boolean).join(' ')));
   let text: string;
   if (t.swarmSize) {
-    const plural = typeof t.type === 'string' ? (TYPE_NAMES[t.type]?.[1] ?? t.type) : base;
+    const plural = typeof t.type === 'string' ? (MONSTER_TYPE_NAMES[t.type]?.[1] ?? t.type) : base;
     text = `Enxame de ${plural} de tamanho ${sizeName(t.swarmSize)}`;
   } else {
-    text = typeof t.type === 'string' ? (TYPE_NAMES[base]?.[0] ?? base) : base.replace(/\w+/g, (w: string) => TYPE_NAMES[w]?.[0] ?? w);
+    text = typeof t.type === 'string' ? (MONSTER_TYPE_NAMES[base]?.[0] ?? base) : base.replace(/\w+/g, (w: string) => MONSTER_TYPE_NAMES[w]?.[0] ?? w);
   }
   return tags.length ? `${text} (${tags.join(', ')})` : text;
 }
@@ -381,7 +381,7 @@ const num = (v: Json) => {
 };
 const clampScore = (v: Json) => Math.min(30, Math.max(1, Number(v) || 10));
 
-function crOf(cr: Json): { cr: string; note: string } {
+export function crOf(cr: Json): { cr: string; note: string } {
   const value = String(typeof cr === 'object' && cr ? cr.cr : (cr ?? '0'));
   const notes: string[] = [];
   if (cr?.xpLair) notes.push(`XP ${Number(cr.xpLair).toLocaleString('pt-BR')} no covil`);

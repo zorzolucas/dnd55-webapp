@@ -4,11 +4,13 @@ import { useAuth } from './lib/auth';
 import { CampaignPage } from './pages/CampaignPage';
 import { CharacterPage } from './pages/CharacterPage';
 import { CreateCharacterPage } from './pages/CreateCharacterPage';
+import { EncounterGeneratorPage } from './pages/EncounterGeneratorPage';
 import { EncounterPage } from './pages/EncounterPage';
 import { HomePage } from './pages/HomePage';
 import { ImportMonstersPage } from './pages/ImportMonstersPage';
 import { LoginPage } from './pages/LoginPage';
 import { MarketPage } from './pages/MarketPage';
+import { MonsterCatalogPage } from './pages/MonsterCatalogPage';
 import { MonsterPage } from './pages/MonsterPage';
 import { MonstersPage } from './pages/MonstersPage';
 import { SharedCharacterPage } from './pages/SharedCharacterPage';
@@ -19,9 +21,11 @@ function crumb(path: string): string | null {
   if (path.startsWith('/personagens/')) return 'Ficha';
   if (path === '/monstros') return 'Bestiário';
   if (path === '/monstros/importar') return 'Importar monstros';
+  if (path === '/monstros/catalogo') return 'Catálogo de monstros';
   if (path.startsWith('/monstros/')) return 'Monstro';
   if (path.startsWith('/campanhas/')) return 'Campanha';
   if (path.startsWith('/combates/')) return 'Combate';
+  if (path === '/encontros/gerar') return 'Gerar encontro';
   if (path.startsWith('/s/')) return 'Ficha compartilhada';
   return null;
 }
@@ -68,8 +72,10 @@ export function App() {
               <Route path="/personagens/:id/mercado" element={<MarketPage />} />
               <Route path="/campanhas/:id" element={<CampaignPage />} />
               <Route path="/combates/:id" element={<EncounterPage />} />
+              <Route path="/encontros/gerar" element={<EncounterGeneratorPage />} />
               <Route path="/monstros" element={<MonstersPage />} />
               <Route path="/monstros/importar" element={<ImportMonstersPage />} />
+              <Route path="/monstros/catalogo" element={<MonsterCatalogPage />} />
               <Route path="/monstros/:id" element={<MonsterPage />} />
               <Route path="*" element={<Navigate to="/" />} />
             </>

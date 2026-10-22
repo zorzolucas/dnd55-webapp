@@ -105,6 +105,7 @@ describe('monstros', () => {
     expect(imported.body.ids).toHaveLength(1);
 
     const list = (await call('GET', '/monsters', gm)).body;
+    expect(list[0]).toMatchObject({ sizes: ['S'], typeKey: 'fey', edition: '55', legendary: false, spellcaster: false });
     expect(list.map((m: { name: string; origin: string }) => [m.name, m.origin])).toEqual([
       ['Goblin', 'import'],
       ['Ogro', 'custom'],
@@ -133,6 +134,10 @@ describe('monstros', () => {
     expect(typeof ch.body.available).toBe('boolean');
     expect(Array.isArray(ch.body.classes)).toBe(true);
     expect((await call('GET', '/catalog/character/class/XPHB/Nada', t)).status).not.toBe(200);
+    const idx = await call('GET', '/catalog/monsters-index', t);
+    expect(idx.status).toBe(200);
+    expect(Array.isArray(idx.body.monsters)).toBe(true);
+    expect((await call('POST', '/catalog/monsters-entries', t, { keys: [] })).status).toBe(400);
   });
 });
 

@@ -4,6 +4,7 @@ import { Router, type Response } from 'express';
 import {
   buildCharacterCatalog,
   buildItemCatalog,
+  buildMonsterCatalog,
   buildSpellCatalog,
   publishedDates,
   type CatalogItem,
@@ -11,7 +12,10 @@ import {
   type CatalogSpell,
   type CharacterCatalog,
   type CharacterCatalogBuild,
+  type MonsterCatalogBuild,
+  type MonsterCatalogIndex,
 } from '@dnd55/shared';
+import { z } from 'zod';
 import { requireUser } from '../auth';
 
 // Catálogos opcionais do 5etools (monstros e criação de personagem), separados
@@ -101,6 +105,20 @@ const itemCatalog = memo<CatalogItem[]>(async () => {
   return buildItemCatalog({ items, itemsBase, ...m });
 });
 
+// Todos os monstros (~4.500, ~12 MB de bestiários), com _copy resolvido entre livros.
+const monsterBuild = memo<MonsterCatalogBuild>(async () => {
+  const idx = await index();
+  if (!idx) throw new Error('Sem bestiários do 5etools.');
+  const [bestiaryFiles, m] = await Promise.all([
+    Promise.all(Object.values(idx).map((f) => cached(`bestiary/${f}`).then((t) => JSON.parse(t)))),
+    meta().catch(() => null),
+  ]);
+  const dates = m ? publishedDates(m.books, m.adventures) : { published: {}, names: {} };
+  return buildMonsterCatalog({ bestiaryFiles, published: dates.published, books: dates.names });
+});
+
+const MAX_ENTRIES = 200;
+
 const EMPTY: CharacterCatalog = {
   available: false,
   books: {},
@@ -125,6 +143,26 @@ export function catalogRoutes() {
         .catch(() => undefined),
     };
     res.json(body);
+  });
+
+  // Índice de todos os monstros, para o catálogo navegável.
+  r.get('/monsters-index', async (_req, res) => {
+    try {
+      res.set('cache-control', 'private, max-age=3600').json((await monsterBuild()).index);
+    } catch {
+      res.json({ available: false, monsters: [], books: {}, published: {} } satisfies MonsterCatalogIndex);
+    }
+  });
+
+  // Fichas completas (JSON do 5etools com _copy resolvido) de até 200 monstros.
+  r.post('/monsters-entries', async (req, res) => {
+    const keys = z.array(z.string().max(300)).min(1).max(MAX_ENTRIES).parse(req.body?.keys);
+    try {
+      const { raw } = await monsterBuild();
+      res.json(keys.map((k) => raw.get(k)).filter(Boolean));
+    } catch {
+      res.status(502).json({ error: 'Não foi possível ler os monstros do 5etools.' });
+    }
   });
 
   // Devolve o bestiário de um livro (JSON do 5etools, sem conversão).
