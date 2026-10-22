@@ -28,13 +28,21 @@ export function ImportMonstersPage() {
   const [campaignId, setCampaignId] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  // Último JSON lido, para reconverter quando o ajuste pré-5.5 muda.
+  const [input, setInput] = useState<unknown>(null);
+  const [adjust, setAdjust] = useState(true);
 
   useEffect(() => {
     api<CatalogSources>('GET', '/catalog/monsters').then(setCatalog).catch(() => setCatalog({ available: false, sources: [] }));
     api<CampaignDto[]>('GET', '/campaigns').then((cs) => setCampaigns(cs.filter((c) => c.role === 'gm')));
   }, []);
 
-  function show(r: ImportResult, selectAll: boolean) {
+  const convert = (raw: unknown, adj = adjust) =>
+    import5etools(raw, { adjustPre55: adj, published: catalog?.published });
+
+  function show(raw: unknown, selectAll: boolean) {
+    const r = convert(raw);
+    setInput(raw);
     setResult(r);
     setSelected(new Set(selectAll ? r.monsters.map((_, i) => i) : []));
     setPreview(r.monsters.length ? 0 : null);
@@ -44,7 +52,7 @@ export function ImportMonstersPage() {
   function parseText(raw: string) {
     setError('');
     try {
-      show(import5etools(JSON.parse(raw)), true);
+      show(JSON.parse(raw), true);
     } catch {
       setError('Não é um JSON válido. Copie o JSON do monstro no 5etools (ou envie o arquivo do bestiário).');
       setResult(null);
@@ -61,7 +69,7 @@ export function ImportMonstersPage() {
         const json = JSON.parse(await f.text());
         all.push(...(Array.isArray(json) ? json : Array.isArray(json?.monster) ? json.monster : [json]));
       }
-      show(import5etools(all), true);
+      show(all, true);
     } catch {
       setError('Um dos arquivos não é um JSON válido.');
     }
@@ -73,7 +81,7 @@ export function ImportMonstersPage() {
     if (!id) return;
     setBusy('Carregando livro…');
     try {
-      show(import5etools(await api('GET', `/catalog/monsters/${encodeURIComponent(id)}`)), false);
+      show(await api('GET', `/catalog/monsters/${encodeURIComponent(id)}`), false);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -191,6 +199,21 @@ export function ImportMonstersPage() {
               title={`${result.monsters.length} monstros encontrados`}
               hint={`${selected.size} selecionados${result.errors.length ? ` · ${result.errors.length} com erro` : ''}`}
             />
+            <label className="row small">
+              <input
+                type="checkbox"
+                checked={adjust}
+                onChange={(e) => {
+                  setAdjust(e.target.checked);
+                  if (input !== null) setResult(convert(input, e.target.checked));
+                }}
+              />
+              <span>
+                Ajustar monstros pré-5.5 para personagens 5.5: ND 5 a 10 ganham +1 em ataques, CDs e dano; ND 11 a 16, +3 em
+                ataques e CDs e um dado extra de dano.
+                {adjust && ` ${result.adjusted} ${result.adjusted === 1 ? 'ajustado' : 'ajustados'}.`}
+              </span>
+            </label>
             {result.errors.map((e, i) => (
               <p key={i} className="error small">
                 {e.name && <strong>{e.name}: </strong>}

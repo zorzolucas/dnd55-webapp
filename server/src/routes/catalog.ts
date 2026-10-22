@@ -1,14 +1,27 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { Router } from 'express';
-import type { CatalogSources } from '@dnd55/shared';
+import { Router, type Response } from 'express';
+import {
+  buildCharacterCatalog,
+  buildItemCatalog,
+  buildSpellCatalog,
+  publishedDates,
+  type CatalogItem,
+  type CatalogSources,
+  type CatalogSpell,
+  type CharacterCatalog,
+  type CharacterCatalogBuild,
+} from '@dnd55/shared';
 import { requireUser } from '../auth';
 
-// Catálogo opcional de monstros do 5etools, separado dos dados do SRD. Vem de
+// Catálogos opcionais do 5etools (monstros e criação de personagem), separados
+// dos dados do SRD. Vêm de
 // uma de duas fontes, e some do app se nenhuma estiver configurada:
 // - pasta local data/5etools/bestiary (baixada por `npm run dados:5etools`, fora do git);
 // - FIVETOOLS_URL: endereço da pasta data de um espelho do 5etools, lido sob demanda.
-// O servidor só entrega os arquivos; a conversão roda no navegador (import5etools).
+// Monstros: o servidor só entrega os arquivos e a conversão roda no navegador
+// (import5etools). Personagem: o servidor monta um catálogo compacto
+// (catalog5etools) uma vez por instância, porque os arquivos somam ~10 MB.
 
 // O server roda a partir de server/ (npm run dev/start -w server).
 const LOCAL_DIR = process.env.FIVETOOLS_DIR ?? resolve(process.cwd(), '../data/5etools');
@@ -42,6 +55,62 @@ async function index(): Promise<Record<string, string> | null> {
   }
 }
 
+const readJson = async (path: string) => JSON.parse(await readSource(path));
+
+// Cada catálogo é montado uma vez; se falhar, a próxima requisição tenta de novo.
+function memo<T>(load: () => Promise<T>) {
+  let p: Promise<T> | null = null;
+  return () => {
+    if (!p) {
+      p = load();
+      p.catch(() => (p = null));
+    }
+    return p;
+  };
+}
+
+const meta = memo(async () => ({ books: await readJson('books.json'), adventures: await readJson('adventures.json') }));
+
+const characterBuild = memo<CharacterCatalogBuild>(async () => {
+  const index: Record<string, string> = await readJson('class/index.json');
+  const [classFiles, races, backgrounds, feats, optionalFeatures, items, itemsBase, m] = await Promise.all([
+    Promise.all(Object.values(index).map((f) => readJson(`class/${f}`))),
+    readJson('races.json'),
+    readJson('backgrounds.json'),
+    readJson('feats.json'),
+    readJson('optionalfeatures.json'),
+    readJson('items.json'),
+    readJson('items-base.json'),
+    meta(),
+  ]);
+  return buildCharacterCatalog({ classFiles, races, backgrounds, feats, optionalFeatures, items, itemsBase, ...m });
+});
+
+const spellCatalog = memo<CatalogSpell[]>(async () => {
+  const index: Record<string, string> = await readJson('spells/index.json');
+  const [spellFiles, sources, m] = await Promise.all([
+    Promise.all(Object.values(index).map((f) => readJson(`spells/${f}`))),
+    readJson('spells/sources.json'),
+    meta(),
+  ]);
+  return buildSpellCatalog({ spellFiles, sources, ...m });
+});
+
+const itemCatalog = memo<CatalogItem[]>(async () => {
+  const [items, itemsBase, m] = await Promise.all([readJson('items.json'), readJson('items-base.json'), meta()]);
+  return buildItemCatalog({ items, itemsBase, ...m });
+});
+
+const EMPTY: CharacterCatalog = {
+  available: false,
+  books: {},
+  classes: [],
+  species: [],
+  backgrounds: [],
+  feats: [],
+  optionalFeatures: [],
+};
+
 export function catalogRoutes() {
   const r = Router();
   r.use(requireUser);
@@ -51,6 +120,9 @@ export function catalogRoutes() {
     const body: CatalogSources = {
       available: !!idx,
       sources: Object.entries(idx ?? {}).map(([id, file]) => ({ id, file })),
+      published: await meta()
+        .then((m) => publishedDates(m.books, m.adventures).published)
+        .catch(() => undefined),
     };
     res.json(body);
   });
@@ -63,6 +135,43 @@ export function catalogRoutes() {
       res.type('json').send(await cached(`bestiary/${file}`));
     } catch {
       res.status(502).json({ error: 'Não foi possível ler este livro do 5etools.' });
+    }
+  });
+
+  // Criação de personagem. Os dados mudam pouco: o navegador guarda por 1 hora.
+  const browserCache = (res: Response) => res.set('cache-control', 'private, max-age=3600');
+
+  r.get('/character', async (_req, res) => {
+    try {
+      browserCache(res).json((await characterBuild()).catalog);
+    } catch {
+      res.json(EMPTY);
+    }
+  });
+
+  r.get('/character/class/:source/:name', async (req, res) => {
+    try {
+      const detail = (await characterBuild()).details.get(`${req.params.name}|${req.params.source}`);
+      if (!detail) return void res.status(404).json({ error: 'Classe não encontrada.' });
+      browserCache(res).json(detail);
+    } catch {
+      res.status(502).json({ error: 'Não foi possível ler as classes do 5etools.' });
+    }
+  });
+
+  r.get('/character/spells', async (_req, res) => {
+    try {
+      browserCache(res).json(await spellCatalog());
+    } catch {
+      res.status(502).json({ error: 'Não foi possível ler as magias do 5etools.' });
+    }
+  });
+
+  r.get('/character/items', async (_req, res) => {
+    try {
+      browserCache(res).json(await itemCatalog());
+    } catch {
+      res.status(502).json({ error: 'Não foi possível ler os itens do 5etools.' });
     }
   });
 

@@ -121,11 +121,16 @@ describe('monstros', () => {
     expect((await call('DELETE', `/monsters/${id}`, gm)).status).toBe(204);
   });
 
-  it('catálogo do 5etools fica indisponível sem a pasta de dados', async () => {
+  it('catálogos do 5etools respondem com ou sem a pasta de dados', async () => {
     const t = await register('catalogo');
     const res = await call('GET', '/catalog/monsters', t);
     expect(res.status).toBe(200);
     expect(typeof res.body.available).toBe('boolean');
+    const ch = await call('GET', '/catalog/character', t);
+    expect(ch.status).toBe(200);
+    expect(typeof ch.body.available).toBe('boolean');
+    expect(Array.isArray(ch.body.classes)).toBe(true);
+    expect((await call('GET', '/catalog/character/class/XPHB/Nada', t)).status).not.toBe(200);
   });
 });
 

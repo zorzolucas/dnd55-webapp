@@ -582,7 +582,20 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                         <td className="narrow">
                           {num(sp.level, (n) => upd({ level: Math.max(0, Math.min(9, n)) }), { min: 0, max: 9 })}
                         </td>
-                        <td>{text(sp.name, (s) => upd({ name: s }))}</td>
+                        <td>
+                          {text(sp.name, (s) => upd({ name: s }))}
+                          {sp.description && (
+                            <details className="rules-text spell-details">
+                              <summary>
+                                {[sp.school, sp.castingTime, sp.range, sp.duration, sp.source].filter(Boolean).join(' · ')}
+                              </summary>
+                              <div className="body">
+                                {sp.components && <p className="muted small">Componentes: {sp.components}</p>}
+                                {sp.description}
+                              </div>
+                            </details>
+                          )}
+                        </td>
                         <td>
                           <input
                             type="checkbox"

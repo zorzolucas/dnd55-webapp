@@ -52,8 +52,41 @@ permissões ficam em tabelas normais.
 - Catálogo opcional do 5etools (`/api/catalog/monsters`): lê `data/5etools/bestiary`
   (baixado com `npm run dados:5etools`, fora do git) ou, se `FIVETOOLS_URL` estiver
   definido, a pasta `data` de um espelho do 5etools. Sem nenhum dos dois, a aba some.
+- Monstros pré-5.5 (MM 2014 etc.) podem ser ajustados na importação para personagens
+  5.5 (opção ligada por padrão): ND 5 a 10 ganham +1 em ataques, CDs e dano; ND 11 a 16,
+  +3 em ataques e CDs e um dado extra de dano, sem mudar PV (`pre55Adjustment`). A nota
+  do monstro registra o ajuste.
 - Textos das ações aceitam bônus de ataque e dados ("Jogada de Ataque: +4", "1d6 + 2"),
   que a ficha torna roláveis.
+
+### Criação de personagem com o 5etools
+
+- Mesma fonte dos monstros (`data/5etools`, baixado por `npm run dados:5etools`, ou
+  `FIVETOOLS_URL`). O servidor lê classes, subclasses, espécies, antecedentes, talentos,
+  opções de classe, magias e itens e monta um catálogo compacto com
+  `buildCharacterCatalog`, `buildSpellCatalog` e `buildItemCatalog`
+  (`shared/src/catalog5etools.ts`), uma vez por instância:
+  `GET /api/catalog/character` (resumo), `/character/class/:livro/:nome` (texto das
+  características), `/character/spells` e `/character/items` (pedidos só nas etapas
+  que usam). Sem dados, `available: false` e o assistente volta às listas do SRD.
+- Pré-5.5 x 5.5 (regra do Lucas): 5.5 são os livros a partir do PHB 2024 (DMG/MM 2024,
+  Arcana Unleashed, Ravenloft: The Horrors Within, Eberron: Forge of the Artificer,
+  Heroes of Faerûn…) e o Spelljammer revisado (AAG, BAM, SjA); o resto é pré-5.5
+  (`isPre55`, pela edição da entrada ou pela data do livro). O assistente mostra só 5.5
+  por padrão; o modo "Compatível com pré-5.5" inclui o material antigo, adaptado:
+  - entrada que ganhou versão nova (`superseded`, ex.: Elf PHB → Elf XPHB) nunca aparece;
+  - subclasse pré-5.5 numa classe 5.5: características dos níveis 1 e 2 vão para o 3; se
+    tiver o mesmo nome de uma característica da classe 5.5 (ex.: Channel Divinity), o
+    texto ganha o aviso de que a regra da classe prevalece;
+  - espécie pré-5.5 não dá bônus de atributo (só aviso); antecedente pré-5.5 tem
+    distribuição livre (+2/+1 ou +1/+1/+1) e talento de origem à escolha;
+  - a tela lembra o vocabulário 5.5 (D20 Test, ação Magia).
+- `applyCatalogChoices` (`shared/src/catalogSheet.ts`) grava na ficha as características
+  de classe e subclasse até o nível, traços de espécie e antecedente, talentos e opções
+  escolhidos (com texto), magias (com escola, tempo, alcance, componentes, duração e
+  descrição), espaços de magia, maestrias, inventário, PO, ataques das armas e CA da
+  melhor armadura. Os textos ficam em inglês, como no 5etools.
+- Artífice entrou em `CLASSES` (fora do SRD) para as fichas que vêm do catálogo.
 
 ### Combate (iniciativa e batalha)
 
