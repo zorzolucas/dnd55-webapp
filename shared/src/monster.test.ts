@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { adjustDamageFormula, import5etools, pre55Adjustment, stripTags } from './import5etools';
-import { averageDice, crProficiencyBonus, crXp, deriveMonster, newMonster, rollDice, speedLabel, splitRollable } from './monster';
+import { averageDice, crProficiencyBonus, crXp, deriveMonster, newMonster, rollDice, rolledDice, speedLabel, splitRollable } from './monster';
 
 // Formato do 5etools (MM 2024), resumido.
 const goblin = {
@@ -194,6 +194,11 @@ describe('cálculos do monstro', () => {
     expect(rollDice('2d6 + 3', max)).toEqual({ total: 15, detail: '2d6 (6, 6) + 3' });
     expect(rollDice('d20 - 1', () => 0)).toEqual({ total: 0, detail: '1d20 (1) - 1' });
     expect(rollDice('fireball')).toBeNull();
+    expect(rolledDice(rollDice('2d6 + 1d4 - 1', max)!)).toEqual([
+      { sides: 6, value: 6 },
+      { sides: 6, value: 6 },
+      { sides: 4, value: 4 },
+    ]);
     expect(averageDice('19d12 + 133')).toBe(256);
     expect(averageDice('3d6')).toBe(10);
   });

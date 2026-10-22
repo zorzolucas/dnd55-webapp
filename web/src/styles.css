@@ -380,6 +380,13 @@ button.roll.bonus { width: 40px; text-align: right; }
 .roll-line strong { font-family: var(--serif); font-size: 1.8rem; }
 @keyframes roll-in { from { transform: translateY(12px) scale(0.96); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .roll-toast { animation: none; } }
+.roll-toast .dice-3d-toggle { pointer-events: auto; padding: 0; margin-top: 4px; color: var(--faint); font-size: 0.72rem; }
+.roll-toast .dice-3d-toggle:hover { color: var(--accent); }
+
+/* Dados 3D: camada por cima da página que não bloqueia cliques */
+.dice-3d { position: fixed; inset: 0; z-index: 45; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
+.dice-3d.show { opacity: 1; transition: none; }
+.dice-3d canvas { display: block; width: 100%; height: 100%; }
 
 /* Cartões de personagem */
 .char-grid { list-style: none; padding: 0; margin: 0 0 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }

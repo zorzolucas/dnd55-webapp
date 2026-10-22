@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
-import { formatModifier, rollDice } from '@dnd55/shared';
+import { formatModifier, rollDice, rolledDice } from '@dnd55/shared';
+import { dice3dEnabled, roll3d, setDice3dEnabled } from '../lib/dice3d';
 
 export function SectionHead({
   icon,
@@ -38,7 +39,8 @@ export function Avatar({ name, large = false }: { name: string; large?: boolean 
   return <span className={`avatar ${large ? 'large' : ''}`}>{name.trim()[0]?.toUpperCase() ?? '?'}</span>;
 }
 
-// Rolagens feitas na ficha: só aparecem para quem rolou, nada é salvo.
+// Rolagens feitas na ficha: só aparecem para quem rolou, nada é salvo. Com os dados
+// 3D ligados, o resultado aparece quando eles param.
 interface Roll {
   id: number;
   label: string;
@@ -58,6 +60,7 @@ export const useRollDice = () => useContext(DiceContext).formula;
 
 export function DiceProvider({ children }: { children: ReactNode }) {
   const [rolls, setRolls] = useState<Roll[]>([]);
+  const [show3d, setShow3d] = useState(dice3dEnabled);
   const push = useCallback((r: Omit<Roll, 'id'>) => {
     const roll = { ...r, id: Date.now() + Math.random() };
     setRolls((prev) => [roll, ...prev].slice(0, 4));
@@ -67,16 +70,16 @@ export function DiceProvider({ children }: { children: ReactNode }) {
     () => ({
       d20(label, bonus) {
         const die = 1 + Math.floor(Math.random() * 20);
-        push({
+        void roll3d([{ sides: 20, value: die }]).then(() => push({
           label,
           total: die + bonus,
           detail: `d20 (${die}) ${formatModifier(bonus)}${die === 20 ? ' · crítico!' : die === 1 ? ' · falha crítica' : ''}`,
           kind: die === 20 ? 'crit' : die === 1 ? 'fumble' : 'normal',
-        });
+        }));
       },
       formula(label, formula) {
         const r = rollDice(formula);
-        if (r) push({ label, total: r.total, detail: r.detail, kind: 'normal' });
+        if (r) void roll3d(rolledDice(r)).then(() => push({ label, total: r.total, detail: r.detail, kind: 'normal' }));
       },
     }),
     [push],
@@ -93,6 +96,16 @@ export function DiceProvider({ children }: { children: ReactNode }) {
               <strong>{r.total}</strong>
               <span className="muted small">{r.detail}</span>
             </div>
+            <button
+              type="button"
+              className="link small dice-3d-toggle"
+              onClick={() => {
+                setDice3dEnabled(!show3d);
+                setShow3d(!show3d);
+              }}
+            >
+              {show3d ? 'Desligar dados 3D' : 'Ligar dados 3D'}
+            </button>
           </div>
         ))}
       </div>
