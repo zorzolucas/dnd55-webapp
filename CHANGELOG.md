@@ -19,6 +19,7 @@ Ao abrir um PR, acrescente uma linha em **Não lançado** na seção que fizer s
 - Navegação: **abas Fichas, Campanhas e Bestiário** no topo (no celular, numa barra fixa
   embaixo, junto com Novidades). Cada aba volta para a última ficha, campanha ou combate
   aberto, e um segundo toque leva à lista.
+  ([#21](https://github.com/zorzolucas/dnd55-webapp/pull/21))
 
 ## 2026-10-27
 
