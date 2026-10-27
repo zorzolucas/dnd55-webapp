@@ -17,3 +17,4 @@ export * from './proficiencies';
 export * from './featChoices';
 export * from './monsterCatalog';
 export * from './glossary';
+export * from './rolls';

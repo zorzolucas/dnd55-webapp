@@ -4,6 +4,7 @@ import type { CampaignDto, EncounterDto, EncounterSummary, MonsterSummary } from
 import { Avatar } from '../components/ui';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { useRollCampaigns } from '../lib/rollHistory';
 import { EditionTag, useFollowEdition } from '../lib/edition';
 import { CharacterList } from './HomePage';
 import { MonsterList } from './MonstersPage';
@@ -36,6 +37,7 @@ export function CampaignPage() {
   }, [id, campaign?.role]);
 
   useFollowEdition(campaign?.edition);
+  useRollCampaigns(id ? [id] : undefined);
 
   if (error) return <p className="error center">{error}</p>;
   if (!campaign) return <p className="center muted">{t('Carregando…')}</p>;

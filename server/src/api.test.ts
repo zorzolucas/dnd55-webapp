@@ -252,3 +252,42 @@ describe('combates', () => {
     expect((await call('DELETE', `/encounters/${id}`, gm)).status).toBe(204);
   });
 });
+
+describe('histórico de rolagens da mesa', () => {
+  it('membros rolam e veem; rolagem só do mestre fica escondida dos jogadores', async () => {
+    const gm = await register('mestre');
+    const player = await register('jogador');
+    const other = await register('de-fora');
+    const camp = (await call('POST', '/campaigns', gm, { name: 'Dados na mesa' })).body;
+    await call('POST', '/campaigns/join', player, { inviteCode: camp.inviteCode });
+
+    const attack = {
+      kind: 'attack',
+      label: 'Ataque: Espada longa',
+      source: 'Thorin',
+      total: 25,
+      d20: { rolls: [20, 7], bonus: 5, mode: 'advantage' },
+      outcome: 'crit',
+    };
+    const posted = await call('POST', `/campaigns/${camp.id}/rolls`, player, attack);
+    expect(posted.status).toBe(201);
+    expect(posted.body).toMatchObject({ ...attack, userName: 'jogador', gmOnly: false });
+
+    await call('POST', `/campaigns/${camp.id}/rolls`, gm, {
+      kind: 'damage', label: 'Goblin: Cimitarra', source: 'Goblin', total: 6, detail: '1d6 (4) + 2', gmOnly: true,
+    });
+
+    const asGm = await call('GET', `/campaigns/${camp.id}/rolls`, gm);
+    expect(asGm.body.role).toBe('gm');
+    expect(asGm.body.rolls.map((r: { label: string }) => r.label)).toEqual(['Ataque: Espada longa', 'Goblin: Cimitarra']);
+    const asPlayer = await call('GET', `/campaigns/${camp.id}/rolls`, player);
+    expect(asPlayer.body.rolls.map((r: { label: string }) => r.label)).toEqual(['Ataque: Espada longa']);
+
+    const newer = await call('GET', `/campaigns/${camp.id}/rolls?since=${encodeURIComponent(posted.body.at)}`, gm);
+    expect(newer.body.rolls.map((r: { label: string }) => r.label)).toEqual(['Goblin: Cimitarra']);
+
+    expect((await call('GET', `/campaigns/${camp.id}/rolls`, other)).status).toBe(404);
+    expect((await call('POST', `/campaigns/${camp.id}/rolls`, other, attack)).status).toBe(404);
+    expect((await call('POST', `/campaigns/${camp.id}/rolls`, player, { ...attack, kind: 'xyz' })).status).toBe(400);
+  });
+});

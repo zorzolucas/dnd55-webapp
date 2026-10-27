@@ -19,33 +19,33 @@ import {
   type MonsterSummary,
 } from '@dnd55/shared';
 import { MonsterStatblock } from '../components/MonsterStatblock';
-import { Avatar } from '../components/ui';
+import { Avatar, RollSource } from '../components/ui';
 import { api } from '../lib/api';
 import { roll3d, type Die } from '../lib/dice3d';
 import { useFollowEdition } from '../lib/edition';
+import { recordRoll, useRollCampaigns } from '../lib/rollHistory';
 import { classLabelText, num, t, term, tk } from '../lib/i18n';
 
 const POLL_MS = 3000;
 
-// Os d20 que o servidor rolou, para mostrar em 3D a quem clicou. Só dá para saber o
-// dado de quem a pessoa pode editar (dos outros o bônus não vem).
-function initiativeDice(
+// Quem teve a iniciativa rolada pelo servidor, para mostrar os d20 em 3D a quem clicou
+// e guardar no histórico de rolagens. Só dá para saber o dado de quem a pessoa pode
+// editar (dos outros o bônus não vem).
+function initiativeRolled(
   action: Extract<EncounterAction, { type: 'rollInitiative' }>,
   before: EncounterDto | null,
   after: EncounterDto,
-): Die[] {
+): CombatantView[] {
   const had = new Map(before?.combatants.map((c) => [c.id, c.initiative]));
-  return after.combatants
-    .filter(
-      (c) =>
-        c.canEdit &&
-        c.initiative !== null &&
-        (action.scope === 'all' ||
-          (action.scope === 'monsters' && c.kind !== 'character') ||
-          (action.scope === 'missing' && had.get(c.id) == null) ||
-          (action.scope === 'ids' && action.ids.includes(c.id))),
-    )
-    .map((c) => ({ sides: 20, value: c.initiative! - c.initiativeBonus }));
+  return after.combatants.filter(
+    (c) =>
+      c.canEdit &&
+      c.initiative !== null &&
+      (action.scope === 'all' ||
+        (action.scope === 'monsters' && c.kind !== 'character') ||
+        (action.scope === 'missing' && had.get(c.id) == null) ||
+        (action.scope === 'ids' && action.ids.includes(c.id))),
+  );
 }
 
 const STATUS_LABEL = { preparing: tk('Em preparação'), active: tk('Em andamento'), ended: tk('Encerrado') } as const;
@@ -108,6 +108,7 @@ export function EncounterPage() {
   const navigate = useNavigate();
   const [dto, setDto] = useState<EncounterDto | null>(null);
   useFollowEdition(dto?.edition);
+  useRollCampaigns(dto ? [dto.campaignId] : undefined);
   const [error, setError] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const etag = useRef('');
@@ -147,7 +148,23 @@ export function EncounterPage() {
         const before = last.current;
         const after = await api<EncounterDto>('POST', `/encounters/${id}/actions`, action);
         receive(after);
-        if (action.type === 'rollInitiative') void roll3d(initiativeDice(action, before, after));
+        if (action.type === 'rollInitiative') {
+          const rolled = initiativeRolled(action, before, after);
+          const die = (c: CombatantView) => c.initiative! - c.initiativeBonus;
+          void roll3d(rolled.map((c): Die => ({ sides: 20, value: die(c) }))).then(() => {
+            for (const c of rolled)
+              recordRoll({
+                kind: 'initiative',
+                label: t('Iniciativa'),
+                source: c.name,
+                total: c.initiative!,
+                d20: { rolls: [die(c)], bonus: c.initiativeBonus, mode: 'normal' },
+                detail: '',
+                outcome: die(c) === 20 ? 'crit' : die(c) === 1 ? 'fumble' : undefined,
+                gmOnly: false,
+              });
+          });
+        }
       } catch (e) {
         setError((e as Error).message);
       } finally {
@@ -287,7 +304,12 @@ export function EncounterPage() {
         </section>
 
         <aside className="combat-side">
-          {selected && <CombatantPanel key={selected.id} c={selected} gm={gm} act={act} onClose={() => setSelectedId(null)} />}
+          {selected && (
+            // Rolagens do statblock vão para a mesa, só para o mestre.
+            <RollSource campaignIds={[dto.campaignId]} gmOnly>
+              <CombatantPanel key={selected.id} c={selected} gm={gm} act={act} onClose={() => setSelectedId(null)} />
+            </RollSource>
+          )}
           {gm && dto.status !== 'ended' && <AddPanel dto={dto} act={act} />}
           {gm && <DifficultyCard combatants={dto.combatants} edition={dto.edition} />}
           <section className="card">

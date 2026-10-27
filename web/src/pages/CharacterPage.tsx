@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { CampaignDto, CharacterDto, CharacterSheet as Sheet } from '@dnd55/shared';
 import { CharacterSheet } from '../components/CharacterSheet';
+import { RollSource } from '../components/ui';
 import { ApiError, api } from '../lib/api';
 import { EditionTag, useFollowEdition } from '../lib/edition';
 import { t, tk } from '../lib/i18n';
@@ -145,7 +146,9 @@ export function CharacterPage() {
       {showShare && <SharePanel dto={dto} onChange={setDto} />}
       {error && <p className="error">{error}</p>}
 
-      <CharacterSheet sheet={sheet} readOnly={readOnly} onChange={onChange} />
+      <RollSource source={sheet.name} campaignIds={dto?.campaignIds}>
+        <CharacterSheet sheet={sheet} readOnly={readOnly} onChange={onChange} />
+      </RollSource>
     </div>
   );
 }

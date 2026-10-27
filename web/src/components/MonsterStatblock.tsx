@@ -10,7 +10,7 @@ import {
   splitRollable,
   type Monster,
 } from '@dnd55/shared';
-import { Avatar, DiceButton, RollButton, Tile } from './ui';
+import { Avatar, DiceButton, RollButton, RollSource, Tile } from './ui';
 import { feet, num, t, term, terms } from '../lib/i18n';
 
 // Statblock no formato do Monster Manual 2024, com bônus e dados roláveis.
@@ -28,7 +28,7 @@ export function MonsterStatblock({ monster: m }: { monster: Monster }) {
       d.skills.map((s, i) => (
         <span key={s.skill} className="nowrap">
           {i > 0 && ', '}
-          {term(SKILLS[s.skill].name)} <RollButton label={`${name}: ${term(SKILLS[s.skill].name)}`} bonus={s.bonus} />
+          {term(SKILLS[s.skill].name)} <RollButton kind="skill" label={`${name}: ${term(SKILLS[s.skill].name)}`} bonus={s.bonus} />
         </span>
       )),
     ]);
@@ -48,6 +48,7 @@ export function MonsterStatblock({ monster: m }: { monster: Monster }) {
   ]);
 
   return (
+    <RollSource source={name}>
     <div className="statblock">
       <div className="card sheet-header monster-header">
         <Avatar name={name} large />
@@ -69,7 +70,7 @@ export function MonsterStatblock({ monster: m }: { monster: Monster }) {
       <div className="stat-strip monster-strip">
         <Tile label={m.acNote ? t('CA · {note}', { note: terms(m.acNote) }) : t('Classe de armadura')} value={m.ac} />
         <div className="stat-tile">
-          <RollButton className="v" label={t('{name}: iniciativa', { name })} bonus={d.initiative} />
+          <RollButton kind="initiative" className="v" label={t('{name}: iniciativa', { name })} bonus={d.initiative} />
           <span className="l">{t('Iniciativa ({initiativeScore})', { initiativeScore: d.initiativeScore })}</span>
         </div>
         <div className="stat-tile">
@@ -77,7 +78,7 @@ export function MonsterStatblock({ monster: m }: { monster: Monster }) {
           <span className="l">
             {t('PV')}{' '}
             {hpRollable ? (
-              <DiceButton label={t('{name}: pontos de vida', { name })} formula={m.hp.formula} />
+              <DiceButton kind="hp" label={t('{name}: pontos de vida', { name })} formula={m.hp.formula} />
             ) : (
               m.hp.formula
             )}
@@ -96,11 +97,12 @@ export function MonsterStatblock({ monster: m }: { monster: Monster }) {
               <span className="score">{m.abilities[a]}</span>
               <span className="pair">
                 <span className="field-label">{t('Mod')}</span>
-                <RollButton label={`${name}: ${t(ABILITY_ABBR[a])}`} bonus={d.modifiers[a]} />
+                <RollButton kind="check" label={`${name}: ${t(ABILITY_ABBR[a])}`} bonus={d.modifiers[a]} />
               </span>
               <span className="pair">
                 <span className="field-label">{t('Salv')}</span>
                 <RollButton
+                  kind="save"
                   label={t('{name}: salvaguarda de {ability}', { name, ability: t(ABILITY_ABBR[a]) })}
                   bonus={d.saves[a].bonus}
                 />
@@ -151,6 +153,7 @@ export function MonsterStatblock({ monster: m }: { monster: Monster }) {
         )}
       </div>
     </div>
+    </RollSource>
   );
 }
 
@@ -177,7 +180,7 @@ function RollableText({ text, label }: { text: string; label: string }) {
     <>
       {splitRollable(text).map((part, i) =>
         'attack' in part ? (
-          <RollButton key={i} label={t('{label} (ataque)', { label })} bonus={part.attack} />
+          <RollButton key={i} kind="attack" label={t('{label} (ataque)', { label })} bonus={part.attack} />
         ) : 'dice' in part ? (
           <DiceButton key={i} label={label} formula={part.dice} />
         ) : (

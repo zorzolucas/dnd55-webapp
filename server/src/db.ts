@@ -100,6 +100,19 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE campaigns ADD COLUMN edition TEXT NOT NULL DEFAULT '55'
   `,
+  // Histórico de rolagens da mesa: cada linha é uma rolagem (documento JSON com tipo,
+  // dados e modificadores). gm_only: rolagem do mestre que os jogadores não veem.
+  `
+  CREATE TABLE campaign_rolls (
+    id TEXT PRIMARY KEY,
+    campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    gm_only INTEGER NOT NULL DEFAULT 0,
+    data TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX campaign_rolls_campaign ON campaign_rolls(campaign_id, created_at)
+  `,
 ];
 
 async function migrate(db: Db) {

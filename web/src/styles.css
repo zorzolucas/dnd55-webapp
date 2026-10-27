@@ -368,7 +368,7 @@ button.roll.v { font-family: var(--serif); font-size: 1.45rem; display: block; m
 button.roll.mod { grid-area: mod; justify-self: start; font-family: var(--serif); font-size: 1.7rem; padding: 0 4px; margin-left: -4px; }
 button.roll.bonus { width: 40px; text-align: right; }
 .ability .save button.roll { font-size: 0.78rem; color: inherit; margin-left: 2px; }
-.roll-stack { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 50; pointer-events: none; }
+.roll-stack { position: fixed; right: 16px; bottom: 64px; display: flex; flex-direction: column; gap: 8px; z-index: 50; pointer-events: none; }
 .roll-toast {
   min-width: 220px; background: var(--card-2); border: 1px solid var(--line-strong); border-left: 3px solid var(--accent);
   border-radius: 10px; padding: 10px 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); animation: roll-in 0.25s ease-out;
@@ -382,6 +382,80 @@ button.roll.bonus { width: 40px; text-align: right; }
 @media (prefers-reduced-motion: reduce) { .roll-toast { animation: none; } }
 .roll-toast .dice-3d-toggle { pointer-events: auto; padding: 0; margin-top: 4px; color: var(--faint); font-size: 0.72rem; }
 .roll-toast .dice-3d-toggle:hover { color: var(--accent); }
+
+/* Histórico de rolagens: janela de conversa no canto (estilo MSN), minimizada numa aba. */
+.roll-history-tab {
+  position: fixed; right: 16px; bottom: 0; z-index: 49; display: flex; align-items: center; gap: 8px;
+  padding: 9px 14px; border: 1px solid var(--line-strong); border-bottom: none; border-radius: 10px 10px 0 0;
+  background: var(--card-2); color: var(--ink); font: inherit; font-size: 0.85rem; cursor: pointer;
+  box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.4);
+}
+.roll-history-tab:hover { border-color: var(--accent); }
+.roll-history-tab.unread { border-color: var(--accent); animation: roll-blink 1.2s ease-in-out 3; }
+.roll-history-badge {
+  min-width: 20px; padding: 1px 6px; border-radius: 999px; background: var(--accent); color: var(--accent-ink);
+  font-size: 0.72rem; font-weight: 700; text-align: center;
+}
+@keyframes roll-blink { 50% { background: var(--accent-soft); } }
+.roll-history {
+  position: fixed; right: 16px; bottom: 0; z-index: 49; width: 340px; height: min(460px, 70vh);
+  display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line-strong);
+  border-bottom: none; border-radius: 12px 12px 0 0; box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.55);
+}
+.roll-history-head {
+  display: flex; align-items: center; gap: 8px; padding: 9px 10px 9px 14px; font-size: 0.88rem;
+  background: var(--card-2); border-bottom: 1px solid var(--line); border-radius: 12px 12px 0 0;
+}
+.roll-history-min {
+  width: 28px; height: 26px; border: 1px solid var(--line-strong); border-radius: 6px; background: none;
+  color: var(--muted); cursor: pointer; font-size: 0.8rem; line-height: 1;
+}
+.roll-history-min:hover { color: var(--accent); border-color: var(--accent); }
+.roll-history-tabs { display: flex; gap: 4px; padding: 6px 8px 0; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.roll-history-tabs button {
+  flex: none; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 5px 10px;
+  border: none; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: inherit; font-size: 0.8rem; cursor: pointer;
+}
+.roll-history-tabs button.on { color: var(--ink); border-bottom-color: var(--accent); }
+.roll-history-list { flex: 1; overflow-y: auto; list-style: none; margin: 0; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.roll-history-empty { margin: auto; text-align: center; }
+.roll-msg {
+  max-width: 92%; padding: 7px 10px; border-radius: 10px 10px 10px 3px; background: var(--chip);
+  border-left: 3px solid var(--line-strong); font-size: 0.84rem;
+}
+.roll-msg.own { align-self: flex-end; border-radius: 10px 10px 3px 10px; background: var(--accent-soft); }
+.roll-msg.crit { border-left-color: var(--gold); }
+.roll-msg.fumble { border-left-color: var(--danger); }
+.roll-msg.fresh { animation: roll-in 0.25s ease-out; }
+.roll-msg-head { display: flex; align-items: center; gap: 6px; font-size: 0.72rem; color: var(--muted); }
+.roll-msg-who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.roll-msg-head time { color: var(--faint); }
+.roll-kind {
+  padding: 1px 6px; border-radius: 4px; background: var(--line); color: var(--ink);
+  font-size: 0.66rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+}
+.roll-kind.k-attack { background: rgba(var(--accent-rgb), 0.22); }
+.roll-kind.k-damage { background: rgba(226, 85, 63, 0.22); }
+.roll-kind.k-save { background: rgba(90, 140, 220, 0.22); }
+.roll-kind.k-skill, .roll-kind.k-check { background: rgba(76, 175, 106, 0.2); }
+.roll-kind.k-initiative { background: rgba(230, 200, 122, 0.2); }
+.roll-msg-label { margin: 3px 0 2px; font-weight: 600; }
+.roll-msg-math { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; }
+.roll-msg-math strong { font-family: var(--serif); font-size: 1.25rem; }
+.roll-msg.crit .roll-msg-math strong { color: var(--gold); }
+.roll-outcome { font-size: 0.7rem; font-weight: 600; }
+.roll-outcome.crit { color: var(--gold); }
+.roll-outcome.fumble { color: var(--danger); }
+.roll-gm-only { margin-left: 6px; font-size: 0.68rem; font-weight: 400; color: var(--faint); }
+.roll-history-foot { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--line); }
+.roll-history-foot label { flex: 1; flex-direction: row; align-items: center; gap: 6px; margin: 0; font-size: 0.8rem; }
+@media (max-width: 640px) {
+  .roll-history { left: 8px; right: 8px; width: auto; height: 65vh; }
+  .roll-history-tab { right: 12px; padding: 8px 12px; }
+  .roll-history-tab-label { display: none; }
+  .roll-stack { right: 12px; bottom: 56px; }
+}
+@media (prefers-reduced-motion: reduce) { .roll-history-tab.unread, .roll-msg.fresh { animation: none; } }
 
 /* Dados 3D: camada por cima da página que não bloqueia cliques */
 .dice-3d { position: fixed; inset: 0; z-index: 45; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
