@@ -78,4 +78,5 @@ Para testar o build localmente: `vercel build`; para rodar os dois serviços jun
 
 Resumo para jogadores e mestres em [docs/funcionalidades.md](docs/funcionalidades.md).
 Detalhes técnicos em [docs/arquitetura.md](docs/arquitetura.md) e
-[docs/criacao-de-ficha.md](docs/criacao-de-ficha.md).
+[docs/criacao-de-ficha.md](docs/criacao-de-ficha.md). O histórico de mudanças está em
+[CHANGELOG.md](CHANGELOG.md).
