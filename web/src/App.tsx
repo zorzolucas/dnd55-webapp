@@ -2,6 +2,7 @@ import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { DiceProvider, DiceSettingsButton } from './components/ui';
 import { useAuth } from './lib/auth';
 import { EditionSwitch, useEdition } from './lib/edition';
+import { ChangelogPage, hasUnseenChanges } from './pages/ChangelogPage';
 import { CampaignPage } from './pages/CampaignPage';
 import { CharacterPage } from './pages/CharacterPage';
 import { CreateCharacterPage } from './pages/CreateCharacterPage';
@@ -29,6 +30,7 @@ function crumb(path: string): string | null {
   if (path.startsWith('/combates/')) return t('Combate');
   if (path === '/encontros/gerar') return t('Gerar encontro');
   if (path.startsWith('/s/')) return t('Ficha compartilhada');
+  if (path === '/novidades') return t('Novidades');
   return null;
 }
 
@@ -63,6 +65,10 @@ export function App() {
               <EditionSwitch />
               <DiceSettingsButton />
               <Link to="/monstros">{t('Bestiário')}</Link>
+              <Link to="/novidades" className="news-link">
+                {t('Novidades')}
+                {pathname !== '/novidades' && hasUnseenChanges() && <span className="news-dot" title={t('Há novidades')} />}
+              </Link>
               <span className="muted small">{user.displayName}</span>
               <button className="link" onClick={logout}>
                 {t('Sair')}
@@ -74,6 +80,7 @@ export function App() {
       <main>
         <Routes>
           <Route path="/s/:token" element={<SharedCharacterPage />} />
+          <Route path="/novidades" element={<ChangelogPage />} />
           {user ? (
             <>
               <Route path="/" element={<HomePage />} />
