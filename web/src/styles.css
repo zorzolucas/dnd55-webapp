@@ -735,3 +735,23 @@ input.full { width: 100%; margin-bottom: 8px; }
 .bestiary-filters .row { margin: 0; gap: 12px; align-items: flex-end; }
 .bestiary-filters label.field { margin: 0; }
 .bestiary-filters label.inline { margin: 0 12px 0 0; }
+
+/* Vantagem/desvantagem, equipamento e ataques */
+.roll-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 16px; margin: 0 0 16px; }
+.roll-bar p { margin: 0; }
+.roll-mode { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.roll-mode .pill { padding: 3px 10px; font-size: 0.8rem; }
+button.roll.dis { color: var(--danger); text-decoration: underline dotted; text-underline-offset: 3px; }
+.damage-rolls { display: inline-flex; flex-wrap: wrap; gap: 2px 6px; align-items: baseline; margin-top: 2px; }
+button.roll.dice.alt { font-weight: 500; font-size: 0.8rem; color: var(--muted); }
+.table tr.stowed td { opacity: 0.55; }
+.table tr.stowed td:first-child { opacity: 1; }
+.gear-line { display: block; margin-top: 2px; }
+.warn-text { color: var(--danger); }
+.armor-summary { margin: 8px 0 4px; }
+.armor-summary p { margin: 0 0 6px; }
+.warn-line { margin: 0 0 6px; padding: 6px 10px; border-radius: 8px; border-left: 3px solid var(--danger); background: rgba(226, 85, 63, 0.08); font-size: 0.85rem; }
+.warn-line.soft { border-left-color: var(--gold); background: var(--warn-bg); }
+.pill.equip { padding: 3px 10px; font-size: 0.8rem; white-space: nowrap; }
+.spell-save { font-weight: 700; white-space: nowrap; }
+@media (max-width: 700px) { .sheet-grid > .card { overflow-x: auto; } }

@@ -46,6 +46,14 @@ Para testar o build localmente: `vercel build`; para rodar os dois serviços jun
   testes contra a morte, condições, exaustão 2024, inspiração heroica,
   multiclasse, ataques (com maestria), conjuração (espaços e magias), inventário,
   moedas, traços e história.
+- Rolagens na ficha com os dados 3D: testes, salvaguardas, perícias, iniciativa, ataques e
+  dano (com crítico e Versátil), com seletor de vantagem/desvantagem para a próxima rolagem.
+- Equipar armas, armaduras e escudos: a CA passa a ser calculada pelo equipamento (leve, média,
+  pesada, escudo, Defesa sem Armadura, estilo Defesa); sem treinamento, desvantagem em testes,
+  salvaguardas e ataques de FOR/DES e sem conjuração (5.5: escudo sem treinamento só perde a CA;
+  2014: dá desvantagem); desvantagem em Furtividade e −10 pés sem a FOR da armadura pesada.
+- Magias de ataque: truques e magias preparadas com ataque, CD de salvaguarda e dano (truques pelo
+  nível, círculos maiores somam dados).
 - Campanhas com código de convite; mestre edita as fichas da campanha, jogadores veem.
 - Link público só leitura, revogável.
 - Bestiário do mestre: monstros no formato do statblock 2024, com editor, prévia ao vivo

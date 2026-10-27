@@ -14,6 +14,7 @@ import { catalogKey } from './catalog5etools';
 import type { CharacterSheet } from './character';
 import { CLASSES, type Ability } from './data';
 import { multiclassSlots } from './multiclass';
+import { weaponAttack, withDerivedAc } from './equipment';
 import { abilityModifier } from './rules';
 
 // Aplica as escolhas feitas com o catálogo do 5etools numa ficha já montada pelo
@@ -85,30 +86,6 @@ const uid = () =>
 // Traços de espécie que já viram campos da ficha ou são só descritivos.
 const SKIP_TRAITS = /^(age|alignment|size|speed|languages?|creature type)$/i;
 
-export function bestArmorClass(
-  sheet: Pick<CharacterSheet, 'abilities' | 'armorTraining'>,
-  items: EquipmentItem[],
-): number | undefined {
-  const dex = abilityModifier(sheet.abilities.dex);
-  const trained = (k: 'light' | 'medium' | 'heavy') => sheet.armorTraining[k];
-  let best: number | undefined;
-  for (const it of items) {
-    const a = it.armor;
-    if (!a || a.kind === 'shield' || !trained(a.kind)) continue;
-    const ac = a.kind === 'light' ? a.ac + dex : a.kind === 'medium' ? a.ac + Math.min(dex, 2) : a.ac;
-    best = Math.max(best ?? 0, ac);
-  }
-  const shield = items.some((it) => it.armor?.kind === 'shield') && sheet.armorTraining.shields;
-  if (best === undefined && !shield) return undefined;
-  return (best ?? 10 + dex) + (shield ? 2 : 0);
-}
-
-export function attackAbility(sheet: CharacterSheet, w: NonNullable<EquipmentItem['weapon']>): Ability {
-  if (w.ranged) return 'dex';
-  if (w.finesse) return sheet.abilities.dex > sheet.abilities.str ? 'dex' : 'str';
-  return 'str';
-}
-
 function spellToSheet(s: CatalogSpell, notes = '') {
   return {
     id: uid(),
@@ -123,7 +100,33 @@ function spellToSheet(s: CatalogSpell, notes = '') {
     components: s.components.slice(0, 300),
     duration: s.duration.slice(0, 120),
     description: s.text.slice(0, 12000),
+    ...(s.attack ? { attack: s.attack } : {}),
+    ...(s.save ? { save: s.save } : {}),
+    ...(s.damage ? { damage: s.damage.slice(0, 40) } : {}),
+    ...(s.damageType ? { damageType: s.damageType.slice(0, 30) } : {}),
+    ...(s.upcast ? { upcast: s.upcast.slice(0, 20) } : {}),
   };
+}
+
+// Dados de arma e armadura do catálogo no formato do inventário da ficha.
+export function itemGearFields(it: Pick<EquipmentItem, 'armor' | 'weapon'>): Pick<CharacterSheet['inventory'][number], 'armor' | 'weapon'> {
+  const out: Pick<CharacterSheet['inventory'][number], 'armor' | 'weapon'> = {};
+  if (it.armor) out.armor = { ...it.armor };
+  if (it.weapon) {
+    const w = it.weapon;
+    out.weapon = {
+      damage: w.damage.slice(0, 40),
+      damageType: w.damageType.slice(0, 30),
+      ...(w.versatile ? { versatile: w.versatile.slice(0, 40) } : {}),
+      ranged: w.ranged,
+      finesse: w.finesse,
+      category: w.category.slice(0, 20),
+      mastery: w.mastery.slice(0, 30),
+      properties: w.properties.slice(0, 12).map((p) => p.slice(0, 40)),
+      ...(w.bonus ? { bonus: w.bonus } : {}),
+    };
+  }
+  return out;
 }
 
 export function itemToEquipment(item: CatalogItem, quantity = 1): EquipmentItem {
@@ -202,7 +205,8 @@ export function applyCatalogChoices(sheet: CharacterSheet, c: CatalogChoices): C
 
   out.weaponMasteries = c.masteries.slice(0, 12);
 
-  // Equipamento: itens iguais somam, armas viram ataques e a melhor armadura define a CA.
+  // Equipamento: itens iguais somam, armas ficam equipadas e viram ataques, e a
+  // melhor armadura com treinamento (e o escudo) ficam vestidos; a CA passa a ser calculada.
   const inv = new Map<string, CharacterSheet['inventory'][number]>();
   for (const it of c.equipment) {
     const prev = inv.get(it.name);
@@ -213,33 +217,31 @@ export function applyCatalogChoices(sheet: CharacterSheet, c: CatalogChoices): C
         name: it.name.slice(0, 80),
         quantity: it.quantity,
         weight: it.weight ?? 0,
-        equipped: !!(it.armor || it.weapon),
+        equipped: !!it.weapon,
         attuned: false,
         notes: (it.notes ?? '').slice(0, 500),
+        ...itemGearFields(it),
       });
   }
+  const dex = abilityModifier(out.abilities.dex);
+  const wearable = [...inv.values()].filter((x) => x.armor && x.armor.kind !== 'shield' && out.armorTraining[x.armor.kind]);
+  const acOf = (a: NonNullable<CharacterSheet['inventory'][number]['armor']>) =>
+    a.ac + (a.kind === 'light' ? dex : a.kind === 'medium' ? Math.min(dex, 2) : 0);
+  const best = wearable.sort((x, y) => acOf(y.armor!) - acOf(x.armor!))[0];
+  if (best) best.equipped = true;
+  const shield = [...inv.values()].find((x) => x.armor?.kind === 'shield');
+  if (shield && out.armorTraining.shields) shield.equipped = true;
   out.inventory = [...out.inventory, ...inv.values()];
   out.currency = { ...out.currency, gp: out.currency.gp + Math.floor(c.gp) };
 
-  const weaponsText = c.cls.weapons.toLowerCase();
+  const masteries = new Set(c.masteries);
+  const withMasteries = { ...out, weaponMasteries: [...masteries], weaponProficiencies: out.weaponProficiencies || c.cls.weapons };
   const attacks = new Map<string, CharacterSheet['attacks'][number]>();
-  for (const it of c.equipment) {
-    const w = it.weapon;
-    if (!w || attacks.has(it.name)) continue;
-    attacks.set(it.name, {
-      id: uid(),
-      name: it.name.slice(0, 80),
-      ability: attackAbility(out, w),
-      proficient: w.category === 'martial' ? weaponsText.includes('marciais') || weaponsText.includes('martial') : true,
-      bonus: 0,
-      damage: w.damage.slice(0, 40),
-      damageType: w.damageType.slice(0, 30),
-      mastery: w.mastery && c.masteries.includes(it.name) ? w.mastery.slice(0, 30) : '',
-      notes: w.properties.join(', ').slice(0, 200),
-    });
+  for (const it of inv.values()) {
+    if (!it.weapon || attacks.has(it.name)) continue;
+    attacks.set(it.name, weaponAttack(withMasteries, it, it.weapon));
   }
   out.attacks = [...out.attacks, ...attacks.values()];
-  const ac = bestArmorClass(out, c.equipment);
-  if (ac !== undefined) out.armorClass = ac;
-  return out;
+  out.acMode = 'auto';
+  return withDerivedAc(out);
 }

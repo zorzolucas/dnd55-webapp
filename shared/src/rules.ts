@@ -1,5 +1,6 @@
 import type { CharacterSheet } from './character';
 import type { RaceAbilityOption } from './catalog5etools';
+import { armorEffects, critFormula, itemGear, type ArmorEffects } from './equipment';
 import { ABILITIES, ABILITY_ABBR, CLASSES, SKILLS, SKILL_KEYS, type Ability, type ClassId, type ClassInfo, type Skill } from './data';
 
 export const abilityModifier = (score: number) => Math.floor((score - 10) / 2);
@@ -57,8 +58,11 @@ export interface DerivedStats {
   level: number;
   proficiencyBonus: number;
   modifiers: Record<Ability, number>;
-  saves: Record<Ability, { bonus: number; proficient: boolean }>;
-  skills: Record<Skill, { bonus: number; level: 'none' | 'proficient' | 'expertise' }>;
+  saves: Record<Ability, { bonus: number; proficient: boolean; disadvantage: boolean }>;
+  skills: Record<Skill, { bonus: number; level: 'none' | 'proficient' | 'expertise'; disadvantage: boolean }>;
+  checkDisadvantage: Record<Ability, boolean>; // testes de atributo (armadura sem treinamento)
+  armorClass: number;
+  armor: ArmorEffects;
   initiative: number;
   passivePerception: number;
   passiveInsight: number;
@@ -69,7 +73,17 @@ export interface DerivedStats {
   speed: number; // Exaustão 2024: -5 pés por nível; 2014: metade no nível 2, zero no 5
   exhaustionEffects: string; // resumo dos efeitos da exaustão atual
   carryingCapacity: number;
-  attacks: { id: string; toHit: number; damage: string }[];
+  attacks: DerivedAttack[];
+}
+
+export interface DerivedAttack {
+  id: string;
+  toHit: number;
+  damage: string; // fórmula com o modificador ("1d8+3"), '' sem dano
+  crit: string; // dados dobrados
+  versatile: string; // com duas mãos, se a arma for Versátil
+  equipped: boolean; // false: arma guardada no inventário
+  disadvantage: string[]; // motivos (armadura sem treinamento, arma Pesada...)
 }
 
 // Exaustão 2014 (PHB, apêndice A): efeitos cumulativos por nível.
@@ -97,11 +111,16 @@ export function deriveStats(c: CharacterSheet): DerivedStats {
     ABILITIES.map((a) => [a, abilityModifier(c.abilities[a])]),
   ) as Record<Ability, number>;
 
+  // Armadura sem treinamento: desvantagem em testes de d20 de FOR e DES (as duas edições).
+  const armor = armorEffects(c);
+  const strDex = (a: Ability) => armor.disadvantageStrDex && (a === 'str' || a === 'dex');
+  const checkDisadvantage = Object.fromEntries(ABILITIES.map((a) => [a, strDex(a)])) as Record<Ability, boolean>;
+
   const saveProfs = saveProficiencies(c);
   const saves = Object.fromEntries(
     ABILITIES.map((a) => {
       const proficient = saveProfs.includes(a);
-      return [a, { proficient, bonus: modifiers[a] + (proficient ? pb : 0) + d20Penalty }];
+      return [a, { proficient, bonus: modifiers[a] + (proficient ? pb : 0) + d20Penalty, disadvantage: strDex(a) }];
     }),
   ) as DerivedStats['saves'];
 
@@ -109,7 +128,8 @@ export function deriveStats(c: CharacterSheet): DerivedStats {
     SKILL_KEYS.map((s) => {
       const lvl = c.skills[s] ?? 'none';
       const bonus = modifiers[SKILLS[s].ability] + pb * profMultiplier[lvl] + d20Penalty;
-      return [s, { bonus, level: lvl }];
+      const disadvantage = strDex(SKILLS[s].ability) || (s === 'stealth' && armor.stealthDisadvantage);
+      return [s, { bonus, level: lvl, disadvantage }];
     }),
   ) as DerivedStats['skills'];
 
@@ -124,6 +144,9 @@ export function deriveStats(c: CharacterSheet): DerivedStats {
     modifiers,
     saves,
     skills,
+    checkDisadvantage,
+    armorClass: c.acMode === 'auto' ? armor.armorClass : c.armorClass,
+    armor,
     initiative: modifiers.dex + c.initiativeBonus + d20Penalty,
     passivePerception: passive('perception'),
     passiveInsight: passive('insight'),
@@ -135,17 +158,32 @@ export function deriveStats(c: CharacterSheet): DerivedStats {
       ? c.exhaustion >= 5
         ? 0
         : c.exhaustion >= 2
-          ? Math.floor(c.speed / 2)
-          : c.speed
-      : Math.max(0, c.speed - 5 * c.exhaustion),
+          ? Math.floor(Math.max(0, c.speed - armor.speedPenalty) / 2)
+          : Math.max(0, c.speed - armor.speedPenalty)
+      : Math.max(0, c.speed - armor.speedPenalty - 5 * c.exhaustion),
     exhaustionEffects: exhaustionEffects(c),
     carryingCapacity: c.abilities.str * 15 * (c.size === 'Large' ? 2 : c.size === 'Tiny' ? 0.5 : 1),
     attacks: c.attacks.map((atk) => {
       const mod = modifiers[atk.ability];
+      const item = atk.itemId ? c.inventory.find((x) => x.id === atk.itemId) : undefined;
+      const weapon = item && itemGear(item, c.edition).weapon;
+      const withMod = (dice: string) => (dice ? `${dice}${mod + atk.bonus ? formatModifier(mod + atk.bonus) : ''}` : '');
+      const damage = withMod(atk.damage);
+      const disadvantage: string[] = [];
+      if (strDex(atk.ability)) disadvantage.push('armadura sem treinamento');
+      // Propriedade Pesada: 5.5 pede FOR 13 (corpo a corpo) ou DES 13 (distância); 2014, criaturas Pequenas.
+      if (weapon?.properties.includes('Pesada')) {
+        if (old ? c.size === 'Small' || c.size === 'Tiny' : c.abilities[weapon.ranged ? 'dex' : 'str'] < 13)
+          disadvantage.push('arma Pesada');
+      }
       return {
         id: atk.id,
         toHit: mod + (atk.proficient ? pb : 0) + atk.bonus + d20Penalty,
-        damage: atk.damage ? `${atk.damage}${mod + atk.bonus ? formatModifier(mod + atk.bonus) : ''}` : '',
+        damage,
+        crit: critFormula(damage),
+        versatile: weapon?.versatile ? withMod(weapon.versatile) : '',
+        equipped: item ? item.equipped : true,
+        disadvantage,
       };
     }),
   };

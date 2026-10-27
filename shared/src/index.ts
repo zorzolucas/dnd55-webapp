@@ -12,6 +12,7 @@ export * from './skillChoice';
 export * from './prerequisites';
 export * from './multiclass';
 export * from './market';
+export * from './equipment';
 export * from './proficiencies';
 export * from './featChoices';
 export * from './monsterCatalog';

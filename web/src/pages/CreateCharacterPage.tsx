@@ -51,10 +51,10 @@ import {
   deriveStats,
   formatModifier,
   newCharacterSheet,
+  armorEffects,
   pointBuyCost,
   roll4d6DropLowest,
   suggestedMaxHp,
-  unarmoredAc,
   raceBonus,
   raceBonusSlots,
   validateBackgroundBonus,
@@ -806,7 +806,7 @@ export function CreateCharacterPage() {
         },
       ];
     }
-    sheet.armorClass = unarmoredAc(sheet);
+    sheet.armorClass = armorEffects(sheet).armorClass;
     if (pick.size) sheet.size = pick.size as CharacterSheet['size'];
     const hp = suggestedMaxHp(sheet);
     sheet.hp = { max: hp, current: hp, temp: 0 };

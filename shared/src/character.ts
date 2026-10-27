@@ -24,6 +24,8 @@ export type ClassEntry = z.infer<typeof classEntrySchema>;
 
 export const attackSchema = z.object({
   id: z.string(),
+  itemId: z.string().optional(), // arma do inventário que gerou o ataque
+
   name: z.string().max(80),
   ability: z.enum(ABILITIES),
   proficient: z.boolean().default(true),
@@ -35,6 +37,30 @@ export const attackSchema = z.object({
 });
 export type Attack = z.infer<typeof attackSchema>;
 
+// Dados de armadura e arma do item (do catálogo do 5etools; itens antigos ou digitados
+// usam a tabela do livro pelo nome, em equipment.ts).
+export const itemArmorSchema = z.object({
+  kind: z.enum(['light', 'medium', 'heavy', 'shield']),
+  ac: z.number().int().min(0).max(30), // escudo: bônus (+2)
+  strength: z.number().int().min(0).max(30).optional(), // FOR mínima (armadura pesada)
+  stealth: z.boolean().optional(), // desvantagem em Furtividade
+  bonus: z.number().int().min(0).max(5).optional(), // armadura +1, +2...
+});
+export type ItemArmor = z.infer<typeof itemArmorSchema>;
+
+export const itemWeaponSchema = z.object({
+  damage: z.string().max(40),
+  damageType: z.string().max(30).default(''),
+  versatile: z.string().max(40).optional(), // dano com duas mãos
+  ranged: z.boolean().default(false),
+  finesse: z.boolean().default(false),
+  category: z.string().max(20).default(''), // simple, martial
+  mastery: z.string().max(30).default(''),
+  properties: z.array(z.string().max(40)).max(12).default([]),
+  bonus: z.number().int().min(0).max(5).optional(), // arma +1, +2...
+});
+export type ItemWeapon = z.infer<typeof itemWeaponSchema>;
+
 export const itemSchema = z.object({
   id: z.string(),
   name: z.string().max(80),
@@ -43,7 +69,10 @@ export const itemSchema = z.object({
   equipped: z.boolean().default(false),
   attuned: z.boolean().default(false),
   notes: z.string().max(500).default(''),
+  armor: itemArmorSchema.optional(),
+  weapon: itemWeaponSchema.optional(),
 });
+export type InventoryItem = z.infer<typeof itemSchema>;
 
 export const featureSchema = z.object({
   id: z.string(),
@@ -66,7 +95,14 @@ export const spellSchema = z.object({
   components: z.string().max(300).optional(),
   duration: z.string().max(120).optional(),
   description: z.string().max(12000).optional(),
+  // Ataque e dano (do catálogo; sem eles, lidos do texto em equipment.ts).
+  attack: z.enum(['melee', 'ranged']).optional(),
+  save: z.enum(ABILITIES).optional(),
+  damage: z.string().max(40).optional(), // no círculo da magia (truques: no 1º nível)
+  damageType: z.string().max(30).optional(),
+  upcast: z.string().max(20).optional(), // dados a mais por círculo acima
 });
+export type Spell = z.infer<typeof spellSchema>;
 
 const slot = z.object({ max: z.number().int().min(0), used: z.number().int().min(0) });
 
@@ -96,6 +132,9 @@ export const characterSheetSchema = z.object({
   saveProficiencies: z.array(z.enum(ABILITIES)).optional(),
   skills: z.partialRecord(z.enum(SKILL_KEYS as [string, ...string[]]), proficiencyLevel).default({}),
   armorClass: z.number().int().min(0).max(40).default(10),
+  // auto: CA pelo equipamento (armorClass guarda o valor calculado); manual: o que o jogador digitou.
+  acMode: z.enum(['auto', 'manual']).default('manual'),
+  acBonus: z.number().int().min(-10).max(20).default(0), // anel de proteção etc. (só no automático)
   speed: z.number().int().min(0).default(30),
   initiativeBonus: z.number().int().default(0), // ex.: talento Alerta
   hp: z.object({
@@ -153,5 +192,6 @@ export function newCharacterSheet(name: string, classId = 'fighter', edition: Ed
     classes: [{ classId, level: 1 }],
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
     hp: { max: 10, current: 10 },
+    acMode: 'auto',
   });
 }
