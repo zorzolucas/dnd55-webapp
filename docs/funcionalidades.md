@@ -133,6 +133,13 @@ Um assistente passo a passo seguindo o Livro do Jogador:
   nomes próprios e o que não tem tradução ficam no original. Textos longos (do 5etools ou
   escritos pelo jogador) ficam no idioma em que foram escritos.
 
+## Novidades
+
+- Tela **Novidades** com o que mudou no app, data por data, lida do
+  [CHANGELOG.md](../CHANGELOG.md). O link fica no topo (no celular, na barra de baixo) e
+  ganha um ponto quando há uma data mais nova do que a última vista naquele navegador.
+  Abre também sem login.
+
 ## Próximos passos já previstos
 
 - Atualização em tempo real no combate e na ficha (hoje é por consulta periódica).
