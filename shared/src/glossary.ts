@@ -1345,11 +1345,12 @@ const BY_KIND_LC = Object.fromEntries(Object.entries(BY_KIND).map(([k, m]) => [k
   Map<string, string>
 >;
 
-// Mantém a caixa da primeira letra do original ("fire" → "fogo", "Fire" → "Fogo").
-const matchCase = (src: string, out: string) =>
-  src[0] && src[0] === src[0].toLowerCase() && src[0] !== src[0].toUpperCase() && !/^[A-Z]{2}/.test(out)
-    ? out[0].toLowerCase() + out.slice(1)
-    : out;
+// Mantém a caixa do original: "Fire" → "Fogo", "fire" → "fogo", "leather armor" → "armadura de couro"
+// (original todo em minúsculas sai todo em minúsculas; só a inicial quando há maiúsculas no meio).
+const matchCase = (src: string, out: string) => {
+  if (!src[0] || src[0] !== src[0].toLowerCase() || src[0] === src[0].toUpperCase() || /^[A-Z]{2}/.test(out)) return out;
+  return src === src.toLowerCase() ? out.toLowerCase() : out[0].toLowerCase() + out.slice(1);
+};
 
 function exactPt(name: string, kind?: TermKind): string | undefined {
   const k = name.trim();
@@ -1495,8 +1496,27 @@ function qualifier(part: string, one: (s: string) => string | undefined): string
 
 // Partes que se traduzem por padrão: "Goblin 2", "Longsword +1", "+1 Longsword",
 // "Rage (Barbarian)", "Bite (Recharge 5–6)", "Channel Divinity: Turn Undead", "Bag of Tricks, Gray".
-function byPattern(name: string, one: (s: string) => string | undefined): string | undefined {
-  const any = (s: string) => one(s) ?? byPattern(s, one);
+// Qualificadores em português de volta ao inglês (nomes gravados em PT, mostrados em EN).
+const QUALIFIERS_EN: [RegExp, string][] = [
+  [/\bRecarga\b/g, 'Recharge'],
+  [/\brecarrega após Descanso Curto ou Longo\b/g, 'Recharges after a Short or Long Rest'],
+  [/\/Dia\b/g, '/Day'],
+  [/\/Turno\b/g, '/Turn'],
+  [/\/Rodada\b/g, '/Round'],
+  [/\bCada\b/g, 'Each'],
+  [/\bno Covil\b/g, 'in Lair'],
+  [/\bCusta (\d+) Ações\b/g, 'Costs $1 Actions'],
+  [/\bCusta 1 Ação\b/g, 'Costs 1 Action'],
+  [/\bou\b/g, 'or'],
+];
+const qualifierEn = (part: string) => {
+  const out = QUALIFIERS_EN.reduce((acc, [re, to]) => acc.replace(re, to), part);
+  return out === part ? undefined : out;
+};
+
+// en: nome em português voltando ao inglês (termEn); senão, inglês → português.
+function byPattern(name: string, one: (s: string) => string | undefined, en = false): string | undefined {
+  const any = (s: string) => one(s) ?? byPattern(s, one, en);
   let m = /^(.+?) (\d+)$/.exec(name);
   if (m) {
     const base = any(m[1]);
@@ -1515,13 +1535,14 @@ function byPattern(name: string, one: (s: string) => string | undefined): string
   m = /^(.+) \(([^()]+)\)$/.exec(name);
   if (m) {
     const base = any(m[1]);
-    const inner =
-      one(m[2]) ??
-      qualifier(m[2], one) ??
-      m[2]
-        .split(/(, | or | ou |; )/)
-        .map((p, i) => (i % 2 ? (p === ' or ' ? ' ou ' : p) : (one(p) ?? qualifier(p, one) ?? p)))
-        .join('');
+    const inner = en
+      ? (one(m[2]) ?? qualifierEn(m[2]) ?? m[2])
+      : (one(m[2]) ??
+        qualifier(m[2], one) ??
+        m[2]
+          .split(/(, | or | ou |; )/)
+          .map((p, i) => (i % 2 ? (p === ' or ' ? ' ou ' : p) : (one(p) ?? qualifier(p, one) ?? p)))
+          .join(''));
     return base ? `${base} (${inner})` : undefined;
   }
   m = /^([^:]+): (.+)$/.exec(name);
@@ -1552,7 +1573,7 @@ export function termEn(name: string): string {
     const en = reverse().get(s.trim().toLowerCase());
     return en === undefined ? undefined : en;
   };
-  return one(name) ?? byPattern(name.trim(), one) ?? name;
+  return one(name) ?? byPattern(name.trim(), one, true) ?? name;
 }
 
 export const hasTermPt = (name: string, kind?: TermKind) => exactPt(name, kind) !== undefined;

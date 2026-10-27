@@ -8,10 +8,11 @@ import {
   formatModifier,
   rollDice,
   splitRollable,
+  statblockTextPt,
   type Monster,
 } from '@dnd55/shared';
 import { Avatar, DiceButton, RollButton, RollSource, Tile } from './ui';
-import { feet, num, t, term, terms } from '../lib/i18n';
+import { feet, getLocale, num, t, term, terms } from '../lib/i18n';
 
 // Statblock no formato do Monster Manual 2024, com bônus e dados roláveis.
 export function MonsterStatblock({ monster: m }: { monster: Monster }) {
@@ -175,10 +176,12 @@ export function speedText(m: Monster): string {
   return parts.join(', ');
 }
 
+// Em PT, as frases-padrão do 5etools ("Melee Attack Roll: +4, reach 5 ft.") saem traduzidas.
 function RollableText({ text, label }: { text: string; label: string }) {
+  const shown = getLocale() === 'pt' ? statblockTextPt(text) : text;
   return (
     <>
-      {splitRollable(text).map((part, i) =>
+      {splitRollable(shown).map((part, i) =>
         'attack' in part ? (
           <RollButton key={i} kind="attack" label={t('{label} (ataque)', { label })} bonus={part.attack} />
         ) : 'dice' in part ? (
