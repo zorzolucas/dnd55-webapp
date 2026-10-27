@@ -1,0 +1,90 @@
+# Changelog
+
+Mudanças do Taverna 5.5e, das mais recentes para as mais antigas. O formato segue o
+[Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). O projeto ainda não tem
+versões numeradas, então as entradas são agrupadas pela data do merge no `main`.
+
+Ao abrir um PR, acrescente uma linha em **Não lançado** na seção que fizer sentido
+(Adicionado, Alterado, Corrigido ou Removido).
+
+## [Não lançado]
+
+## 2026-10-27
+
+### Adicionado
+
+- Ficha: botão **Equipar** em armas, armaduras e escudos, com a **CA calculada pelo
+  equipamento** (armadura leve/média/pesada, escudo, Defesa sem Armadura, estilo Defesa) e
+  as penalidades de treinamento em armaduras e de armadura pesada.
+  ([#15](https://github.com/zorzolucas/dnd55-webapp/pull/15))
+- Ficha: magias de ataque com rolagem de acerto e dano, e escolha de vantagem ou
+  desvantagem nas rolagens. ([#15](https://github.com/zorzolucas/dnd55-webapp/pull/15))
+- Ficha: **resumo rápido** no topo com ataques e testes à mão.
+  ([#16](https://github.com/zorzolucas/dnd55-webapp/pull/16))
+- Documentação: resumo das funcionalidades para jogadores e mestres em
+  [docs/funcionalidades.md](docs/funcionalidades.md).
+  ([#17](https://github.com/zorzolucas/dnd55-webapp/pull/17))
+- Este changelog, também dentro do app na tela **Novidades** (link no topo, com um ponto
+  quando há algo que você ainda não viu).
+
+### Alterado
+
+- Ficha: perícias ganharam um card próprio, e os títulos dos cards de atributos e perícias
+  ficaram alinhados. ([#16](https://github.com/zorzolucas/dnd55-webapp/pull/16))
+
+## 2026-10-22
+
+### Adicionado
+
+- **Seletor de idioma PT/EN** no topo, salvo no navegador. Nomes de classes, magias,
+  monstros, condições etc. seguem a tradução oficial brasileira.
+  ([#14](https://github.com/zorzolucas/dnd55-webapp/pull/14))
+- **Dados 3D** nas rolagens da ficha, dos monstros, da iniciativa e do 4d6 da criação de
+  personagem. ([#13](https://github.com/zorzolucas/dnd55-webapp/pull/13))
+- Painel para **personalizar os dados**: cor, números, material, textura, tamanho, força,
+  tempo e som. ([#13](https://github.com/zorzolucas/dnd55-webapp/pull/13))
+- **Duas edições, 5.5 (2024) e 5e 2014**: cada campanha, ficha e monstro tem a sua edição,
+  com catálogo separado e cor de destaque própria na 2014.
+  ([#12](https://github.com/zorzolucas/dnd55-webapp/pull/12))
+- Criação de ficha 5e 2014: bônus de raça e sub-raça, antecedente 2014 e regras de classe
+  2014. ([#12](https://github.com/zorzolucas/dnd55-webapp/pull/12))
+- Combate e gerador de encontros 5e 2014: dificuldade e XP ajustado do DMG 2014.
+  ([#12](https://github.com/zorzolucas/dnd55-webapp/pull/12))
+
+### Removido
+
+- Modo "Compatível com pré-5.5" na edição 5.5: o material anterior ao PHB 2024 agora fica
+  só na edição 2014. ([#12](https://github.com/zorzolucas/dnd55-webapp/pull/12))
+
+## 2026-10-21
+
+### Adicionado
+
+- Criação de ficha: proficiências e escolhas de talentos calculadas a partir das escolhas
+  anteriores. ([#11](https://github.com/zorzolucas/dnd55-webapp/pull/11))
+- Filtros no bestiário. ([#10](https://github.com/zorzolucas/dnd55-webapp/pull/10))
+- Catálogo completo de monstros do 5etools, com seções e filtros.
+  ([#9](https://github.com/zorzolucas/dnd55-webapp/pull/9))
+- **Gerador de encontros** com 6 níveis de dificuldade e o catálogo do 5etools.
+  ([#8](https://github.com/zorzolucas/dnd55-webapp/pull/8))
+- Criação de ficha: perícias separadas por origem, pré-requisitos, descrições e
+  multiclasse. ([#7](https://github.com/zorzolucas/dnd55-webapp/pull/7))
+- **Mercado** na ficha: compra de itens com as moedas do personagem e itens customizados.
+  ([#6](https://github.com/zorzolucas/dnd55-webapp/pull/6))
+- Criação de personagem usando o catálogo do 5etools (classes, subclasses, talentos, magias
+  e equipamento). ([#5](https://github.com/zorzolucas/dnd55-webapp/pull/5))
+- **Combate**: iniciativa, turnos e batalha por campanha.
+  ([#4](https://github.com/zorzolucas/dnd55-webapp/pull/4))
+- **Fichas de monstros**: bestiário, editor e importação do 5etools.
+  ([#3](https://github.com/zorzolucas/dnd55-webapp/pull/3))
+- **Redesign**: tema escuro, assistente de criação com prévia ao vivo e rolagem de dados.
+  ([#1](https://github.com/zorzolucas/dnd55-webapp/pull/1))
+- Deploy na Vercel com Postgres, separado em serviços server (Express) e web (Vite).
+- Primeira versão: fichas de personagem D&D 5.5e, campanhas com código de convite e link
+  público de ficha.
+
+### Corrigido
+
+- Erro 500 no cadastro e no login causado por migrações concorrentes no Postgres.
+  ([#2](https://github.com/zorzolucas/dnd55-webapp/pull/2))
+- Mensagem de erro clara quando `DATABASE_URL` não está configurado na Vercel.
