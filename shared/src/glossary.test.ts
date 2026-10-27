@@ -43,3 +43,16 @@ describe('glossário PT/EN', () => {
       );
   });
 });
+
+describe('traduções próprias (sem tradução oficial)', () => {
+  it('traduz nomes com qualificadores e bônus', () => {
+    expect(termPt('Fire Breath (Recharge 5–6)', 'feature')).toBe('Sopro de Fogo (Recarga 5–6)');
+    expect(termPt('Legendary Resistance (3/Day)', 'feature')).toBe('Resistência Lendária (3/Dia)');
+    expect(termPt('+1 Longsword', 'item')).toBe('Espada Longa +1');
+    expect(termPt('leather armor', 'item')).toBe('armadura de couro');
+  });
+
+  it('volta ao inglês a partir da tradução própria', () => {
+    expect(termEn('Sopro de Fogo (Recarga 5–6)')).toBe('Fire Breath (Recharge 5–6)');
+  });
+});

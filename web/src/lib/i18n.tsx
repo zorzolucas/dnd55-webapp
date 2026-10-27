@@ -122,7 +122,31 @@ const STAT_WORDS_EN: [RegExp, string][] = [
   [/\bSem alinhamento\b/g, 'Unaligned'],
   [/\bEnxame de (.+?) de tamanho (\S+)/g, '$2 Swarm of $1'],
 ];
-const STAT_WORDS_PT: [RegExp, string][] = [[/(\d+) ft\./g, '$1 pés']];
+const STAT_WORDS_PT: [RegExp, string | ((...m: string[]) => string)][] = [
+  [/(\d+) ft\./g, '$1 pés'],
+  [/\btelepathy\b/g, 'telepatia'],
+  [/\(blind beyond this radius\)/g, '(cego além desse raio)'],
+  [/ from nonmagical attacks that aren't (silvered|adamantine)/g, (_, m) =>
+    ` de ataques não mágicos que não sejam ${m === 'silvered' ? 'de prata' : 'de adamante'}`],
+  [/ from nonmagical attacks/g, ' de ataques não mágicos'],
+  [/ from magic weapons/g, ' de armas mágicas'],
+  [/^any one language \(usually (.+)\)$/, (_, l) => `um idioma qualquer (geralmente ${term(l)})`],
+  [/^any (two|three|four|five|six) languages$/, (_, n) =>
+    `${({ two: 'dois', three: 'três', four: 'quatro', five: 'cinco', six: 'seis' } as Record<string, string>)[n]} idiomas quaisquer`],
+  [/^(?:any|the) languages it knew in life$/, 'os idiomas que conhecia em vida'],
+  [/^understands the languages of its creator but can't speak$/, 'entende os idiomas de seu criador, mas não fala'],
+  [/^understands (.+?) but can't speak(?: them| it)?$/, (_, l) => `entende ${terms(l)}, mas não fala`],
+  [/^(.+?) plus one other language$/, (_, l) => `${terms(l)} e mais um idioma`],
+  [/^all\b/, 'todos'],
+  [/(\d+) with mage armor\b/g, '$1 com Armadura Arcana'],
+  [/(\d+) with barkskin\b/g, '$1 com Pele-casca'],
+  [/\bnatural armor\b/g, 'armadura natural'],
+  [/\bin humanoid form\b/g, 'na forma humanoide'],
+  [/\bwhile prone\b/g, 'enquanto Caído'],
+  [/(\d+) \+ the (?:level of the spell|spell's level)/g, '$1 + o círculo da magia'],
+  [/(\d+) \+ PB\b/g, '$1 + BP'],
+  [/\bunderstands\b/g, 'entende'],
+];
 
 // Lista de termos ("Fogo, Veneno; Envenenado", "Common, Draconic", "30 pés, voo 60 pés"):
 // cada parte vira o termo do idioma; o que não está no glossário fica como está.
@@ -148,7 +172,7 @@ export function terms(text: string | undefined | null, kind?: TermKind): string 
       return m[1] + tr + m[3];
     })
     .join('');
-  return (current === 'en' ? STAT_WORDS_EN : STAT_WORDS_PT).reduce((acc, [re, to]) => acc.replace(re, to), out);
+  return (current === 'en' ? STAT_WORDS_EN : STAT_WORDS_PT).reduce((acc, [re, to]) => acc.replace(re, to as never), out);
 }
 
 // Tempo, alcance e duração de magia (o catálogo grava em português: "1 ação", "Pessoal (cone de 15 pés)").

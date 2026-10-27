@@ -13,7 +13,8 @@
     "start": "npm run start -w server",
     "test": "vitest run",
     "typecheck": "tsc -p shared && tsc -p server && tsc -p web",
-    "dados:5etools": "node scripts/baixar-5etools.mjs"
+    "dados:5etools": "node scripts/baixar-5etools.mjs",
+    "traducoes": "tsx scripts/traducoes-faltando.ts"
   },
   "devDependencies": {
     "concurrently": "^10.0.6",

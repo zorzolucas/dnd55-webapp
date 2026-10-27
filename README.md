@@ -72,9 +72,12 @@ Para testar o build localmente: `vercel build`; para rodar os dois serviços jun
   catálogo, o assistente usa as listas do SRD.
 - Monstros pré-5.5 podem ser ajustados na importação (ND 5 a 16 ficam mais fortes).
 - Interface em português ou inglês (seletor PT/EN no topo, salvo no navegador). Nomes de
-  classes, magias, monstros, condições etc. seguem a tradução oficial brasileira (Galápagos);
-  nomes próprios e o que não tem tradução ficam no original. Descrições longas (textos do
-  5etools e o que o jogador escreve) ficam no idioma em que estão.
+  classes, magias, itens, monstros, condições etc. seguem a tradução oficial brasileira
+  (Galápagos) e, onde ela não existe, uma tradução própria; só nomes próprios ficam no
+  original. No bestiário, as frases-padrão dos statblocks (ataque, dano, salvaguardas,
+  conjuração) também saem em português. Descrições longas (prosa do 5etools e o que o
+  jogador escreve) ficam no idioma em que estão. `npm run traducoes` lista o que ainda
+  falta traduzir.
 
 Resumo para jogadores e mestres em [docs/funcionalidades.md](docs/funcionalidades.md).
 Detalhes técnicos em [docs/arquitetura.md](docs/arquitetura.md) e

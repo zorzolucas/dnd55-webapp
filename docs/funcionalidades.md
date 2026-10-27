@@ -129,9 +129,12 @@ Um assistente passo a passo seguindo o Livro do Jogador:
 ## Idiomas: português e inglês
 
 - Seletor PT/EN no topo, salvo no navegador.
-- Nomes de classes, magias, monstros e condições seguem a tradução oficial brasileira;
-  nomes próprios e o que não tem tradução ficam no original. Textos longos (do 5etools ou
-  escritos pelo jogador) ficam no idioma em que foram escritos.
+- Nomes de classes, magias, itens, monstros e condições seguem a tradução oficial
+  brasileira; o que não tem tradução oficial ganha uma tradução própria, e só nomes
+  próprios (Strahd, Tasha) ficam no original.
+- No bestiário, as partes fixas dos statblocks (ataque, acerto, dano, salvaguardas,
+  conjuração e listas de magias) aparecem em português. Textos longos (a prosa do 5etools
+  ou o que o jogador escreve) ficam no idioma em que foram escritos.
 
 ## Novidades
 

@@ -10,6 +10,15 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ## [Não lançado]
 
+### Alterado
+
+- Idioma: em português, **tudo que tem nome sai traduzido**, mesmo sem tradução oficial:
+  magias, itens, talentos, subclasses, espécies, antecedentes, monstros e os nomes das
+  ações e traços dos statblocks. Só nomes próprios (Strahd, Blackrazor) ficam no original.
+  No bestiário, as frases-padrão dos statblocks (ataque, acerto, dano, salvaguardas,
+  conjuração e listas de magias) também saem em português; a prosa própria de cada
+  monstro continua no original.
+
 ## 2026-10-27
 
 ### Adicionado
