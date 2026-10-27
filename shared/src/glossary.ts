@@ -760,6 +760,8 @@ const EXTRA_FEATURES: Record<string, string> = {
   Dragon: 'Dragão',
   'Combat Superiority': 'Superioridade em Combate',
   'Student of War': 'Estudante da Guerra',
+  'Blessings of Knowledge': 'Bênçãos do Conhecimento',
+  'Acolyte of Nature': 'Acólito da Natureza',
   'Know Your Enemy': 'Conheça seu Inimigo',
   'Improved Combat Superiority': 'Superioridade em Combate Aprimorada',
   Relentless: 'Implacável',

@@ -259,7 +259,7 @@ export function allocateExpertise(sources: ExpertiseSource[], picks: ProfPicks, 
   return { sources: resolved, skills: [...taken], missing: resolved.reduce((n, r) => n + r.missing, 0) };
 }
 
-// ---- Características de classe e subclasse que dão proficiências (PHB 2024) ----
+// ---- Características de classe e subclasse que dão proficiências (PHB 2024 e 2014) ----
 
 export interface FeatureGrant {
   level: number;
@@ -294,6 +294,8 @@ export const CLASS_FEATURE_GRANTS: Partial<Record<ClassId, FeatureGrant[]>> = {
   ],
 };
 
+const KNOWLEDGE_SKILLS: Skill[] = ['arcana', 'history', 'nature', 'religion'];
+
 // Por "Nome|LIVRO" da subclasse.
 export const SUBCLASS_FEATURE_GRANTS: Record<string, FeatureGrant[]> = {
   'College of Lore|XPHB': [{ level: 3, label: 'Bonus Proficiencies', grants: { fixed: [], choices: [{ from: ALL_SKILL_KEYS, count: 3 }] } }],
@@ -312,6 +314,38 @@ export const SUBCLASS_FEATURE_GRANTS: Record<string, FeatureGrant[]> = {
         ],
       },
     },
+  ],
+  // PHB 2014 (também valem adaptadas no modo compatível).
+  'College of Lore|PHB': [{ level: 3, label: 'Bonus Proficiencies', grants: { fixed: [], choices: [{ from: ALL_SKILL_KEYS, count: 3 }] } }],
+  'Battle Master|PHB': [{ level: 3, label: 'Student of War', grants: { fixed: [], choices: [{ from: TOOL_GROUP_KEYS.artisan, count: 1 }] } }],
+  'Assassin|PHB': [{ level: 3, label: 'Bonus Proficiencies', grants: { fixed: ['tool:Disguise Kit', "tool:Poisoner's Kit"], choices: [] } }],
+  'Knowledge Domain|PHB': [
+    {
+      level: 1,
+      label: 'Blessings of Knowledge',
+      grants: { fixed: [], choices: [{ from: ANY_LANGUAGE_KEYS, count: 2 }, { from: keys('skill', KNOWLEDGE_SKILLS), count: 2 }] },
+      expertise: 2,
+      expertiseFrom: KNOWLEDGE_SKILLS,
+    },
+  ],
+  'Nature Domain|PHB': [
+    { level: 1, label: 'Acolyte of Nature', grants: { fixed: [], choices: [{ from: keys('skill', ['animalHandling', 'nature', 'survival']), count: 1 }] } },
+  ],
+};
+
+// PHB 2014: Especialização do Bardo nos níveis 3 e 10, Gíria de Ladrão sem idioma extra,
+// Inimigo Favorito com um idioma a cada inimigo (níveis 1, 6 e 14) e sem Erudito.
+export const CLASS_FEATURE_GRANTS_2014: Partial<Record<ClassId, FeatureGrant[]>> = {
+  bard: [
+    { level: 3, label: 'Expertise', expertise: 2 },
+    { level: 10, label: 'Expertise', expertise: 2 },
+  ],
+  druid: [{ level: 1, label: 'Druidic', grants: { fixed: ['lang:Druidic'], choices: [] } }],
+  ranger: [1, 6, 14].map((level) => ({ level, label: 'Favored Enemy', grants: { fixed: [], choices: [{ from: ANY_LANGUAGE_KEYS, count: 1 }] } })),
+  rogue: [
+    { level: 1, label: 'Expertise', expertise: 2 },
+    { level: 1, label: "Thieves' Cant", grants: { fixed: ["lang:Thieves' Cant"], choices: [] } },
+    { level: 6, label: 'Expertise', expertise: 2 },
   ],
 };
 
