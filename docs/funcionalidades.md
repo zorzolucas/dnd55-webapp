@@ -3,8 +3,7 @@
 Resumo do que o app faz hoje, para quem vai jogar ou mestrar. Detalhes técnicos ficam em
 [arquitetura.md](arquitetura.md) e [criacao-de-ficha.md](criacao-de-ficha.md).
 
-Situação em 27/10/2026: tudo abaixo está no `main`, exceto o que está marcado como
-**pendente**, que está em pull requests abertos esperando merge (#15 e #16).
+Situação em 27/10/2026: tudo abaixo está no `main`.
 
 ## Conta, campanhas e compartilhamento
 
@@ -55,9 +54,6 @@ Um assistente passo a passo seguindo o Livro do Jogador:
 - Ataques (com maestria), conjuração (espaços e magias), características, traços e história.
 - **Rolagens** com um clique em testes, salvaguardas, perícias, ataques e dano.
 - **Inventário e moedas.**
-
-**Pendente (#15):**
-
 - Botão **Equipar** em armas, armaduras e escudos, e **CA calculada pelo equipamento**
   (armadura leve/média/pesada, escudo, Defesa sem Armadura, estilo Defesa etc.).
 - Penalidades de **treinamento em armaduras** e de armadura pesada (desvantagem,
@@ -66,9 +62,6 @@ Um assistente passo a passo seguindo o Livro do Jogador:
 - **Magias de ataque** com acerto, CD e dano, inclusive truques que escalam por nível e
   magias em círculo maior.
 - **Vantagem e desvantagem** nas rolagens, escolhidas pelo jogador ou impostas pela regra.
-
-**Pendente (#16, depois do #15):**
-
 - **Resumo rápido** no topo da ficha: armas e magias de ataque com acerto e dano
   clicáveis, salvaguardas, perícias proficientes e CD de magia.
 - Atributos em cards e perícias num card próprio, em ordem alfabética, com as passivas.
