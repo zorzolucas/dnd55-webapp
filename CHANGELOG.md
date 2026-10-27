@@ -5,9 +5,12 @@ Mudanças do Taverna 5.5e, das mais recentes para as mais antigas. O formato seg
 versões numeradas, então as entradas são agrupadas pela data do merge no `main`.
 
 Ao abrir um PR, acrescente uma linha em **Não lançado** na seção que fizer sentido
-(Adicionado, Alterado, Corrigido ou Removido).
+(Adicionado, Alterado, Corrigido ou Removido). Depois do merge, as linhas passam para a
+data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ## [Não lançado]
+
+## 2026-10-27
 
 ### Adicionado
 
@@ -20,11 +23,6 @@ Ao abrir um PR, acrescente uma linha em **Não lançado** na seção que fizer s
   embaixo, junto com Novidades). Cada aba volta para a última ficha, campanha ou combate
   aberto, e um segundo toque leva à lista.
   ([#21](https://github.com/zorzolucas/dnd55-webapp/pull/21))
-
-## 2026-10-27
-
-### Adicionado
-
 - Ficha: botão **Equipar** em armas, armaduras e escudos, com a **CA calculada pelo
   equipamento** (armadura leve/média/pesada, escudo, Defesa sem Armadura, estilo Defesa) e
   as penalidades de treinamento em armaduras e de armadura pesada.
@@ -38,6 +36,7 @@ Ao abrir um PR, acrescente uma linha em **Não lançado** na seção que fizer s
   ([#17](https://github.com/zorzolucas/dnd55-webapp/pull/17))
 - Este changelog, também dentro do app na tela **Novidades** (link no topo, com um ponto
   quando há algo que você ainda não viu).
+  ([#18](https://github.com/zorzolucas/dnd55-webapp/pull/18))
 
 ### Alterado
 
