@@ -10,6 +10,12 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ## [Não lançado]
 
+### Corrigido
+
+- Criação de ficha: depois de um deploy, o catálogo do 5etools (classes, subclasses,
+  magias, itens) é buscado de novo, em vez de usar por até 1 hora a cópia antiga guardada
+  pelo navegador.
+
 ## 2026-10-27
 
 ### Adicionado

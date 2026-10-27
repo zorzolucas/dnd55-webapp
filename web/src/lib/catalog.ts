@@ -3,12 +3,13 @@ import { catalogKey, type CatalogClass, type CatalogClassDetail, type CatalogIte
 import { api } from './api';
 
 // Catálogo de criação de personagem do 5etools (opcional). Cada parte é pedida
-// uma vez por sessão do navegador e guardada em memória.
+// uma vez por sessão do navegador e guardada em memória. O servidor deixa o navegador
+// guardar a resposta por 1 hora; o build na URL faz um deploy novo buscar de novo.
 
 const memo = new Map<string, Promise<unknown>>();
 function load<T>(path: string): Promise<T> {
   if (!memo.has(path)) {
-    const p = api<T>('GET', path);
+    const p = api<T>('GET', `${path}?v=${__BUILD__}`);
     memo.set(path, p);
     p.catch(() => memo.delete(path));
   }
