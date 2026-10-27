@@ -755,3 +755,37 @@ button.roll.dice.alt { font-weight: 500; font-size: 0.8rem; color: var(--muted);
 .pill.equip { padding: 3px 10px; font-size: 0.8rem; white-space: nowrap; }
 .spell-save { font-weight: 700; white-space: nowrap; }
 @media (max-width: 700px) { .sheet-grid > .card { overflow-x: auto; } }
+
+/* Principal: resumo rápido, atributos e perícias em cards separados */
+.sheet-left > .card:last-child { margin-bottom: 0; }
+.quick-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.quick h3 { margin-top: 0; }
+.quick-attacks { list-style: none; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.quick-attacks li { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name hit' 'dmg dmg'; gap: 2px 10px; align-items: baseline; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card-2); }
+.quick-name { grid-area: name; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quick-attacks li > button.roll, .quick-attacks li > .spell-save { grid-area: hit; font-size: 1.1rem; }
+.quick-attacks li > .spell-save { font-size: 0.85rem; font-weight: 600; }
+.quick-damage { grid-area: dmg; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.quick-damage .damage-rolls { margin-top: 0; }
+.quick-tests { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 20px; }
+.quick-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.quick-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 0.82rem; color: var(--muted); }
+.quick-chip.prof { color: var(--ink); border-color: var(--accent-soft); }
+.quick-chip strong { padding-right: 6px; }
+.quick-chip button.roll { font-weight: 700; }
+.ability-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 1200px) and (min-width: 1001px), (max-width: 560px) { .ability-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ability-tile { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 8px; background: linear-gradient(180deg, var(--card-2), var(--card)); }
+.ability-tile .ability-name { margin-bottom: 4px; font-size: 0.95rem; }
+.ability-tile .ability-score input { width: 56px; }
+.ability-save { display: flex; align-items: center; gap: 4px; margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 0.82rem; color: var(--muted); }
+.ability-save.prof { color: var(--ink); }
+.ability-save .prof-mark { width: 16px; flex: none; text-align: center; color: var(--accent); }
+.ability-save button.roll.bonus { width: auto; }
+.skill-list { list-style: none; margin: 0 0 10px; padding: 0; columns: 2; column-gap: 20px; }
+@media (max-width: 560px) { .skill-list { columns: 1; } }
+.skill-list li { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 0.9rem; color: var(--muted); break-inside: avoid; }
+.skill-list li.prof { color: var(--ink); }
+.skill-list .prof-toggle { width: 20px; flex: none; padding: 0; text-align: center; }
+.skill-list button.roll.bonus { width: 38px; flex: none; }
+.skill-ability { font-size: 0.68rem; letter-spacing: 0.08em; color: var(--faint); }

@@ -1229,4 +1229,11 @@ export const EN: Record<string, string> = {
   Desvantagem: 'Disadvantage',
   'Próxima rolagem': 'Next roll',
   'Próxima rolagem:': 'Next roll:',
+
+  // ---- Resumo rápido da ficha ----
+  'Resumo rápido': 'Quick summary',
+  'ver ataques e magias': 'see attacks and spells',
+  'Nenhuma arma equipada nem magia de ataque preparada.': 'No weapon equipped and no attack spell prepared.',
+  'Perícias com proficiência': 'Proficient skills',
+  nenhuma: 'none',
 };
