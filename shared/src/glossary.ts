@@ -1,4 +1,9 @@
 import { FOUNDRY_FEATURES, FOUNDRY_ITEMS, FOUNDRY_MONSTERS, FOUNDRY_SPELLS } from './glossary/foundry-pt';
+import { OWN_FEATURES } from './glossary/proprias-personagem';
+import { OWN_SPELLS } from './glossary/proprias-magias';
+import { OWN_ITEMS } from './glossary/proprias-itens';
+import { OWN_MONSTERS } from './glossary/proprias-monstros';
+import { OWN_STATBLOCK } from './glossary/proprias-statblock';
 import {
   ABILITY_ABBR,
   ABILITY_NAMES,
@@ -17,8 +22,10 @@ import {
 // próprios, termos sem equivalente). Os textos longos (descrições) não são traduzidos.
 //
 // Ordem de prioridade: o vocabulário que o app já usa (CORE) e os nomes conferidos à
-// mão (EXTRA) > a tradução comunitária do Foundry VTT (glossary/foundry-pt.ts).
-// Para corrigir um nome, mude-o aqui.
+// mão (EXTRA) > a tradução comunitária do Foundry VTT (glossary/foundry-pt.ts) > as
+// traduções próprias (glossary/proprias-*.ts), feitas para o que não tem tradução
+// oficial. Só nomes próprios ficam no original. Para corrigir um nome, mude-o aqui ou
+// no arquivo próprio; `npm run traducoes` lista o que ainda falta.
 
 export type TermKind = 'spell' | 'item' | 'monster' | 'feature';
 
@@ -1308,10 +1315,10 @@ function merge(...maps: Record<string, string>[]): Map<string, string> {
 }
 
 const BY_KIND: Record<TermKind, Map<string, string>> = {
-  spell: merge(EXTRA_SPELLS, FOUNDRY_SPELLS),
-  item: merge(EXTRA_ITEMS, CORE, FOUNDRY_ITEMS),
-  monster: merge(EXTRA_MONSTERS, FOUNDRY_MONSTERS),
-  feature: merge(CORE, EXTRA_FEATURES, FOUNDRY_FEATURES),
+  spell: merge(EXTRA_SPELLS, FOUNDRY_SPELLS, OWN_SPELLS),
+  item: merge(EXTRA_ITEMS, CORE, FOUNDRY_ITEMS, OWN_ITEMS),
+  monster: merge(EXTRA_MONSTERS, FOUNDRY_MONSTERS, OWN_MONSTERS),
+  feature: merge(CORE, EXTRA_FEATURES, FOUNDRY_FEATURES, OWN_FEATURES, OWN_STATBLOCK),
 };
 // Sem tipo: características e vocabulário, depois magias, itens e monstros.
 const ALL = merge(
@@ -1324,6 +1331,11 @@ const ALL = merge(
   FOUNDRY_ITEMS,
   EXTRA_MONSTERS,
   FOUNDRY_MONSTERS,
+  OWN_FEATURES,
+  OWN_STATBLOCK,
+  OWN_SPELLS,
+  OWN_ITEMS,
+  OWN_MONSTERS,
 );
 
 const lower = (m: Map<string, string>) => new Map([...m].map(([k, v]) => [k.toLowerCase(), v]));
@@ -1380,6 +1392,11 @@ function reverse(): Map<string, string> {
     FOUNDRY_SPELLS,
     FOUNDRY_ITEMS,
     FOUNDRY_MONSTERS,
+    OWN_FEATURES,
+    OWN_STATBLOCK,
+    OWN_SPELLS,
+    OWN_ITEMS,
+    OWN_MONSTERS,
   ])
     for (const [en, pt] of Object.entries(m)) add(pt, en.trim());
   REVERSE = r;
@@ -1421,32 +1438,103 @@ const PT_ONLY: Record<string, string> = {
 // Garante que as listas do SRD em português têm inglês (testado em glossary.test.ts).
 export const PT_LISTS = [...SPECIES, ...SPECIES_2014, ...BACKGROUNDS, ...BACKGROUNDS_2014];
 
-// Partes que se traduzem por padrão: "Goblin 2", "Longsword +1", "Rage (Barbarian)", "Channel Divinity: Turn Undead".
+// Qualificadores entre parênteses dos statblocks e itens: "(Recharge 5–6)", "(3/Day)",
+// "(Costs 2 Actions)", "(Wolf or Hybrid Form Only)", "(Recharges after a Short or Long Rest)".
+const QUALIFIERS: [RegExp, string | ((...m: string[]) => string)][] = [
+  [/^Recharge (\d)\s*[–-]\s*6$/i, 'Recarga $1–6'],
+  [/^Recharge (\d)$/i, 'Recarga $1'],
+  [/^Recharges? (?:after|on) a Short or Long Rest$/i, 'recarrega após Descanso Curto ou Longo'],
+  [/^Recharges? (?:after|on) a Long Rest$/i, 'recarrega após Descanso Longo'],
+  [/^Recharges? (?:after|on) a Short Rest$/i, 'recarrega após Descanso Curto'],
+  [/^Recharges? after (.+)$/i, 'recarrega depois: $1'],
+  [/^(or )?(\d+)\/Day( Each)?( in (?:Lair|Domain))?$/i, (_, or, n, each, where) =>
+    `${or ? 'ou ' : ''}${n}/Dia${each ? ' Cada' : ''}${where ? (/lair/i.test(where) ? ' no Covil' : ' no Domínio') : ''}`],
+  [/^(\d+)\/Turn$/i, '$1/Turno'],
+  [/^(\d+)\/Round$/i, '$1/Rodada'],
+  [/^(\d+)\/(Short|Long) Rest$/i, (_, n, r) => `${n}/Descanso ${/short/i.test(r) ? 'Curto' : 'Longo'}`],
+  [/^Costs? (\d+(?:[–-]\d+)?) Actions?$/i, (_, n) => `Custa ${n} ${n === '1' ? 'Ação' : 'Ações'}`],
+  [/^(\d+) Actions$/i, '$1 Ações'],
+  [/^(\d)(?:st|nd|rd|th)-Level Spell$/i, 'Magia de $1º Círculo'],
+  [/^Requires a Spell Slot$/i, 'requer espaço de magia'],
+  [/^Mythic Trait$/i, 'Traço Mítico'],
+  [/^Requires (.+)$/i, 'requer $1'],
+  [/^(.+?) (?:Form )?Only$/i, 'Somente $1'],
+  [/^(.+?) Form$/i, 'Forma $1'],
+];
+
+// Formas dos qualificadores ("Wolf or Hybrid Form Only" → "Somente Forma de Lobo ou Híbrida").
+const FORM_WORDS: Record<string, string> = {
+  Hybrid: 'Híbrida',
+  Humanoid: 'Humanoide',
+  Human: 'Humana',
+  True: 'Verdadeira',
+  Beast: 'Bestial',
+  Object: 'Objeto',
+};
+
+function qualifier(part: string, one: (s: string) => string | undefined): string | undefined {
+  for (const [re, to] of QUALIFIERS) {
+    const m = re.exec(part);
+    if (!m) continue;
+    const out = typeof to === 'string' ? part.replace(re, to) : to(...m);
+    // "Somente $1": a forma vira português ("Wolf or Hybrid" → "Lobo ou Híbrida").
+    if (/^Somente |^Forma |^requer |^recarrega depois/.test(out) && m[1]) {
+      const words = m[1]
+        .split(/( or | and |, )/)
+        .map((w, i) =>
+          i % 2 ? (w === ' or ' ? ' ou ' : w === ' and ' ? ' e ' : w) : (FORM_WORDS[w] ?? one(w) ?? w),
+        )
+        .join('');
+      const form = /Form/i.test(part) && !/^Forma /.test(out) ? `Forma de ${words}` : words;
+      return out.replace(m[1], form);
+    }
+    return out;
+  }
+  return undefined;
+}
+
+// Partes que se traduzem por padrão: "Goblin 2", "Longsword +1", "+1 Longsword",
+// "Rage (Barbarian)", "Bite (Recharge 5–6)", "Channel Divinity: Turn Undead", "Bag of Tricks, Gray".
 function byPattern(name: string, one: (s: string) => string | undefined): string | undefined {
+  const any = (s: string) => one(s) ?? byPattern(s, one);
   let m = /^(.+?) (\d+)$/.exec(name);
   if (m) {
-    const base = one(m[1]);
+    const base = any(m[1]);
     return base && `${base} ${m[2]}`;
   }
   m = /^(.+?) ([+-]\d)$/.exec(name);
   if (m) {
-    const base = one(m[1]);
+    const base = any(m[1]);
     return base && `${base} ${m[2]}`;
   }
-  m = /^(.+?) \((.+)\)$/.exec(name);
+  m = /^([+-]\d) (.+)$/.exec(name);
   if (m) {
-    const base = one(m[1]);
-    const inner = m[2]
-      .split(/(, | or | ou )/)
-      .map((p, i) => (i % 2 ? (p === ' or ' ? ' ou ' : p) : (one(p) ?? p)))
-      .join('');
+    const base = any(m[2]);
+    return base && `${base} ${m[1]}`;
+  }
+  m = /^(.+) \(([^()]+)\)$/.exec(name);
+  if (m) {
+    const base = any(m[1]);
+    const inner =
+      one(m[2]) ??
+      qualifier(m[2], one) ??
+      m[2]
+        .split(/(, | or | ou |; )/)
+        .map((p, i) => (i % 2 ? (p === ' or ' ? ' ou ' : p) : (one(p) ?? qualifier(p, one) ?? p)))
+        .join('');
     return base ? `${base} (${inner})` : undefined;
   }
   m = /^([^:]+): (.+)$/.exec(name);
   if (m) {
-    const a = one(m[1]);
-    const b = one(m[2]);
+    const a = any(m[1]);
+    const b = any(m[2]);
     return a || b ? `${a ?? m[1]}: ${b ?? m[2]}` : undefined;
+  }
+  m = /^([^,]+), (.+)$/.exec(name);
+  if (m) {
+    const a = any(m[1]);
+    const b = any(m[2]);
+    return a ? `${a}, ${b ?? m[2]}` : undefined;
   }
   return undefined;
 }

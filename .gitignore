@@ -4,4 +4,5 @@ dist
 *.db-*
 .env
 data/5etools/
+data/traducoes-faltando/
 .vercel
