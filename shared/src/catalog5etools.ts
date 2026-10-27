@@ -71,11 +71,16 @@ export interface WeaponStats {
   mastery: string;
   properties: string[];
   category: string; // simple, martial
+  versatile?: string; // dano com duas mãos
+  bonus?: number; // arma mágica +1...
 }
 
 export interface ArmorStats {
   kind: 'light' | 'medium' | 'heavy' | 'shield';
   ac: number;
+  strength?: number;
+  stealth?: boolean;
+  bonus?: number; // armadura mágica +1...
 }
 
 export interface ItemStats {
@@ -265,6 +270,11 @@ export interface CatalogSpell extends CatalogOrigin {
   ritual: boolean;
   classes: string[]; // "Wizard|XPHB"
   text: string;
+  attack?: 'melee' | 'ranged';
+  save?: Ability;
+  damage?: string;
+  damageType?: string;
+  upcast?: string;
 }
 
 export interface CatalogItem extends CatalogOrigin, ItemStats {
@@ -872,6 +882,8 @@ function itemStats(x: Json): ItemStats {
       properties: props.map((p) => PROPERTIES[p] ?? p),
       category: x.weaponCategory ?? '',
     };
+    if (x.dmg2) out.weapon.versatile = x.dmg2;
+    if (parseInt(x.bonusWeapon, 10) > 0) out.weapon.bonus = parseInt(x.bonusWeapon, 10);
     notes.push(
       [`${x.dmg1} ${out.weapon.damageType}`.trim(), ...out.weapon.properties.map((p) => (p === 'Versátil' && x.dmg2 ? `Versátil (${x.dmg2})` : p)), x.range ? `alcance ${x.range}` : '']
         .filter(Boolean)
@@ -880,6 +892,9 @@ function itemStats(x: Json): ItemStats {
   }
   if (ARMOR_KIND[code] && x.ac) {
     out.armor = { kind: ARMOR_KIND[code], ac: Number(x.ac) };
+    if (Number(x.strength) > 0) out.armor.strength = Number(x.strength);
+    if (x.stealth) out.armor.stealth = true;
+    if (parseInt(x.bonusAc, 10) > 0) out.armor.bonus = parseInt(x.bonusAc, 10);
     notes.push(
       code === 'S'
         ? `CA +${x.ac}`
@@ -1570,6 +1585,38 @@ function durationText(list: Json): { text: string; concentration: boolean } {
   return { text, concentration };
 }
 
+const SAVE_ABILITY: Record<string, Ability> = {
+  strength: 'str',
+  dexterity: 'dex',
+  constitution: 'con',
+  intelligence: 'int',
+  wisdom: 'wis',
+  charisma: 'cha',
+};
+const DAMAGE_TYPE: Record<string, string> = Object.fromEntries(
+  Object.entries({ A: 'acid', B: 'bludgeoning', C: 'cold', F: 'fire', O: 'force', L: 'lightning', N: 'necrotic', P: 'piercing', I: 'poison', Y: 'psychic', R: 'radiant', S: 'slashing', T: 'thunder' }).map(
+    ([k, en]) => [en, DAMAGE[k]],
+  ),
+);
+
+// Ataque, salvaguarda e dano da magia, pelos campos do 5etools e pelas tags {@damage}/{@scaledamage}.
+function spellCombatFields(s: Json): Pick<CatalogSpell, 'attack' | 'save' | 'damage' | 'damageType' | 'upcast'> {
+  const out: Pick<CatalogSpell, 'attack' | 'save' | 'damage' | 'damageType' | 'upcast'> = {};
+  const atk = asArray(s.spellAttack)[0];
+  if (atk === 'M') out.attack = 'melee';
+  else if (atk === 'R') out.attack = 'ranged';
+  const save = SAVE_ABILITY[lc(asArray(s.savingThrow)[0])];
+  if (save) out.save = save;
+  const type = DAMAGE_TYPE[lc(asArray(s.damageInflict)[0])];
+  if (type) out.damageType = type;
+  const scaling = asArray(s.scalingLevelDice)[0]?.scaling;
+  const dice = scaling?.['1'] ?? /\{@damage ([^}|]+)/.exec(JSON.stringify(s.entries ?? ''))?.[1];
+  if (dice && /^[\dd+\s-]+$/.test(dice)) out.damage = dice.replace(/\s/g, '').slice(0, 40);
+  const up = /\{@scaledamage [^|}]+\|[^|}]+\|([^|}]+)/.exec(JSON.stringify(s.entriesHigherLevel ?? ''))?.[1];
+  if (up && /^\d+d\d+$/.test(up.trim())) out.upcast = up.trim();
+  return out;
+}
+
 export interface SpellCatalogFiles {
   spellFiles: Json[];
   sources: Json; // spells/sources.json: listas de classe por magia
@@ -1600,6 +1647,7 @@ export function buildSpellCatalog(f: SpellCatalogFiles): CatalogSpell[] {
         ritual: !!s.meta?.ritual,
         classes,
         text: clip([text(s.entries), text(s.entriesHigherLevel)].filter(Boolean).join('\n\n'), 11000),
+        ...spellCombatFields(s),
       };
     })
     .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));

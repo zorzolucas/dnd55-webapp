@@ -46,7 +46,7 @@ describe('ficha', () => {
     const d = deriveStats(wizPal());
     expect(d.level).toBe(4);
     expect(d.proficiencyBonus).toBe(2);
-    expect(d.saves.int).toEqual({ proficient: true, bonus: 5 });
+    expect(d.saves.int).toEqual({ proficient: true, bonus: 5, disadvantage: false });
     expect(d.saves.cha.proficient).toBe(false);
     expect(classLabel(wizPal())).toBe('Mago 3 / Paladino 1');
   });
@@ -85,7 +85,7 @@ describe('ficha', () => {
         damage: '1d4',
       }),
     ];
-    expect(deriveStats(c).attacks[0]).toEqual({ id: 'a', toHit: 4, damage: '1d4+2' });
+    expect(deriveStats(c).attacks[0]).toMatchObject({ id: 'a', toHit: 4, damage: '1d4+2', crit: '2d4+2', equipped: true, disadvantage: [] });
   });
 });
 

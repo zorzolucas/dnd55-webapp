@@ -1,0 +1,235 @@
+import { describe, expect, it } from 'vitest';
+import { newCharacterSheet, type CharacterSheet, type InventoryItem, type Spell } from './character';
+import {
+  addDice,
+  armorEffects,
+  critFormula,
+  equipItem,
+  lookupArmor,
+  lookupWeapon,
+  spellCombat,
+  spellDamage,
+  weaponProficient,
+} from './equipment';
+import { deriveStats } from './rules';
+import { buildSpellCatalog } from './catalog5etools';
+
+const item = (name: string, p: Partial<InventoryItem> = {}): InventoryItem => ({
+  id: name,
+  name,
+  quantity: 1,
+  weight: 0,
+  equipped: false,
+  attuned: false,
+  notes: '',
+  ...p,
+});
+
+function hero(p: Partial<CharacterSheet> = {}): CharacterSheet {
+  const s = newCharacterSheet('Bruna', 'fighter');
+  s.abilities = { str: 16, dex: 14, con: 14, int: 10, wis: 12, cha: 8 };
+  s.armorTraining = { light: true, medium: true, heavy: true, shields: true };
+  return { ...s, ...p };
+}
+
+describe('tabela de equipamento', () => {
+  it('reconhece armaduras e armas pelo nome em inglês ou português, com bônus mágico', () => {
+    expect(lookupArmor('Chain Mail')).toEqual({ kind: 'heavy', ac: 16, strength: 13, stealth: true });
+    expect(lookupArmor('Studded Leather Armor')).toEqual({ kind: 'light', ac: 12 });
+    expect(lookupArmor('Cota de Malha +1')).toMatchObject({ kind: 'heavy', ac: 16, bonus: 1 });
+    expect(lookupArmor('Escudo')).toEqual({ kind: 'shield', ac: 2 });
+    expect(lookupWeapon('Espada Longa')).toMatchObject({ damage: '1d8', versatile: '1d10', category: 'martial', mastery: 'Sap' });
+    expect(lookupWeapon('Trident', '2014')).toMatchObject({ damage: '1d6', versatile: '1d8', mastery: '' });
+    expect(lookupWeapon('Longbow')).toMatchObject({ ranged: true, properties: ['Munição', 'Pesada', 'Duas Mãos'] });
+    expect(lookupArmor('Corda de cânhamo')).toBeUndefined();
+  });
+
+  it('proficiência em armas pelo texto da ficha', () => {
+    const rapier = lookupWeapon('Rapier')!;
+    const greatsword = lookupWeapon('Greatsword')!;
+    const dagger = lookupWeapon('Dagger')!;
+    expect(weaponProficient({ weaponProficiencies: 'Armas simples e marciais' }, 'Greatsword', greatsword)).toBe(true);
+    expect(weaponProficient({ weaponProficiencies: 'Simple weapons' }, 'Greatsword', greatsword)).toBe(false);
+    const rogue = { weaponProficiencies: 'Simple weapons, Martial weapons that have the Finesse or Light property' };
+    expect(weaponProficient(rogue, 'Rapier', rapier)).toBe(true);
+    expect(weaponProficient(rogue, 'Greatsword', greatsword)).toBe(false);
+    expect(weaponProficient({ weaponProficiencies: 'Adagas, dardos, fundas' }, 'Dagger', dagger)).toBe(true);
+    expect(weaponProficient({ weaponProficiencies: 'Adagas, dardos, fundas' }, 'Mace', lookupWeapon('Mace')!)).toBe(false);
+  });
+});
+
+describe('CA pelo equipamento', () => {
+  it('leve soma DES, média até +2, pesada nada; escudo +2 e estilo Defesa +1', () => {
+    expect(armorEffects(hero({ inventory: [item('Leather', { equipped: true })] })).armorClass).toBe(13);
+    expect(armorEffects(hero({ abilities: { ...hero().abilities, dex: 18 }, inventory: [item('Breastplate', { equipped: true })] })).armorClass).toBe(16);
+    const plate = hero({ inventory: [item('Plate', { equipped: true }), item('Shield', { equipped: true })] });
+    expect(armorEffects(plate).armorClass).toBe(20);
+    plate.features = [{ id: 'f', name: 'Defense', source: 'Fighting Style', description: '' }];
+    expect(armorEffects(plate).armorClass).toBe(21);
+    plate.acBonus = 1; // Anel de Proteção
+    expect(armorEffects(plate).armorClass).toBe(22);
+  });
+
+  it('itens guardados não contam; sem armadura vale a Defesa sem Armadura de Bárbaro e Monge', () => {
+    expect(armorEffects(hero({ inventory: [item('Plate')] })).armorClass).toBe(12);
+    const barb = hero({ classes: [{ classId: 'barbarian', subclass: '', level: 1 }] });
+    expect(armorEffects(barb)).toMatchObject({ armorClass: 14, base: 'barbarian' });
+    const monk = hero({ classes: [{ classId: 'monk', subclass: '', level: 1 }] });
+    expect(armorEffects(monk)).toMatchObject({ armorClass: 13, base: 'monk' });
+    // Monge com escudo perde a Defesa sem Armadura.
+    expect(armorEffects({ ...monk, inventory: [item('Shield', { equipped: true })] }).armorClass).toBe(14);
+  });
+
+  it('armadura sem treinamento: desvantagem em FOR/DES e sem magia, nas duas edições', () => {
+    const wizard = hero({ armorTraining: { light: false, medium: false, heavy: false, shields: false } });
+    wizard.inventory = [item('Chain Mail', { equipped: true })];
+    for (const edition of ['55', '2014'] as const) {
+      const d = deriveStats({ ...wizard, edition });
+      expect(d.armor).toMatchObject({ disadvantageStrDex: true, noSpellcasting: true, untrained: ['heavy'] });
+      expect(d.saves.dex.disadvantage).toBe(true);
+      expect(d.saves.wis.disadvantage).toBe(false);
+      expect(d.skills.athletics.disadvantage).toBe(true);
+      expect(d.checkDisadvantage.str).toBe(true);
+      expect(d.skills.perception.disadvantage).toBe(false);
+    }
+  });
+
+  it('escudo sem treinamento: 5.5 só perde a CA; 2014 dá desvantagem', () => {
+    const s = hero({ armorTraining: { light: true, medium: true, heavy: true, shields: false } });
+    s.inventory = [item('Shield', { equipped: true })];
+    expect(armorEffects(s)).toMatchObject({ armorClass: 12, shieldIgnored: true, disadvantageStrDex: false });
+    expect(armorEffects({ ...s, edition: '2014' })).toMatchObject({ armorClass: 14, shieldIgnored: false, disadvantageStrDex: true });
+  });
+
+  it('Furtividade com desvantagem e −10 pés sem a FOR da armadura pesada (anão 2014 não perde)', () => {
+    const weak = hero({ abilities: { ...hero().abilities, str: 12 }, inventory: [item('Chain Mail', { equipped: true })] });
+    const d = deriveStats(weak);
+    expect(d.skills.stealth.disadvantage).toBe(true);
+    expect(d.armor.strengthRequired).toBe(13);
+    expect(d.speed).toBe(20);
+    expect(deriveStats({ ...weak, edition: '2014', species: 'Anão' }).speed).toBe(30);
+    expect(deriveStats({ ...weak, abilities: { ...weak.abilities, str: 13 } }).speed).toBe(30);
+  });
+
+  it('CA manual continua valendo até o jogador equipar uma armadura', () => {
+    const s = hero({ acMode: 'manual', armorClass: 15, inventory: [item('Scale Mail')] });
+    expect(deriveStats(s).armorClass).toBe(15);
+    const worn = equipItem(s, 'Scale Mail', true);
+    expect(worn.acMode).toBe('auto');
+    expect(worn.armorClass).toBe(16);
+    expect(deriveStats(worn).armorClass).toBe(16);
+  });
+});
+
+describe('equipar', () => {
+  it('só uma armadura e um escudo por vez', () => {
+    let s = hero({ inventory: [item('Leather', { equipped: true }), item('Shield', { equipped: true }), item('Half Plate')] });
+    s = equipItem(s, 'Half Plate', true);
+    expect(s.inventory.map((x) => [x.name, x.equipped])).toEqual([
+      ['Leather', false],
+      ['Shield', true],
+      ['Half Plate', true],
+    ]);
+    expect(s.armorClass).toBe(19);
+  });
+
+  it('arma equipada vira ataque ligado ao item; guardada, o ataque fica marcado', () => {
+    let s = hero({ weaponProficiencies: 'Armas simples e marciais', weaponMasteries: ['Longsword'] });
+    s.inventory = [item('Longsword')];
+    s = equipItem(s, 'Longsword', true);
+    expect(s.attacks).toMatchObject([{ itemId: 'Longsword', ability: 'str', proficient: true, damage: '1d8', mastery: 'Sap' }]);
+    expect(deriveStats(s).attacks[0]).toMatchObject({ toHit: 5, damage: '1d8+3', versatile: '1d10+3', crit: '2d8+3', equipped: true });
+    s = equipItem(s, 'Longsword', false);
+    expect(s.attacks).toHaveLength(1);
+    expect(deriveStats(s).attacks[0].equipped).toBe(false);
+    // Equipar de novo não duplica.
+    expect(equipItem(s, 'Longsword', true).attacks).toHaveLength(1);
+  });
+
+  it('arma Pesada com FOR baixa dá desvantagem na 5.5', () => {
+    let s = hero({ abilities: { ...hero().abilities, str: 10 }, inventory: [item('Greatsword')] });
+    s = equipItem(s, 'Greatsword', true);
+    expect(deriveStats(s).attacks[0].disadvantage).toEqual(['arma Pesada']);
+    expect(deriveStats({ ...s, edition: '2014' }).attacks[0].disadvantage).toEqual([]);
+  });
+});
+
+describe('dados de dano', () => {
+  it('crítico dobra só os dados; dados a mais somam ao mesmo tipo', () => {
+    expect(critFormula('1d8+3')).toBe('2d8+3');
+    expect(critFormula('2d6+1d4+2')).toBe('4d6+2d4+2');
+    expect(addDice('8d6', '1d6', 2)).toBe('10d6');
+    expect(addDice('3d8', '1d6', 1)).toBe('3d8+1d6');
+    expect(addDice('3d8', '1d8', 0)).toBe('3d8');
+  });
+});
+
+describe('magias de ataque', () => {
+  const spell = (p: Partial<Spell>): Spell => ({ id: 's', name: 'X', level: 0, prepared: true, notes: '', ...p });
+
+  it('lê ataque, salvaguarda, dano e círculo maior do texto (fichas antigas)', () => {
+    const fireBolt = spell({
+      name: 'Fire Bolt',
+      description: 'You hurl a mote of fire. Make a ranged spell attack against the target. On a hit, the target takes 1d10 Fire damage.',
+    });
+    expect(spellCombat(fireBolt)).toEqual({ attack: 'ranged', damage: '1d10', damageType: 'Fogo' });
+    expect(spellDamage(fireBolt, spellCombat(fireBolt), 5)).toBe('2d10');
+    expect(spellDamage(fireBolt, spellCombat(fireBolt), 17)).toBe('4d10');
+
+    const fireball = spell({
+      name: 'Fireball',
+      level: 3,
+      description:
+        'Each creature in a 20-foot-radius Sphere makes a Dexterity saving throw, taking 8d6 Fire damage on a failed save.\n\nUsing a Higher-Level Spell Slot. The damage increases by 1d6 for each spell slot level above 3.',
+    });
+    const c = spellCombat(fireball);
+    expect(c).toEqual({ save: 'dex', damage: '8d6', damageType: 'Fogo', upcast: '1d6' });
+    expect(spellDamage(fireball, c, 5, 5)).toBe('10d6');
+
+    expect(spellCombat(spell({ name: 'Shield', level: 1, description: 'An imperceptible barrier of magical force protects you.' }))).toEqual({});
+  });
+
+  it('campos gravados pelo catálogo valem mais que o texto', () => {
+    expect(spellCombat(spell({ save: 'wis', damage: '1d8', damageType: 'Necrótico', description: '' }))).toEqual({
+      save: 'wis',
+      damage: '1d8',
+      damageType: 'Necrótico',
+    });
+  });
+
+  it('o catálogo do 5etools grava ataque, salvaguarda e dano', () => {
+    const [fireBolt, fireball] = buildSpellCatalog({
+      spellFiles: [
+        {
+          spell: [
+            {
+              name: 'Fire Bolt',
+              source: 'XPHB',
+              level: 0,
+              school: 'V',
+              entries: ['Make a ranged spell attack. On a hit, the target takes {@damage 1d10} Fire damage.'],
+              spellAttack: ['R'],
+              damageInflict: ['fire'],
+              scalingLevelDice: { label: 'Fire damage', scaling: { '1': '1d10', '5': '2d10', '11': '3d10', '17': '4d10' } },
+            },
+            {
+              name: 'Fireball',
+              source: 'XPHB',
+              level: 3,
+              school: 'V',
+              entries: ['Each creature makes a Dexterity saving throw, taking {@damage 8d6} Fire damage.'],
+              entriesHigherLevel: [{ type: 'entries', name: 'Using a Higher-Level Spell Slot', entries: ['The damage increases by {@scaledamage 8d6|3-9|1d6}.'] }],
+              savingThrow: ['dexterity'],
+              damageInflict: ['fire'],
+            },
+          ],
+        },
+      ],
+      sources: {},
+      books: {},
+      adventures: {},
+    });
+    expect(fireBolt).toMatchObject({ attack: 'ranged', damage: '1d10', damageType: 'Fogo' });
+    expect(fireball).toMatchObject({ save: 'dex', damage: '8d6', damageType: 'Fogo', upcast: '1d6' });
+  });
+});
