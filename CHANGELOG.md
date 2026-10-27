@@ -10,6 +10,15 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ## [Não lançado]
 
+### Corrigido
+
+- Ficha 5e (2014): as **subclasses do PHB 2014** que ganharam versão no PHB 2024 (Colégio
+  do Conhecimento, Domínio da Vida, Campeão, Escola de Evocação…) e as do Xanathar/Tasha
+  reimpressas nele voltam a aparecer. As proficiências seguem o PHB 2014: Especialização do
+  Bardo nos níveis 3 e 10, idiomas do Inimigo Favorito, perícias e idiomas do Domínio do
+  Conhecimento e da Natureza, ferramentas do Mestre de Batalha e do Assassino, e textos com
+  "raça" no lugar de "espécie".
+
 ## 2026-10-27
 
 ### Adicionado

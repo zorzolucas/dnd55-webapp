@@ -345,9 +345,13 @@ export function isPre55(x: { source?: string; edition?: string }, published: Pub
 export const editionOf = (x: { source?: string; edition?: string }, published: Published = {}): Edition =>
   isPre55(x, published) ? '2014' : '55';
 
-// reprintedAs: ["Aasimar|MPMM", { uid: "Aasimar|XPHB" }]
+// reprintedAs: ["Aasimar|MPMM", { uid: "Aasimar|XPHB" }]; subclasse tem 4 pedaços
+// (nome curto|classe|livro da classe|livro): "Lore|Bard|XPHB|XPHB".
 const reprintSources = (x: Json) =>
-  asArray(x?.reprintedAs).map((r: Json) => String((typeof r === 'string' ? r : r?.uid) ?? '').split('|')[1] ?? '');
+  asArray(x?.reprintedAs).map((r: Json) => {
+    const parts = String((typeof r === 'string' ? r : r?.uid) ?? '').split('|');
+    return (parts.length >= 4 ? parts[3] : parts[1]) ?? '';
+  });
 
 function origin(x: Json, published: Published): CatalogOrigin {
   const legacy = isPre55(x, published);

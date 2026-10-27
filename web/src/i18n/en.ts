@@ -502,10 +502,13 @@ export const EN: Record<string, string> = {
     'The background lists three abilities; no score can exceed 20.',
   'Salvaguardas de {name}: {saves} (automáticas). Tudo nesta etapa vem da classe, espécie, antecedente e talentos: cada área tem seu limite e o que já veio de uma área fica travado nas outras.':
     '{name} saving throws: {saves} (automatic). Everything in this step comes from class, species, background and feats: each area has its own limit, and what one area already gives is locked in the others.',
+  'Salvaguardas de {name}: {saves} (automáticas). Tudo nesta etapa vem da classe, raça, antecedente e talentos: cada área tem seu limite e o que já veio de uma área fica travado nas outras.':
+    '{name} saving throws: {saves} (automatic). Everything in this step comes from class, race, background and feats: each area has its own limit, and what one area already gives is locked in the others.',
   'Customização completa (regra opcional do mestre): mesmo total de perícias, ferramentas e idiomas, escolhidos livremente, e armas, armaduras e talento editáveis':
     'Full customization (optional DM rule): the same total of skills, tools and languages, chosen freely, plus editable weapons, armor and feat',
   'Escolha classe, espécie e antecedente para ver as perícias.':
     'Choose class, species and background to see the skills.',
+  'Escolha classe, raça e antecedente para ver as perícias.': 'Choose class, race and background to see the skills.',
   'Repetida: escolha outra': 'Repeated: choose another',
   'Duas fontes deram a mesma proficiência; escolha outra livremente.':
     'Two sources gave the same proficiency; choose another freely.',

@@ -247,6 +247,21 @@ describe('catálogo de criação do 5etools', () => {
     expect(novo.traits).toEqual([{ name: 'Keen Senses', text: 'You notice things.' }]);
   });
 
+  it('2014: subclasse do PHB reimpressa no PHB 2024 continua na mesa 2014', () => {
+    const phbFighter = {
+      class: [{ ...fighterFile.class[0], source: 'PHB', edition: 'classic', classFeatures: [], reprintedAs: ['Fighter|XPHB'] }],
+      subclass: [
+        // uid de subclasse: nome curto|classe|livro da classe|livro.
+        { name: 'Champion', shortName: 'Champion', source: 'PHB', className: 'Fighter', classSource: 'PHB', reprintedAs: ['Champion|Fighter|XPHB|XPHB'] },
+      ],
+    };
+    const c = buildCharacterCatalog({ ...files, classFiles: [phbFighter] }).catalog.classes.find((x) => x.source === 'PHB')!;
+    const champion = c.subclasses.find((s) => s.name === 'Champion')!;
+    expect(champion).toMatchObject({ legacy: true, superseded: true, supersededLegacy: false });
+    expect(contentVisible(champion, '2014')).toBe(true);
+    expect(contentVisible(champion, 'compat')).toBe(false);
+  });
+
   it('antecedente 2024 com atributos, talento e perícias', () => {
     expect(catalog.backgrounds[0]).toMatchObject({
       abilities: ['con', 'int', 'wis'],

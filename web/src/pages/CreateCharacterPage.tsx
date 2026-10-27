@@ -23,6 +23,7 @@ import {
   ALL_LANGUAGE_KEYS,
   BACKGROUND_ORIGIN,
   CLASS_FEATURE_GRANTS,
+  CLASS_FEATURE_GRANTS_2014,
   CLASS_TOOL_GRANTS,
   CLASS_TRAINING,
   ORIGIN_LANGUAGES,
@@ -675,7 +676,7 @@ export function CreateCharacterPage() {
       : [];
   for (const k of featureClasses) {
     const name = term(CLASSES[k.classId].name);
-    [...(CLASS_FEATURE_GRANTS[k.classId] ?? []), ...((k.sub && SUBCLASS_FEATURE_GRANTS[k.sub]) || [])]
+    [...((is2014 ? CLASS_FEATURE_GRANTS_2014 : CLASS_FEATURE_GRANTS)[k.classId] ?? []), ...((k.sub && SUBCLASS_FEATURE_GRANTS[k.sub]) || [])]
       .filter((f) => f.level <= k.level)
       .forEach((f, i) => {
         const id = `feature:${k.classId}:${i}`;
@@ -1140,7 +1141,7 @@ export function CreateCharacterPage() {
                 </label>
               </div>
               <span className="field-label">{t('Tendência')}</span>{' '}
-              <span className="muted small">{t('No PHB 2024 o alinhamento é opcional.')}</span>
+              {!is2014 && <span className="muted small">{t('No PHB 2024 o alinhamento é opcional.')}</span>}
               <div className="pills" style={{ marginTop: 8 }}>
                 {ALIGNMENTS.map((a) => (
                   <button
@@ -1782,7 +1783,9 @@ export function CreateCharacterPage() {
                 icon="🎯"
                 title={t('Perícias')}
                 hint={t(
-                  'Salvaguardas de {name}: {saves} (automáticas). Tudo nesta etapa vem da classe, espécie, antecedente e talentos: cada área tem seu limite e o que já veio de uma área fica travado nas outras.',
+                  is2014
+                    ? 'Salvaguardas de {name}: {saves} (automáticas). Tudo nesta etapa vem da classe, raça, antecedente e talentos: cada área tem seu limite e o que já veio de uma área fica travado nas outras.'
+                    : 'Salvaguardas de {name}: {saves} (automáticas). Tudo nesta etapa vem da classe, espécie, antecedente e talentos: cada área tem seu limite e o que já veio de uma área fica travado nas outras.',
                   {
                     name: term(classInfo.name),
                     saves: classInfo.saves.map((a) => t(ABILITY_NAMES[a])).join(` ${t('e')} `),
@@ -1807,7 +1810,7 @@ export function CreateCharacterPage() {
                 )}
               </label>
               {!profSources.length && (
-                <p className="muted small">{t('Escolha classe, espécie e antecedente para ver as perícias.')}</p>
+                <p className="muted small">{is2014 ? t('Escolha classe, raça e antecedente para ver as perícias.') : t('Escolha classe, espécie e antecedente para ver as perícias.')}</p>
               )}
               {customAll
                 ? KIND_SECTIONS.map(([kind, icon, title]) => {
