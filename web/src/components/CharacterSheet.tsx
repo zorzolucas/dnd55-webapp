@@ -159,6 +159,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
         <div className="stat-tile">
           <span className="i">⚡</span>
           <RollButton
+            kind="initiative"
             label={t('Iniciativa')}
             bonus={d.initiative}
             className="v"
@@ -202,6 +203,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                     <li key={atk.id}>
                       <span className="quick-name">{name}</span>
                       <RollButton
+                        kind="attack"
                         label={t('Ataque: {name}', { name })}
                         bonus={derived.toHit}
                         className="strong"
@@ -230,6 +232,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                       </span>
                       {combat.attack && castable ? (
                         <RollButton
+                          kind="attack"
                           label={t('Ataque: {name}', { name })}
                           bonus={d.spellAttack!}
                           className="strong"
@@ -262,6 +265,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                     <span key={a} className={`quick-chip ${d.saves[a].proficient ? 'prof' : ''}`}>
                       {t(ABILITY_ABBR[a])}
                       <RollButton
+                        kind="save"
                         label={t('Salvaguarda de {ability}', { ability: t(ABILITY_NAMES[a]) })}
                         bonus={d.saves[a].bonus}
                         disadvantage={d.saves[a].disadvantage ? armorReason : undefined}
@@ -283,6 +287,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                         {term(SKILLS[s].name)}
                         {d.skills[s].level === 'expertise' && <span title={t('Especialização')}>◆</span>}
                         <RollButton
+                          kind="skill"
                           label={term(SKILLS[s].name)}
                           bonus={d.skills[s].bonus}
                           disadvantage={skillDisadvantage(s)}
@@ -301,6 +306,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                     <span className="quick-chip">
                       {t('Ataque de magia')}
                       <RollButton
+                        kind="attack"
                         label={t('Ataque de magia')}
                         bonus={d.spellAttack!}
                         disadvantage={d.armor.noSpellcasting ? armorReason : undefined}
@@ -323,6 +329,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                       <div className="ability-values">
                         <span className="ability-mod">
                           <RollButton
+                            kind="check"
                             label={t('Teste de {ability}', { ability: t(ABILITY_NAMES[a]) })}
                             bonus={d.modifiers[a] + d.d20Penalty}
                             className="mod"
@@ -346,6 +353,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                           {d.saves[a].proficient ? '●' : '○'}
                         </span>
                         <RollButton
+                          kind="save"
                           label={t('Salvaguarda de {ability}', { ability: t(ABILITY_NAMES[a]) })}
                           bonus={d.saves[a].bonus}
                           className="bonus"
@@ -376,6 +384,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                           {PROF_MARK[lvl]}
                         </button>
                         <RollButton
+                          kind="skill"
                           label={term(SKILLS[s].name)}
                           bonus={d.skills[s].bonus}
                           className="bonus"
@@ -694,6 +703,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                       <td className="narrow">{num(atk.bonus, (n) => upd({ bonus: n }))}</td>
                       <td>
                         <RollButton
+                          kind="attack"
                           label={t('Ataque: {name}', { name: term(atk.name, 'item') || t('arma') })}
                           bonus={derived.toHit}
                           className="strong"
@@ -807,6 +817,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                         <td>
                           {combat.attack && castable && (
                             <RollButton
+                              kind="attack"
                               label={t('Ataque: {name}', { name })}
                               bonus={d.spellAttack!}
                               className="strong"
@@ -869,6 +880,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                   <Tile label={t('CD de magia')} value={d.spellSaveDc} />
                   <div className="stat-tile">
                     <RollButton
+                      kind="attack"
                       label={t('Ataque de magia')}
                       bonus={d.spellAttack!}
                       className="v"
@@ -1269,7 +1281,7 @@ const armorOk = (sheet: Sheet, a: ItemArmor) => sheet.armorTraining[a.kind === '
 function DamageButtons({ name, damage, crit, versatile }: { name: string; damage: string; crit: string; versatile?: string }) {
   return (
     <span className="damage-rolls">
-      <DiceButton label={t('Dano: {name}', { name })} formula={damage} />
+      <DiceButton label={t('Dano: {name}', { name })} formula={damage} kind="damage" />
       {versatile && (
         <DiceButton
           label={t('Dano com duas mãos: {name}', { name })}
@@ -1284,6 +1296,7 @@ function DamageButtons({ name, damage, crit, versatile }: { name: string; damage
           formula={crit}
           className="alt"
           text={t('crít.')}
+          crit
           title={t('Crítico: {formula}', { formula: crit })}
         />
       )}

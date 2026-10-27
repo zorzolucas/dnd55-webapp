@@ -1240,6 +1240,22 @@ export const EN: Record<string, string> = {
   'Próxima rolagem': 'Next roll',
   'Próxima rolagem:': 'Next roll:',
 
+  // ---- Histórico de rolagens ----
+  'Histórico de rolagens': 'Roll history',
+  'Abrir histórico de rolagens': 'Open roll history',
+  '{n} rolagens novas': '{n} new rolls',
+  Minimizar: 'Minimize',
+  Minhas: 'Mine',
+  Mesa: 'Table',
+  'Suas rolagens aparecem aqui.': 'Your rolls show up here.',
+  'As rolagens da mesa aparecem aqui.': 'The table’s rolls show up here.',
+  'só o mestre': 'GM only',
+  'Compartilhar minhas rolagens com a mesa': 'Share my rolls with the table',
+  'Abra a ficha de uma campanha para ver as rolagens da mesa.': 'Open a campaign sheet to see the table’s rolls.',
+  Teste: 'Check',
+  Perícia: 'Skill',
+  Rolagem: 'Roll',
+
   // ---- Resumo rápido da ficha ----
   'Resumo rápido': 'Quick summary',
   'ver ataques e magias': 'see attacks and spells',

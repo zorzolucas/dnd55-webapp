@@ -90,6 +90,7 @@ permissões ficam em tabelas normais.
 | `campaign_characters` | em quais campanhas cada ficha aparece |
 | `monsters` | statblock 5.5e: dono, campanha opcional, origem (`custom` ou `import`), documento JSON, `version` |
 | `encounters` | combate de uma campanha: nome, `status`, documento JSON (rodada, turno, combatentes, registro), `version` |
+| `campaign_rolls` | histórico de rolagens da mesa: quem rolou, `gm_only` e a rolagem em JSON (últimas 200 por campanha) |
 
 ### Permissões
 
@@ -189,6 +190,23 @@ permissões ficam em tabelas normais.
   ambiente; sem invocações e, por padrão, sem PdMs nomeados) ou do bestiário do mestre.
   "Criar combate" importa para o bestiário os monstros do catálogo que ainda não estão
   lá (com o ajuste pré-5.5), cria o encontro na campanha e adiciona os monstros.
+
+### Histórico de rolagens
+
+- Toda rolagem passa pelo `DiceProvider` (`web/src/components/ui.tsx`). `RollButton` (d20)
+  e `DiceButton` (fórmula) dizem o tipo (`RollKind`: ataque, dano, teste, salvaguarda,
+  perícia, iniciativa, PV); `<RollSource>` diz quem rola (ficha ou monstro) e para quais
+  campanhas a rolagem vai, e pode ser aninhado (o combate dá a campanha, o statblock o nome).
+- A rolagem (`rollRecordSchema`, `shared/src/rolls.ts`) guarda os dados separados dos
+  modificadores (`d20.rolls`, `bonus`, `mode`, ou o `detail` da fórmula), e a tela monta
+  "2d20 (14, 7) vantagem +5 = 19" no idioma de quem lê (`rollBreakdown`). O rótulo fica no
+  idioma de quem rolou.
+- `web/src/lib/rollHistory.ts`: as minhas ficam no navegador (`dnd55.rolls`, últimas 100);
+  se a ficha está em campanhas, cada rolagem também vai para `POST
+  /api/campaigns/:id/rolls`. A janela (`RollHistory`) busca `GET
+  /api/campaigns/:id/rolls?since=...` a cada 4 s aberta e 15 s minimizada (para o número
+  de novas). `gm_only`: rolagens do statblock no combate, que só os mestres (e quem rolou)
+  veem. A iniciativa rolada no combate entra só no histórico local (já vai no registro).
 
 ### Concorrência
 

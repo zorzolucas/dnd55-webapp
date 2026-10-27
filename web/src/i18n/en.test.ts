@@ -21,6 +21,7 @@ import {
   HEALTH_LABEL,
   MONSTER_EDITIONS,
   MONSTER_TYPE_NAMES,
+  ROLL_KIND_NAMES,
   SIZE_NAMES,
   difficultyLabel,
 } from '@dnd55/shared';
@@ -83,6 +84,7 @@ const sharedKeys = [
   ...Object.values(EDITION_FILTERS).flatMap((fs) => fs.flatMap(([, label, hint]) => [label, hint])),
   ...Object.values(EDITIONS).flatMap((e) => [e.name, e.short, e.rules]),
   ...EXHAUSTION_2014,
+  ...Object.values(ROLL_KIND_NAMES),
   ...Object.values(DICE_TEXTURES),
   ...Object.values(DICE_MATERIALS),
 ];
