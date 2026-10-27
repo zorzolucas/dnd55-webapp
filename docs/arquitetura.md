@@ -70,8 +70,20 @@ a interface e os nomes de jogo na hora de mostrar; nada do que está gravado mud
   item que o catálogo grava em português.
 - Glossário: termos do app (vocabulário Galápagos), o módulo PT-BR do Foundry VTT
   (`shared/src/glossary/foundry-pt.ts`, só nomes, licença MIT, que segue os livros da
-  Galápagos) e entradas próprias para conteúdo 2024 que ainda não tem edição brasileira
-  (talentos, maestrias, características). As do app têm prioridade.
+  Galápagos) e traduções próprias para o que não tem edição brasileira, nessa ordem de
+  prioridade. As próprias ficam em `shared/src/glossary/proprias-*.ts` (magias, itens,
+  personagem, monstros, statblock), uma por linha no formato `Inglês = Português`; uma
+  linha sem `=` marca um nome próprio, que fica no original de propósito.
+- Qualificadores de nomes de statblock ("(Recharge 5–6)", "(3/Day)", "(Costs 2 Actions)",
+  "(Wolf Form Only)") são traduzidos por padrão em `glossary.ts`, então só o nome-base
+  precisa de entrada.
+- `npm run traducoes` (`scripts/traducoes-faltando.ts`) lista, por categoria, os nomes do
+  catálogo do 5etools (`data/5etools`) que ainda saem em inglês, em
+  `data/traducoes-faltando/*.txt`. Rode depois de atualizar o catálogo.
+- Texto dos statblocks: `statblockTextPt()` (`shared/src/statblockText.ts`) traduz frase a
+  frase as fórmulas do 5etools (ataque, acerto, dano, salvaguardas, conjuração, listas de
+  magias). Uma frase só é trocada se não sobrar nenhuma palavra em inglês; a prosa própria
+  de cada monstro fica no original.
 - Não são traduzidos: descrições longas (texto do 5etools e o que o jogador escreve) e o
   registro do combate fica gravado em português, traduzido na tela por padrão de frase.
 

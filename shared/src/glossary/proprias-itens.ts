@@ -1446,4 +1446,26 @@ Ythryn Mythallar = Mythallar de Ythryn
 Zabou
 Zhentarim Trinket = Bugiganga Zhentarim
 Zulkoon
+# Equipamento como aparece nos statblocks ("studded leather", "plate")
+Studded Leather = Couro Batido
+Plate = Armadura de Placas
+Plate Mail = Armadura de Placas
+Half Plate = Armadura de Placas Parcial
+Splint = Armadura de Cota de Talas
+Splint Mail = Armadura de Cota de Talas
+Leather = Armadura de Couro
+Armor Scraps = Restos de Armadura
+Patchwork Armor = Armadura de Retalhos
+Broken Chainmail = Cota de Malha Quebrada
+Barding Scraps = Restos de Barda
+Damaged Plate = Armadura de Placas Danificada
+Breastplate Barding = Barda de Couraça Peitoral
+Bonecraft Armor = Armadura de Osso
+Piecemeal Armor = Armadura Remendada
+Stone Armor = Armadura de Pedra
+Shell Plate Armor = Armadura de Placas de Carapaça
+Scraps of Hide Armor = Restos de Gibão de Peles
+Puffy Shirt = Camisa Bufante
+Dragon-Scale Dress = Vestido de Escamas de Dragão
+Plate Armor of Bhaal = Armadura de Placas de Bhaal
 `);
