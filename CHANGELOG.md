@@ -9,6 +9,13 @@ Ao abrir um PR, acrescente uma linha em **Não lançado** na seção que fizer s
 
 ## [Não lançado]
 
+### Adicionado
+
+- Rolagens: **histórico de rolagens** numa janela minimizável no canto, com o tipo
+  (ataque, dano, teste, salvaguarda, perícia, iniciativa) e a conta completa (dado +
+  modificadores, vantagem/desvantagem, crítico). Fichas numa campanha compartilham as
+  rolagens com a mesa, e o mestre vê as dos jogadores.
+
 ## 2026-10-27
 
 ### Adicionado

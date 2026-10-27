@@ -62,6 +62,13 @@ Um assistente passo a passo seguindo o Livro do Jogador:
 - **Magias de ataque** com acerto, CD e dano, inclusive truques que escalam por nível e
   magias em círculo maior.
 - **Vantagem e desvantagem** nas rolagens, escolhidas pelo jogador ou impostas pela regra.
+- **Histórico de rolagens** numa janela no canto da tela, que abre e minimiza como uma
+  conversa do antigo MSN. Cada rolagem mostra o tipo (ataque, dano, teste, salvaguarda,
+  perícia, iniciativa), quem rolou e a conta: dado + modificadores = total, com vantagem,
+  desvantagem e crítico. A aba **Minhas** guarda as rolagens deste navegador; numa ficha,
+  campanha ou combate, a aba **Mesa** mostra as rolagens de todos da campanha (o mestre vê
+  as dos jogadores; as dos monstros no combate ficam só para o mestre). Dá para desligar o
+  compartilhamento na própria janela.
 - **Resumo rápido** no topo da ficha: armas e magias de ataque com acerto e dano
   clicáveis, salvaguardas, perícias proficientes e CD de magia.
 - Atributos em cards e perícias num card próprio, em ordem alfabética, com as passivas.
