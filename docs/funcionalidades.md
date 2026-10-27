@@ -8,6 +8,9 @@ Situação em 27/10/2026: tudo abaixo está no `main`.
 ## Conta, campanhas e compartilhamento
 
 - Cadastro e login com e-mail e senha.
+- **Abas Fichas, Campanhas e Bestiário** no topo (no celular, numa barra embaixo, com
+  Novidades). Cada aba volta para a última ficha, campanha ou combate aberto na edição em
+  uso; tocar de novo na aba da seção atual leva à lista.
 - **Campanhas** com código de convite: quem cria é o mestre, os jogadores entram pelo código.
 - O mestre edita as fichas da campanha (PV, condições etc.); os outros jogadores só veem.
 - **Link público** de uma ficha, só leitura e sem login, que o dono pode revogar.

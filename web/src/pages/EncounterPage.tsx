@@ -25,6 +25,7 @@ import { roll3d, type Die } from '../lib/dice3d';
 import { useFollowEdition } from '../lib/edition';
 import { recordRoll, useRollCampaigns } from '../lib/rollHistory';
 import { classLabelText, num, t, term, tk } from '../lib/i18n';
+import { useRememberTab } from '../lib/nav';
 
 const POLL_MS = 3000;
 
@@ -110,6 +111,7 @@ export function EncounterPage() {
   useFollowEdition(dto?.edition);
   useRollCampaigns(dto ? [dto.campaignId] : undefined);
   const [error, setError] = useState('');
+  useRememberTab('campanhas', dto?.edition, !!error && !dto);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const etag = useRef('');
   const busy = useRef(0);

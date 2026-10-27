@@ -6,6 +6,7 @@ import { RollSource } from '../components/ui';
 import { ApiError, api } from '../lib/api';
 import { EditionTag, useFollowEdition } from '../lib/edition';
 import { t, tk } from '../lib/i18n';
+import { useRememberTab } from '../lib/nav';
 
 type SaveState = 'saved' | 'pending' | 'saving' | 'error' | 'conflict';
 const SAVE_LABEL: Record<SaveState, string> = {
@@ -42,6 +43,7 @@ export function CharacterPage() {
 
   useEffect(() => void load(), [load]);
   useFollowEdition(dto?.data.edition);
+  useRememberTab('fichas', dto?.data.edition, !!error && !dto);
 
   // Sem alterações locais, busca atualizações a cada 10 s (mestre e jogador na mesma ficha).
   useEffect(() => {

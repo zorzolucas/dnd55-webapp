@@ -9,6 +9,7 @@ import { EditionTag, useFollowEdition } from '../lib/edition';
 import { CharacterList } from './HomePage';
 import { MonsterList } from './MonstersPage';
 import { t, tk } from '../lib/i18n';
+import { useRememberTab } from '../lib/nav';
 
 const ENCOUNTER_STATUS = {
   preparing: tk('Em preparação'),
@@ -37,6 +38,7 @@ export function CampaignPage() {
   }, [id, campaign?.role]);
 
   useFollowEdition(campaign?.edition);
+  useRememberTab('campanhas', campaign?.edition, !!error && !campaign);
   useRollCampaigns(id ? [id] : undefined);
 
   if (error) return <p className="error center">{error}</p>;

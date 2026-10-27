@@ -16,6 +16,9 @@ Ao abrir um PR, acrescente uma linha em **Não lançado** na seção que fizer s
   modificadores, vantagem/desvantagem, crítico). Fichas numa campanha compartilham as
   rolagens com a mesa, e o mestre vê as dos jogadores.
   ([#20](https://github.com/zorzolucas/dnd55-webapp/pull/20))
+- Navegação: **abas Fichas, Campanhas e Bestiário** no topo (no celular, numa barra fixa
+  embaixo, junto com Novidades). Cada aba volta para a última ficha, campanha ou combate
+  aberto, e um segundo toque leva à lista.
 
 ## 2026-10-27
 
