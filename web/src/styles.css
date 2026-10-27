@@ -758,6 +758,7 @@ button.roll.dice.alt { font-weight: 500; font-size: 0.8rem; color: var(--muted);
 
 /* Principal: resumo rápido, atributos e perícias em cards separados */
 .sheet-left > .card:last-child { margin-bottom: 0; }
+.sheet-left .card h3:first-child { margin-top: 0; }
 .quick-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .quick h3 { margin-top: 0; }
 .quick-attacks { list-style: none; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
