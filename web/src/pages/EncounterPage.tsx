@@ -19,21 +19,22 @@ import {
   type MonsterSummary,
 } from '@dnd55/shared';
 import { MonsterStatblock } from '../components/MonsterStatblock';
-import { Avatar } from '../components/ui';
+import { Avatar, useRecordRoll } from '../components/ui';
 import { api } from '../lib/api';
-import { roll3d, type Die } from '../lib/dice3d';
+import { roll3d } from '../lib/dice3d';
 import { useFollowEdition } from '../lib/edition';
 import { classLabelText, num, t, term, tk } from '../lib/i18n';
 
 const POLL_MS = 3000;
 
-// Os d20 que o servidor rolou, para mostrar em 3D a quem clicou. Só dá para saber o
-// dado de quem a pessoa pode editar (dos outros o bônus não vem).
-function initiativeDice(
+// Quem teve a iniciativa rolada pelo servidor, para mostrar os d20 em 3D e guardar no
+// histórico de quem clicou. Só dá para saber o dado de quem a pessoa pode editar (dos
+// outros o bônus não vem).
+function initiativeRolled(
   action: Extract<EncounterAction, { type: 'rollInitiative' }>,
   before: EncounterDto | null,
   after: EncounterDto,
-): Die[] {
+): CombatantView[] {
   const had = new Map(before?.combatants.map((c) => [c.id, c.initiative]));
   return after.combatants
     .filter(
@@ -44,8 +45,7 @@ function initiativeDice(
           (action.scope === 'monsters' && c.kind !== 'character') ||
           (action.scope === 'missing' && had.get(c.id) == null) ||
           (action.scope === 'ids' && action.ids.includes(c.id))),
-    )
-    .map((c) => ({ sides: 20, value: c.initiative! - c.initiativeBonus }));
+    );
 }
 
 const STATUS_LABEL = { preparing: tk('Em preparação'), active: tk('Em andamento'), ended: tk('Encerrado') } as const;
@@ -113,6 +113,7 @@ export function EncounterPage() {
   const etag = useRef('');
   const busy = useRef(0);
   const last = useRef<EncounterDto | null>(null);
+  const recordRoll = useRecordRoll();
 
   const receive = useCallback((d: EncounterDto) => {
     etag.current = d.etag;
@@ -147,14 +148,29 @@ export function EncounterPage() {
         const before = last.current;
         const after = await api<EncounterDto>('POST', `/encounters/${id}/actions`, action);
         receive(after);
-        if (action.type === 'rollInitiative') void roll3d(initiativeDice(action, before, after));
+        if (action.type === 'rollInitiative') {
+          const rolled = initiativeRolled(action, before, after);
+          void roll3d(rolled.map((c) => ({ sides: 20, value: c.initiative! - c.initiativeBonus }))).then(() => {
+            for (const c of rolled) {
+              const die = c.initiative! - c.initiativeBonus;
+              recordRoll({
+                type: 'initiative',
+                source: nameOf(c.name),
+                label: t('Iniciativa'),
+                d20: { rolls: [die], mode: 'normal', bonus: c.initiativeBonus },
+                total: c.initiative!,
+                outcome: die === 20 ? 'crit' : die === 1 ? 'fumble' : 'normal',
+              });
+            }
+          });
+        }
       } catch (e) {
         setError((e as Error).message);
       } finally {
         busy.current--;
       }
     },
-    [id, receive],
+    [id, receive, recordRoll],
   );
 
   // Quem está na vez fica visível no topo da lista ao avançar o turno.

@@ -25,6 +25,7 @@ import {
   difficultyLabel,
 } from '@dnd55/shared';
 import { DICE_MATERIALS, DICE_TEXTURES } from '../lib/dice3d';
+import { ROLL_TYPES } from '../lib/rollHistory';
 import { EN } from './en';
 
 // Todo texto passado a t()/tk() no código da interface, e as constantes de shared que
@@ -85,6 +86,7 @@ const sharedKeys = [
   ...EXHAUSTION_2014,
   ...Object.values(DICE_TEXTURES),
   ...Object.values(DICE_MATERIALS),
+  ...Object.values(ROLL_TYPES),
 ];
 
 const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();

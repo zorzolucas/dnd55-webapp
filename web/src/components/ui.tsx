@@ -1,7 +1,9 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { formatModifier, rollDice, rolledDice } from '@dnd55/shared';
 import { roll3d } from '../lib/dice3d';
+import { keptDie, loadRolls, MAX_ROLLS, saveRolls, type RollMode, type RollRecord, type RollType } from '../lib/rollHistory';
 import { DiceSettingsDialog } from './DiceSettings';
+import { RollHistoryDialog, RollMath } from './RollHistory';
 import { t } from '../lib/i18n';
 
 export function SectionHead({
@@ -41,31 +43,40 @@ export function Avatar({ name, large = false }: { name: string; large?: boolean 
   return <span className={`avatar ${large ? 'large' : ''}`}>{name.trim()[0]?.toUpperCase() ?? '?'}</span>;
 }
 
-// Rolagens feitas na ficha: só aparecem para quem rolou, nada é salvo. Com os dados
-// 3D ligados, o resultado aparece quando eles param.
-interface Roll {
-  id: number;
-  label: string;
-  total: number;
-  detail: string;
-  kind: 'normal' | 'crit' | 'fumble';
-}
-
+// Rolagens feitas na ficha e nos monstros: aparecem para quem rolou e entram no histórico
+// (salvo só no navegador). Com os dados 3D ligados, o resultado aparece quando eles param.
 // Vantagem/desvantagem: a escolhida no seletor vale para a próxima rolagem de d20 e
 // se soma à que a regra impõe (armadura sem treinamento…); uma de cada se anulam.
-export type RollMode = 'normal' | 'advantage' | 'disadvantage';
+export type { RollMode, RollType };
+
+interface RollOptions {
+  type?: RollType;
+  source?: string; // personagem ou monstro que rolou
+  forced?: RollMode;
+}
 
 interface Dice {
-  d20(label: string, bonus: number, forced?: RollMode): void;
-  formula(label: string, formula: string): void; // dano, PV: "2d6 + 3"
+  d20(label: string, bonus: number, opts?: RollOptions): void;
+  formula(label: string, formula: string, opts?: RollOptions): void; // dano, PV: "2d6 + 3"
+  record(r: Omit<RollRecord, 'id' | 'at'>): void; // rolagem feita fora daqui (iniciativa no servidor)
   settings(): void; // abre a personalização dos dados 3D
+  history(): void; // abre o histórico de rolagens
   mode: RollMode;
   setMode(m: RollMode): void;
 }
 
-const DiceContext = createContext<Dice>({ d20: () => {}, formula: () => {}, settings: () => {}, mode: 'normal', setMode: () => {} });
+const noop = () => {};
+const DiceContext = createContext<Dice>({ d20: noop, formula: noop, record: noop, settings: noop, history: noop, mode: 'normal', setMode: noop });
 export const useRoll = () => useContext(DiceContext).d20;
 export const useRollDice = () => useContext(DiceContext).formula;
+export const useRecordRoll = () => useContext(DiceContext).record;
+export const useRollHistory = () => useContext(DiceContext).history;
+
+// Quem está rolando (nome do personagem ou monstro), para o histórico.
+const RollSourceContext = createContext('');
+export function RollSource({ name, children }: { name: string; children: ReactNode }) {
+  return <RollSourceContext.Provider value={name}>{children}</RollSourceContext.Provider>;
+}
 
 function combine(a: RollMode, b: RollMode): RollMode {
   const adv = a === 'advantage' || b === 'advantage';
@@ -74,60 +85,95 @@ function combine(a: RollMode, b: RollMode): RollMode {
 }
 
 export function DiceProvider({ children }: { children: ReactNode }) {
-  const [rolls, setRolls] = useState<Roll[]>([]);
+  const [toasts, setToasts] = useState<RollRecord[]>([]);
+  const [history, setHistory] = useState<RollRecord[]>(loadRolls);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [mode, setMode] = useState<RollMode>('normal');
-  const push = useCallback((r: Omit<Roll, 'id'>) => {
-    const roll = { ...r, id: Date.now() + Math.random() };
-    setRolls((prev) => [roll, ...prev].slice(0, 4));
-    setTimeout(() => setRolls((prev) => prev.filter((x) => x.id !== roll.id)), 6000);
+  const remember = useCallback((r: Omit<RollRecord, 'id' | 'at'>) => {
+    const roll = { ...r, id: Date.now() + Math.random(), at: Date.now() };
+    setHistory((prev) => {
+      const next = [roll, ...prev].slice(0, MAX_ROLLS);
+      saveRolls(next);
+      return next;
+    });
+    return roll;
+  }, []);
+  const push = useCallback(
+    (r: Omit<RollRecord, 'id' | 'at'>) => {
+      const roll = remember(r);
+      setToasts((prev) => [roll, ...prev].slice(0, 4));
+      setTimeout(() => setToasts((prev) => prev.filter((x) => x.id !== roll.id)), 6000);
+    },
+    [remember],
+  );
+  const clear = useCallback(() => {
+    setHistory([]);
+    saveRolls([]);
   }, []);
   const dice = useMemo<Dice>(
     () => ({
-      d20(label, bonus, forced = 'normal') {
+      d20(label, bonus, { forced = 'normal', type = 'other', source = '' } = {}) {
         const how = combine(mode, forced);
         setMode('normal');
         const d = () => 1 + Math.floor(Math.random() * 20);
-        const pair = how === 'normal' ? [d()] : [d(), d()];
-        const die = how === 'advantage' ? Math.max(...pair) : how === 'disadvantage' ? Math.min(...pair) : pair[0];
-        const dice = how === 'normal' ? `d20 (${die})` : `2d20 (${pair.join(', ')}) ${how === 'advantage' ? t('vantagem') : t('desvantagem')}`;
-        void roll3d(pair.map((value) => ({ sides: 20, value }))).then(() => push({
-          label,
-          total: die + bonus,
-          detail: `${dice} ${formatModifier(bonus)}${die === 20 ? ` · ${t('crítico!')}` : die === 1 ? ` · ${t('falha crítica')}` : ''}`,
-          kind: die === 20 ? 'crit' : die === 1 ? 'fumble' : 'normal',
-        }));
+        const rolls = how === 'normal' ? [d()] : [d(), d()];
+        const d20 = { rolls, mode: how, bonus };
+        const die = keptDie(d20);
+        void roll3d(rolls.map((value) => ({ sides: 20, value }))).then(() =>
+          push({ type, source, label, d20, total: die + bonus, outcome: die === 20 ? 'crit' : die === 1 ? 'fumble' : 'normal' }),
+        );
       },
-      formula(label, formula) {
+      formula(label, formula, { type = 'other', source = '' } = {}) {
         const r = rollDice(formula);
-        if (r) void roll3d(rolledDice(r)).then(() => push({ label, total: r.total, detail: r.detail, kind: 'normal' }));
+        if (r) void roll3d(rolledDice(r)).then(() => push({ type, source, label, detail: r.detail, total: r.total, outcome: 'normal' }));
       },
+      record: (r) => void remember(r),
       settings: () => setSettingsOpen(true),
+      history: () => setHistoryOpen(true),
       mode,
       setMode,
     }),
-    [push, mode],
+    [push, remember, mode],
   );
 
   return (
     <DiceContext.Provider value={dice}>
       {children}
       <div className="roll-stack" aria-live="polite">
-        {rolls.map((r) => (
-          <div key={r.id} className={`roll-toast ${r.kind === 'normal' ? '' : r.kind}`}>
+        {toasts.map((r) => (
+          <div key={r.id} className={`roll-toast ${r.outcome === 'normal' ? '' : r.outcome}`}>
             <span className="eyebrow">{r.label}</span>
             <div className="roll-line">
               <strong>{r.total}</strong>
-              <span className="muted small">{r.detail}</span>
+              <span className="muted small">
+                <RollMath roll={r} />
+              </span>
             </div>
-            <button type="button" className="link small dice-3d-toggle" onClick={dice.settings}>
-              {t('Personalizar dados')}
-            </button>
+            <span className="roll-toast-links">
+              <button type="button" className="link small" onClick={dice.history}>
+                {t('Histórico')}
+              </button>
+              <button type="button" className="link small" onClick={dice.settings}>
+                {t('Personalizar dados')}
+              </button>
+            </span>
           </div>
         ))}
       </div>
       <DiceSettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <RollHistoryDialog open={historyOpen} rolls={history} onClear={clear} onClose={() => setHistoryOpen(false)} />
     </DiceContext.Provider>
+  );
+}
+
+// Botão do topo que abre o histórico de rolagens.
+export function RollHistoryButton() {
+  const { history } = useContext(DiceContext);
+  return (
+    <button type="button" className="link dice-settings-button" title={t('Histórico de rolagens')} aria-label={t('Histórico de rolagens')} onClick={history}>
+      📜
+    </button>
   );
 }
 
@@ -145,21 +191,24 @@ export function DiceSettingsButton() {
 export function RollButton({
   label,
   bonus,
+  type,
   className = '',
   disadvantage,
 }: {
   label: string;
   bonus: number;
+  type: RollType;
   className?: string;
   disadvantage?: string;
 }) {
   const roll = useRoll();
+  const source = useContext(RollSourceContext);
   return (
     <button
       type="button"
       className={`roll ${className} ${disadvantage ? 'dis' : ''}`}
       title={t('Rolar {label}', { label }) + (disadvantage ? ` · ${t('desvantagem')}: ${disadvantage}` : '')}
-      onClick={() => roll(label, bonus, disadvantage ? 'disadvantage' : 'normal')}
+      onClick={() => roll(label, bonus, { type, source, forced: disadvantage ? 'disadvantage' : 'normal' })}
     >
       {formatModifier(bonus)}
     </button>
@@ -170,23 +219,26 @@ export function RollButton({
 export function DiceButton({
   label,
   formula,
+  type,
   className = '',
   text,
   title,
 }: {
   label: string;
   formula: string;
+  type: RollType;
   className?: string;
   text?: ReactNode;
   title?: string;
 }) {
   const roll = useRollDice();
+  const source = useContext(RollSourceContext);
   return (
     <button
       type="button"
       className={`roll dice ${className}`}
       title={title ?? t('Rolar {formula}', { formula })}
-      onClick={() => roll(label, formula)}
+      onClick={() => roll(label, formula, { type, source })}
     >
       {text ?? formula}
     </button>

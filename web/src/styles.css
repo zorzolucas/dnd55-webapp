@@ -114,7 +114,13 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; margin: 0 14p
 .edition-switch button.on { background: var(--accent); color: var(--accent-ink); }
 .tag.edition-tag.ed-55 { color: #f0a46b; border-color: rgba(229, 100, 28, 0.4); }
 .tag.edition-tag.ed-2014 { color: #e98a90; border-color: rgba(200, 50, 60, 0.45); }
-@media (max-width: 640px) { .topbar { padding: 12px 16px; } .crumbs .sep, .crumbs .here { display: none; } }
+@media (max-width: 640px) {
+  .topbar { padding: 12px 16px; }
+  .crumbs .sep, .crumbs .here { display: none; }
+  /* com os botões de dados e histórico, o nome de quem entrou não cabe no celular */
+  .topbar nav { gap: 8px; }
+  .topbar nav > .muted.small { display: none; }
+}
 
 /* Login */
 .auth { max-width: 400px; margin: 56px auto; display: flex; flex-direction: column; padding: 28px; }
@@ -380,8 +386,34 @@ button.roll.bonus { width: 40px; text-align: right; }
 .roll-line strong { font-family: var(--serif); font-size: 1.8rem; }
 @keyframes roll-in { from { transform: translateY(12px) scale(0.96); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .roll-toast { animation: none; } }
-.roll-toast .dice-3d-toggle { pointer-events: auto; padding: 0; margin-top: 4px; color: var(--faint); font-size: 0.72rem; }
-.roll-toast .dice-3d-toggle:hover { color: var(--accent); }
+.roll-toast-links { display: flex; gap: 12px; margin-top: 4px; }
+.roll-toast-links button { pointer-events: auto; padding: 0; color: var(--faint); font-size: 0.72rem; }
+.roll-toast-links button:hover { color: var(--accent); }
+.roll-math s { opacity: 0.55; }
+.roll-flag.crit { color: var(--gold); font-weight: 600; }
+.roll-flag.fumble { color: var(--danger); font-weight: 600; }
+
+/* Histórico de rolagens: painel não modal à esquerda, para não ficar sob os resultados */
+.roll-history {
+  position: fixed; inset: 70px auto auto 16px; z-index: 44; margin: 0; width: min(420px, calc(100vw - 32px)); max-height: calc(100vh - 90px); overflow: auto;
+  background: var(--card); color: var(--ink); border: 1px solid var(--line-strong); border-radius: 12px; padding: 16px 18px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
+.roll-history h2 { margin: 0; font-size: 1.15rem; }
+.roll-history-filters { margin: 10px 0 6px; }
+.roll-history-filters .pill { font-size: 0.8rem; }
+.roll-history-filters select { width: 100%; }
+.roll-history-list { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-direction: column; gap: 6px; }
+.roll-history-list li { padding: 8px 10px; border: 1px solid var(--line); border-left: 3px solid var(--line-strong); border-radius: 8px; background: var(--card-2); }
+.roll-history-list li.crit { border-left-color: var(--gold); }
+.roll-history-list li.fumble { border-left-color: var(--danger); }
+.roll-history-head { display: flex; gap: 8px; align-items: baseline; font-size: 0.88rem; }
+.roll-history-head .grow { min-width: 0; overflow-wrap: anywhere; }
+.roll-history-math { margin-top: 2px; color: var(--muted); font-size: 0.85rem; }
+.roll-history-math strong { color: var(--ink); font-family: var(--serif); font-size: 1.2rem; margin-left: 2px; }
+.roll-type { flex: none; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 1px 6px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.roll-type.damage { background: color-mix(in srgb, var(--danger) 18%, transparent); color: var(--danger); }
+.roll-type.save, .roll-type.check, .roll-type.skill { background: color-mix(in srgb, var(--gold) 18%, transparent); color: var(--gold); }
+.roll-history-foot { margin-top: 10px; }
 
 /* Dados 3D: camada por cima da página que não bloqueia cliques */
 .dice-3d { position: fixed; inset: 0; z-index: 45; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
@@ -405,6 +437,7 @@ button.roll.bonus { width: 40px; text-align: right; }
 .dice-swatches input[type='color'] { width: 38px; height: 32px; }
 @media (max-width: 640px) {
   .dice-settings { inset: auto 16px 16px 16px; width: auto; }
+  .roll-history { inset: 60px 16px auto 16px; width: auto; }
   .dice-settings .grid2 { grid-template-columns: 1fr 1fr; }
   .dice-settings label.field.wide { grid-column: span 2; }
 }

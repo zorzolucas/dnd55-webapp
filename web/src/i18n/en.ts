@@ -1236,4 +1236,21 @@ export const EN: Record<string, string> = {
   'Nenhuma arma equipada nem magia de ataque preparada.': 'No weapon equipped and no attack spell prepared.',
   'Perícias com proficiência': 'Proficient skills',
   nenhuma: 'none',
+
+  // ---- Histórico de rolagens ----
+  Histórico: 'History',
+  'Histórico de rolagens': 'Roll history',
+  'Ver histórico': 'See history',
+  descartado: 'discarded',
+  'Tipo de rolagem': 'Roll type',
+  Todas: 'All',
+  'Quem rolou': 'Who rolled',
+  'Todos os personagens e monstros': 'All characters and monsters',
+  'Nenhuma rolagem com esse filtro.': 'No rolls match this filter.',
+  'Nenhuma rolagem ainda. Clique num bônus ou num dano da ficha para rolar.': 'No rolls yet. Click a bonus or a damage on the sheet to roll.',
+  'Últimas {n} rolagens, salvas só neste navegador.': 'Last {n} rolls, saved only in this browser.',
+  'Apagar o histórico de rolagens?': 'Clear the roll history?',
+  'Teste de atributo': 'Ability check',
+  Perícia: 'Skill',
+  Outra: 'Other',
 };

@@ -30,7 +30,7 @@ import {
   type ProficiencyLevel,
   type TermKind,
 } from '@dnd55/shared';
-import { Avatar, DiceButton, RollButton, RollModeToggle, Tile } from './ui';
+import { Avatar, DiceButton, RollButton, RollModeToggle, RollSource, Tile, useRollHistory } from './ui';
 import { classLabelText, feet, itemNotes, spellMeta, t, term, terms, tk } from '../lib/i18n';
 
 interface Props {
@@ -47,11 +47,21 @@ const ABILITY_ORDER = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;
 const uid = () => crypto.randomUUID();
 const ARMOR_KIND = { light: tk('leve'), medium: tk('média'), heavy: tk('pesada'), shield: tk('escudo') } as const;
 
-export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
+// As rolagens da ficha entram no histórico com o nome do personagem.
+export function CharacterSheet(props: Props) {
+  return (
+    <RollSource name={props.sheet.name || t('Personagem')}>
+      <SheetView {...props} />
+    </RollSource>
+  );
+}
+
+function SheetView({ sheet, readOnly = false, onChange }: Props) {
   const [tab, setTab] = useState<(typeof TABS)[number]>('Principal');
   const [hpDelta, setHpDelta] = useState('');
   const [castAt, setCastAt] = useState<Record<string, number>>({}); // círculo escolhido por magia
   const d = deriveStats(sheet);
+  const openHistory = useRollHistory();
   // Com a CA automática, armorClass acompanha o equipamento e os atributos.
   const set = (patch: Partial<Sheet>) => !readOnly && onChange?.(withDerivedAc({ ...sheet, ...patch }));
   const equip = (item: InventoryItem, on: boolean) => set(equipItem(sheet, item.id, on));
@@ -160,6 +170,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
           <span className="i">⚡</span>
           <RollButton
             label={t('Iniciativa')}
+            type="initiative"
             bonus={d.initiative}
             className="v"
             disadvantage={d.checkDisadvantage.dex ? armorReason : undefined}
@@ -171,7 +182,12 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
         <Tile icon="👁" label={t('Percepção passiva')} value={d.passivePerception} />
       </div>
       <div className="roll-bar">
-        <p className="muted small">{t('Clique em qualquer bônus para rolar um d20.')}</p>
+        <p className="muted small">
+          {t('Clique em qualquer bônus para rolar um d20.')}{' '}
+          <button type="button" className="link small" onClick={openHistory}>
+            {t('Ver histórico')}
+          </button>
+        </p>
         <RollModeToggle />
       </div>
 
@@ -203,6 +219,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                       <span className="quick-name">{name}</span>
                       <RollButton
                         label={t('Ataque: {name}', { name })}
+                        type="attack"
                         bonus={derived.toHit}
                         className="strong"
                         disadvantage={derived.disadvantage.map((r) => t(r)).join(', ') || undefined}
@@ -231,6 +248,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                       {combat.attack && castable ? (
                         <RollButton
                           label={t('Ataque: {name}', { name })}
+                          type="attack"
                           bonus={d.spellAttack!}
                           className="strong"
                           disadvantage={d.armor.noSpellcasting ? armorReason : undefined}
@@ -263,6 +281,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                       {t(ABILITY_ABBR[a])}
                       <RollButton
                         label={t('Salvaguarda de {ability}', { ability: t(ABILITY_NAMES[a]) })}
+                        type="save"
                         bonus={d.saves[a].bonus}
                         disadvantage={d.saves[a].disadvantage ? armorReason : undefined}
                       />
@@ -284,6 +303,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                         {d.skills[s].level === 'expertise' && <span title={t('Especialização')}>◆</span>}
                         <RollButton
                           label={term(SKILLS[s].name)}
+                          type="skill"
                           bonus={d.skills[s].bonus}
                           disadvantage={skillDisadvantage(s)}
                         />
@@ -302,6 +322,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                       {t('Ataque de magia')}
                       <RollButton
                         label={t('Ataque de magia')}
+                        type="attack"
                         bonus={d.spellAttack!}
                         disadvantage={d.armor.noSpellcasting ? armorReason : undefined}
                       />
@@ -324,6 +345,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                         <span className="ability-mod">
                           <RollButton
                             label={t('Teste de {ability}', { ability: t(ABILITY_NAMES[a]) })}
+                            type="check"
                             bonus={d.modifiers[a] + d.d20Penalty}
                             className="mod"
                             disadvantage={d.checkDisadvantage[a] ? armorReason : undefined}
@@ -347,6 +369,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                         </span>
                         <RollButton
                           label={t('Salvaguarda de {ability}', { ability: t(ABILITY_NAMES[a]) })}
+                          type="save"
                           bonus={d.saves[a].bonus}
                           className="bonus"
                           disadvantage={d.saves[a].disadvantage ? armorReason : undefined}
@@ -377,6 +400,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                         </button>
                         <RollButton
                           label={term(SKILLS[s].name)}
+                          type="skill"
                           bonus={d.skills[s].bonus}
                           className="bonus"
                           disadvantage={skillDisadvantage(s)}
@@ -695,6 +719,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                       <td>
                         <RollButton
                           label={t('Ataque: {name}', { name: term(atk.name, 'item') || t('arma') })}
+                          type="attack"
                           bonus={derived.toHit}
                           className="strong"
                           disadvantage={derived.disadvantage.map((r) => t(r)).join(', ') || undefined}
@@ -808,6 +833,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                           {combat.attack && castable && (
                             <RollButton
                               label={t('Ataque: {name}', { name })}
+                              type="attack"
                               bonus={d.spellAttack!}
                               className="strong"
                               disadvantage={d.armor.noSpellcasting ? armorReason : undefined}
@@ -870,6 +896,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                   <div className="stat-tile">
                     <RollButton
                       label={t('Ataque de magia')}
+                      type="attack"
                       bonus={d.spellAttack!}
                       className="v"
                       disadvantage={d.armor.noSpellcasting ? armorReason : undefined}
@@ -1269,11 +1296,12 @@ const armorOk = (sheet: Sheet, a: ItemArmor) => sheet.armorTraining[a.kind === '
 function DamageButtons({ name, damage, crit, versatile }: { name: string; damage: string; crit: string; versatile?: string }) {
   return (
     <span className="damage-rolls">
-      <DiceButton label={t('Dano: {name}', { name })} formula={damage} />
+      <DiceButton label={t('Dano: {name}', { name })} formula={damage} type="damage" />
       {versatile && (
         <DiceButton
           label={t('Dano com duas mãos: {name}', { name })}
           formula={versatile}
+          type="damage"
           className="alt"
           title={t('Versátil, com duas mãos: {formula}', { formula: versatile })}
         />
@@ -1282,6 +1310,7 @@ function DamageButtons({ name, damage, crit, versatile }: { name: string; damage
         <DiceButton
           label={t('Dano crítico: {name}', { name })}
           formula={crit}
+          type="damage"
           className="alt"
           text={t('crít.')}
           title={t('Crítico: {formula}', { formula: crit })}

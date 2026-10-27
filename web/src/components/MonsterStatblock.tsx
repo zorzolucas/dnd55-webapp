@@ -10,7 +10,7 @@ import {
   splitRollable,
   type Monster,
 } from '@dnd55/shared';
-import { Avatar, DiceButton, RollButton, Tile } from './ui';
+import { Avatar, DiceButton, RollButton, RollSource, Tile } from './ui';
 import { feet, num, t, term, terms } from '../lib/i18n';
 
 // Statblock no formato do Monster Manual 2024, com bônus e dados roláveis.
@@ -28,7 +28,7 @@ export function MonsterStatblock({ monster: m }: { monster: Monster }) {
       d.skills.map((s, i) => (
         <span key={s.skill} className="nowrap">
           {i > 0 && ', '}
-          {term(SKILLS[s.skill].name)} <RollButton label={`${name}: ${term(SKILLS[s.skill].name)}`} bonus={s.bonus} />
+          {term(SKILLS[s.skill].name)} <RollButton label={`${name}: ${term(SKILLS[s.skill].name)}`} bonus={s.bonus} type="skill" />
         </span>
       )),
     ]);
@@ -48,109 +48,112 @@ export function MonsterStatblock({ monster: m }: { monster: Monster }) {
   ]);
 
   return (
-    <div className="statblock">
-      <div className="card sheet-header monster-header">
-        <Avatar name={name} large />
-        <div className="grow">
-          <h1 className="monster-name">{name}</h1>
-          <p className="muted monster-sub">{subtitle}</p>
-          {m.origin.kind === '5etools' && (
-            <span className="tags">
-              <span className="tag">
-                {t('5etools')}
-                {m.origin.source && ` · ${m.origin.source}`}
-                {m.origin.page !== undefined && t(', p. {page}', { page: m.origin.page })}
+    <RollSource name={name}>
+      <div className="statblock">
+        <div className="card sheet-header monster-header">
+          <Avatar name={name} large />
+          <div className="grow">
+            <h1 className="monster-name">{name}</h1>
+            <p className="muted monster-sub">{subtitle}</p>
+            {m.origin.kind === '5etools' && (
+              <span className="tags">
+                <span className="tag">
+                  {t('5etools')}
+                  {m.origin.source && ` · ${m.origin.source}`}
+                  {m.origin.page !== undefined && t(', p. {page}', { page: m.origin.page })}
+                </span>
               </span>
-            </span>
-          )}
-        </div>
-      </div>
-
-      <div className="stat-strip monster-strip">
-        <Tile label={m.acNote ? t('CA · {note}', { note: terms(m.acNote) }) : t('Classe de armadura')} value={m.ac} />
-        <div className="stat-tile">
-          <RollButton className="v" label={t('{name}: iniciativa', { name })} bonus={d.initiative} />
-          <span className="l">{t('Iniciativa ({initiativeScore})', { initiativeScore: d.initiativeScore })}</span>
-        </div>
-        <div className="stat-tile">
-          <span className="v">{m.hp.average}</span>
-          <span className="l">
-            {t('PV')}{' '}
-            {hpRollable ? (
-              <DiceButton label={t('{name}: pontos de vida', { name })} formula={m.hp.formula} />
-            ) : (
-              m.hp.formula
             )}
-          </span>
-        </div>
-        <Tile label={t('Deslocamento')} value={feet(m.speed.walk)} />
-        <Tile label={t('ND · {xp} XP', { xp: num(d.xp) })} value={m.cr} />
-        <Tile label={t('Proficiência')} value={formatModifier(d.proficiencyBonus)} />
-      </div>
-
-      <div className="card monster-card">
-        <div className="monster-abilities">
-          {ABILITIES.map((a) => (
-            <div key={a} className={`monster-ability ${d.saves[a].proficient ? 'prof' : ''}`}>
-              <span className="abbr">{t(ABILITY_ABBR[a])}</span>
-              <span className="score">{m.abilities[a]}</span>
-              <span className="pair">
-                <span className="field-label">{t('Mod')}</span>
-                <RollButton label={`${name}: ${t(ABILITY_ABBR[a])}`} bonus={d.modifiers[a]} />
-              </span>
-              <span className="pair">
-                <span className="field-label">{t('Salv')}</span>
-                <RollButton
-                  label={t('{name}: salvaguarda de {ability}', { name, ability: t(ABILITY_ABBR[a]) })}
-                  bonus={d.saves[a].bonus}
-                />
-              </span>
-            </div>
-          ))}
-        </div>
-
-        <dl className="monster-props">
-          <div>
-            <dt>{t('Deslocamento')}</dt>
-            <dd>{speedText(m)}</dd>
           </div>
-          {props.map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
+        </div>
 
-        <div className="monster-sections">
-          {MONSTER_SECTIONS.map(([key, title]) =>
-            m[key].length ? (
-              <section key={key} className="monster-section">
-                <h3>{t(title)}</h3>
-                {key === 'legendaryActions' && (
-                  <p className="muted small">
-                    {legendaryIntro(m.legendaryIntro) ||
-                      t('Usos de ações lendárias: {legendaryUses}.', { legendaryUses: m.legendaryUses })}
-                  </p>
-                )}
-                {m[key].map((e) => (
-                  <p key={e.id} className="monster-entry">
-                    {e.name && <strong>{term(e.name, 'feature')}. </strong>}
-                    <RollableText text={e.text} label={`${name}: ${term(e.name, 'feature')}`} />
-                  </p>
-                ))}
-              </section>
-            ) : null,
+        <div className="stat-strip monster-strip">
+          <Tile label={m.acNote ? t('CA · {note}', { note: terms(m.acNote) }) : t('Classe de armadura')} value={m.ac} />
+          <div className="stat-tile">
+            <RollButton className="v" label={t('{name}: iniciativa', { name })} bonus={d.initiative} type="initiative" />
+            <span className="l">{t('Iniciativa ({initiativeScore})', { initiativeScore: d.initiativeScore })}</span>
+          </div>
+          <div className="stat-tile">
+            <span className="v">{m.hp.average}</span>
+            <span className="l">
+              {t('PV')}{' '}
+              {hpRollable ? (
+                <DiceButton label={t('{name}: pontos de vida', { name })} formula={m.hp.formula} type="hp" />
+              ) : (
+                m.hp.formula
+              )}
+            </span>
+          </div>
+          <Tile label={t('Deslocamento')} value={feet(m.speed.walk)} />
+          <Tile label={t('ND · {xp} XP', { xp: num(d.xp) })} value={m.cr} />
+          <Tile label={t('Proficiência')} value={formatModifier(d.proficiencyBonus)} />
+        </div>
+
+        <div className="card monster-card">
+          <div className="monster-abilities">
+            {ABILITIES.map((a) => (
+              <div key={a} className={`monster-ability ${d.saves[a].proficient ? 'prof' : ''}`}>
+                <span className="abbr">{t(ABILITY_ABBR[a])}</span>
+                <span className="score">{m.abilities[a]}</span>
+                <span className="pair">
+                  <span className="field-label">{t('Mod')}</span>
+                  <RollButton label={`${name}: ${t(ABILITY_ABBR[a])}`} bonus={d.modifiers[a]} type="check" />
+                </span>
+                <span className="pair">
+                  <span className="field-label">{t('Salv')}</span>
+                  <RollButton
+                    label={t('{name}: salvaguarda de {ability}', { name, ability: t(ABILITY_ABBR[a]) })}
+                    bonus={d.saves[a].bonus}
+                    type="save"
+                  />
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <dl className="monster-props">
+            <div>
+              <dt>{t('Deslocamento')}</dt>
+              <dd>{speedText(m)}</dd>
+            </div>
+            {props.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+
+          <div className="monster-sections">
+            {MONSTER_SECTIONS.map(([key, title]) =>
+              m[key].length ? (
+                <section key={key} className="monster-section">
+                  <h3>{t(title)}</h3>
+                  {key === 'legendaryActions' && (
+                    <p className="muted small">
+                      {legendaryIntro(m.legendaryIntro) ||
+                        t('Usos de ações lendárias: {legendaryUses}.', { legendaryUses: m.legendaryUses })}
+                    </p>
+                  )}
+                  {m[key].map((e) => (
+                    <p key={e.id} className="monster-entry">
+                      {e.name && <strong>{term(e.name, 'feature')}. </strong>}
+                      <RollableText text={e.text} label={`${name}: ${term(e.name, 'feature')}`} />
+                    </p>
+                  ))}
+                </section>
+              ) : null,
+            )}
+          </div>
+          {m.notes && (
+            <section className="monster-section">
+              <h3>{t('Notas do mestre')}</h3>
+              <p className="monster-entry">{m.notes}</p>
+            </section>
           )}
         </div>
-        {m.notes && (
-          <section className="monster-section">
-            <h3>{t('Notas do mestre')}</h3>
-            <p className="monster-entry">{m.notes}</p>
-          </section>
-        )}
       </div>
-    </div>
+    </RollSource>
   );
 }
 
@@ -177,9 +180,9 @@ function RollableText({ text, label }: { text: string; label: string }) {
     <>
       {splitRollable(text).map((part, i) =>
         'attack' in part ? (
-          <RollButton key={i} label={t('{label} (ataque)', { label })} bonus={part.attack} />
+          <RollButton key={i} label={t('{label} (ataque)', { label })} bonus={part.attack} type="attack" />
         ) : 'dice' in part ? (
-          <DiceButton key={i} label={label} formula={part.dice} />
+          <DiceButton key={i} label={label} formula={part.dice} type="damage" />
         ) : (
           <span key={i}>{part.text}</span>
         ),

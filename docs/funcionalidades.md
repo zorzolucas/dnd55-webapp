@@ -115,6 +115,11 @@ Um assistente passo a passo seguindo o Livro do Jogador:
 - Rolagens com dados 3D na ficha, nos monstros, na iniciativa e no 4d6 da criação.
 - Painel para **personalizar**: cor do dado e dos números, material, textura, tamanho, força
   do arremesso, tempo na tela e volume do som.
+- **Histórico de rolagens** (📜 no topo ou "Ver histórico" na ficha): as últimas 100
+  rolagens da ficha, dos monstros e da iniciativa do combate, com tipo (ataque, dano,
+  salvaguarda, teste, perícia, iniciativa, PV), quem rolou e a conta completa (dados +
+  modificadores = total, com o d20 descartado na vantagem/desvantagem e o crítico). Filtra
+  por tipo e por personagem/monstro; fica salvo só no navegador de quem rolou.
 
 ## Idiomas: português e inglês
 
