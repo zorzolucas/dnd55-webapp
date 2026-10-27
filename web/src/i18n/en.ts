@@ -8,6 +8,8 @@ export const EN: Record<string, string> = {
   Mercado: 'Market',
   Ficha: 'Sheet',
   Bestiário: 'Bestiary',
+  Fichas: 'Sheets',
+  Seções: 'Sections',
   'Importar monstros': 'Import monsters',
   'Catálogo de monstros': 'Monster catalog',
   Monstro: 'Monster',

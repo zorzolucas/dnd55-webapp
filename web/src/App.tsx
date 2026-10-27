@@ -8,7 +8,7 @@ import { CharacterPage } from './pages/CharacterPage';
 import { CreateCharacterPage } from './pages/CreateCharacterPage';
 import { EncounterGeneratorPage } from './pages/EncounterGeneratorPage';
 import { EncounterPage } from './pages/EncounterPage';
-import { HomePage } from './pages/HomePage';
+import { CampaignsPage, CharactersPage, HomePage } from './pages/HomePage';
 import { ImportMonstersPage } from './pages/ImportMonstersPage';
 import { LoginPage } from './pages/LoginPage';
 import { MarketPage } from './pages/MarketPage';
@@ -17,8 +17,11 @@ import { MonsterPage } from './pages/MonsterPage';
 import { MonstersPage } from './pages/MonstersPage';
 import { SharedCharacterPage } from './pages/SharedCharacterPage';
 import { LanguageSwitch, t, useLocale } from './lib/i18n';
+import { MainTabs } from './lib/nav';
 
 function crumb(path: string): string | null {
+  if (path === '/fichas') return t('Fichas');
+  if (path === '/campanhas') return t('Campanhas');
   if (path === '/personagens/novo') return t('Nova ficha');
   if (path.endsWith('/mercado')) return t('Mercado');
   if (path.startsWith('/personagens/')) return t('Ficha');
@@ -58,18 +61,18 @@ export function App() {
             </>
           )}
         </div>
+        {user && <MainTabs className="top" />}
         <nav>
           <LanguageSwitch />
           {user && (
             <>
               <EditionSwitch />
               <DiceSettingsButton />
-              <Link to="/monstros">{t('Bestiário')}</Link>
-              <Link to="/novidades" className="news-link">
+              <Link to="/novidades" className="news-link top-news">
                 {t('Novidades')}
                 {pathname !== '/novidades' && hasUnseenChanges() && <span className="news-dot" title={t('Há novidades')} />}
               </Link>
-              <span className="muted small">{user.displayName}</span>
+              <span className="muted small user-name">{user.displayName}</span>
               <button className="link" onClick={logout}>
                 {t('Sair')}
               </button>
@@ -77,13 +80,15 @@ export function App() {
           )}
         </nav>
       </header>
-      <main>
+      <main className={user ? 'with-tabs' : ''}>
         <Routes>
           <Route path="/s/:token" element={<SharedCharacterPage />} />
           <Route path="/novidades" element={<ChangelogPage />} />
           {user ? (
             <>
               <Route path="/" element={<HomePage />} />
+              <Route path="/fichas" element={<CharactersPage />} />
+              <Route path="/campanhas" element={<CampaignsPage />} />
               <Route path="/personagens/novo" element={<CreateCharacterPage key={edition} />} />
               <Route path="/personagens/:id" element={<CharacterPage />} />
               <Route path="/personagens/:id/mercado" element={<MarketPage />} />
@@ -101,6 +106,7 @@ export function App() {
           )}
         </Routes>
       </main>
+      {user && <MainTabs className="bottom" />}
     </DiceProvider>
   );
 }
