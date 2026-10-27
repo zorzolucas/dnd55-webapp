@@ -76,5 +76,6 @@ Para testar o build localmente: `vercel build`; para rodar os dois serviços jun
   nomes próprios e o que não tem tradução ficam no original. Descrições longas (textos do
   5etools e o que o jogador escreve) ficam no idioma em que estão.
 
-Detalhes em [docs/arquitetura.md](docs/arquitetura.md) e
+Resumo para jogadores e mestres em [docs/funcionalidades.md](docs/funcionalidades.md).
+Detalhes técnicos em [docs/arquitetura.md](docs/arquitetura.md) e
 [docs/criacao-de-ficha.md](docs/criacao-de-ficha.md).

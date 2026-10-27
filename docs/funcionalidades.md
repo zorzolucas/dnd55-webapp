@@ -1,0 +1,128 @@
+# Funcionalidades do Taverna 5.5e
+
+Resumo do que o app faz hoje, para quem vai jogar ou mestrar. Detalhes técnicos ficam em
+[arquitetura.md](arquitetura.md) e [criacao-de-ficha.md](criacao-de-ficha.md).
+
+Situação em 27/10/2026: tudo abaixo está no `main`.
+
+## Conta, campanhas e compartilhamento
+
+- Cadastro e login com e-mail e senha.
+- **Campanhas** com código de convite: quem cria é o mestre, os jogadores entram pelo código.
+- O mestre edita as fichas da campanha (PV, condições etc.); os outros jogadores só veem.
+- **Link público** de uma ficha, só leitura e sem login, que o dono pode revogar.
+- Salvamento automático. Se duas pessoas editam a mesma ficha, o app avisa e pergunta o que
+  manter; sem alterações locais, a ficha aberta se atualiza sozinha.
+
+## Duas edições: 5.5 (2024) e 5e 2014
+
+- Cada campanha, ficha e monstro é de uma edição, escolhida ao criar. O seletor no topo
+  define a edição em uso, e as listas mostram só ela.
+- A 5.5 usa os livros a partir do PHB 2024 (e o Spelljammer revisado); a 2014 usa todo o
+  material anterior. A edição 2014 tem cor de destaque própria (carmesim).
+- Cada edição segue as suas regras: bônus de atributo por raça ou por antecedente, exaustão
+  2014 ou 2024, maestria em armas só na 5.5, subclasse no nível certo de cada classe etc.
+
+## Criação de personagem
+
+Um assistente passo a passo seguindo o Livro do Jogador:
+
+- **Atributos** por Standard Array, compra de pontos (27) ou 4d6 (com dados 3D), com os
+  bônus de antecedente (5.5) ou de raça e sub-raça (2014), inclusive a origem customizada
+  do Tasha.
+- **Classe e subclasse** de todos os livros (Tasha, Xanathar, Eberron, Artífice…), com
+  multiclasse e pré-requisitos.
+- **Espécie/raça e antecedente**, com os traços e o talento de origem.
+- **Perícias, ferramentas e idiomas** separados por origem (classe, antecedente, espécie,
+  talentos, características como a Especialização do Ladino), cada um com o seu limite e sem
+  repetir. A **customização completa** (regra opcional do mestre) libera escolher qualquer
+  um mantendo o total.
+- **Talentos e opções de classe**: Estilo de Luta, Aumento de Atributo, Dádiva Épica,
+  Invocações, Metamagia e afins, com descrição.
+- **Magias** da lista da classe até o círculo disponível, magias sempre preparadas da
+  subclasse e espaços de magia.
+- **Equipamento inicial** (opções A/B/C ou PO), já com ataques das armas e CA.
+- Tudo vem com o texto das regras para a ficha. O conteúdo vem do 5etools quando os dados
+  estão instalados; sem eles, o assistente usa as listas do SRD.
+
+## Ficha de personagem
+
+- Atributos, salvaguardas, perícias (proficiência e especialização), percepção passiva,
+  iniciativa, bônus de proficiência, CD e ataque de magia, todos calculados.
+- PV com dano, cura e temporários; dados de vida; testes contra a morte; condições;
+  exaustão; inspiração.
+- Ataques (com maestria), conjuração (espaços e magias), características, traços e história.
+- **Rolagens** com um clique em testes, salvaguardas, perícias, ataques e dano.
+- **Inventário e moedas.**
+- Botão **Equipar** em armas, armaduras e escudos, e **CA calculada pelo equipamento**
+  (armadura leve/média/pesada, escudo, Defesa sem Armadura, estilo Defesa etc.).
+- Penalidades de **treinamento em armaduras** e de armadura pesada (desvantagem,
+  Furtividade, deslocamento).
+- Armas equipadas viram ataques com botão de dano, **crítico** e **Versátil**.
+- **Magias de ataque** com acerto, CD e dano, inclusive truques que escalam por nível e
+  magias em círculo maior.
+- **Vantagem e desvantagem** nas rolagens, escolhidas pelo jogador ou impostas pela regra.
+- **Resumo rápido** no topo da ficha: armas e magias de ataque com acerto e dano
+  clicáveis, salvaguardas, perícias proficientes e CD de magia.
+- Atributos em cards e perícias num card próprio, em ordem alfabética, com as passivas.
+
+## Mercado de itens
+
+- Compra de itens do catálogo com as moedas da ficha; o troco volta para a bolsa e a
+  compra pode ser desfeita.
+- **Itens customizados**: presentes, tesouros ou itens da mesa, com ou sem pagar.
+- **Itens mágicos** só o mestre entrega ou vende, com preço sugerido pela raridade (Livro do
+  Mestre 2024) ou de graça; o jogador vê o item e o aviso para pedir ao mestre.
+
+## Monstros
+
+- **Bestiário do mestre** com fichas no formato do statblock 2024: editor com prévia ao
+  vivo e rolagem de ataques, dano, salvaguardas e PV.
+- Monstros podem ficar ligados a uma campanha; só os mestres veem.
+- **Importação do 5etools**: colar o JSON ou enviar arquivos, com prévia antes de salvar.
+- **Catálogo completo** do 5etools (~4.500 monstros) sem importar nada: seções por tipo,
+  faixa de ND e livro, filtros de edição, ND, tipo, tamanho, ambiente e livro, e adição ao
+  bestiário com um clique ou em lote.
+- Na 5.5, monstros antigos podem ser **ajustados** ao entrar (ND 5 a 16 ficam um pouco mais
+  fortes), com nota registrando o ajuste.
+
+## Combate: iniciativa e batalha
+
+- Combates dentro da campanha, que já começam com as fichas dos jogadores.
+- Adicionar personagens, monstros (cópias numeradas, "Goblin 1", "Goblin 2", com PV próprios)
+  ou combatentes avulsos, e ocultar quem ainda não apareceu.
+- **Rolar iniciativa** dos monstros, de quem falta ou de todos; o mestre desempata movendo
+  para cima ou para baixo.
+- Turnos e rodadas, dano, cura, PV temporários e condições. O dano no combate vai direto
+  para a ficha (0 PV deixa Inconsciente).
+- **Registro** do que aconteceu em cada rodada.
+- **Dificuldade** do encontro pelo orçamento de XP (DMG 2024 ou 2014), só para o mestre.
+- **Jogadores** acompanham pelo celular depois que o combate começa: veem a ordem, mexem no
+  próprio personagem e veem os monstros só como Ileso/Ferido/Sangrando/Abatido.
+- A tela se atualiza sozinha a cada poucos segundos para todos.
+
+## Gerador de encontros
+
+- A partir dos níveis do grupo e da dificuldade (Fácil, Baixa, Moderada, Alta, Mortal ou
+  Épica), sugere 3 composições de monstros.
+- Filtros de ND, tipo, ambiente, limite de monstros e monstros obrigatórios; usa o catálogo
+  do 5etools ou o bestiário do mestre.
+- **Criar combate** em um clique: importa os monstros que faltam e monta o encontro na
+  campanha.
+
+## Dados 3D
+
+- Rolagens com dados 3D na ficha, nos monstros, na iniciativa e no 4d6 da criação.
+- Painel para **personalizar**: cor do dado e dos números, material, textura, tamanho, força
+  do arremesso, tempo na tela e volume do som.
+
+## Idiomas: português e inglês
+
+- Seletor PT/EN no topo, salvo no navegador.
+- Nomes de classes, magias, monstros e condições seguem a tradução oficial brasileira;
+  nomes próprios e o que não tem tradução ficam no original. Textos longos (do 5etools ou
+  escritos pelo jogador) ficam no idioma em que foram escritos.
+
+## Próximos passos já previstos
+
+- Atualização em tempo real no combate e na ficha (hoje é por consulta periódica).
