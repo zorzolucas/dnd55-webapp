@@ -24,7 +24,8 @@ Ao abrir um PR, acrescente uma linha em **Não lançado** na seção que fizer s
 - Documentação: resumo das funcionalidades para jogadores e mestres em
   [docs/funcionalidades.md](docs/funcionalidades.md).
   ([#17](https://github.com/zorzolucas/dnd55-webapp/pull/17))
-- Este changelog.
+- Este changelog, também dentro do app na tela **Novidades** (link no topo, com um ponto
+  quando há algo que você ainda não viu).
 
 ### Alterado
 
