@@ -42,6 +42,15 @@ maestria em armas, truques e magias da lista da classe até o círculo disponív
 magias sempre preparadas da subclasse, espaços de magia, equipamento inicial (A/B/C),
 ataques e CA. Detalhes em [arquitetura.md](arquitetura.md).
 
+### Antecedente personalizado
+
+Botão "Antecedente personalizado" na etapa Atributos + Antecedente (`customBackground`, em
+`shared/src/customBackground.ts`), montado como um antecedente do catálogo. O jogador dá
+nome e descrição (`backgroundDescription`, editável na aba História). 5.5: atributos e
+talento de origem livres, 2 perícias, 1 ferramenta e 50 PO. 2014: 2 perícias, 2 entre
+ferramentas e idiomas, característica e equipamento de outro antecedente ou uma
+característica própria.
+
 ### Proficiências (perícias, ferramentas, idiomas e especialização)
 
 Tudo vem das escolhas anteriores, cada fonte na sua área e com o seu limite:

@@ -19,3 +19,4 @@ export * from './monsterCatalog';
 export * from './glossary';
 export * from './rolls';
 export * from './statblockText';
+export * from './customBackground';
