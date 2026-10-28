@@ -1201,6 +1201,10 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
               </label>
             </div>
             <label>
+              {t('Descrição do antecedente')}
+              {area(sheet.backgroundDescription, (s) => set({ backgroundDescription: s }), 3)}
+            </label>
+            <label>
               {t('Aparência')}
               {area(sheet.appearance, (s) => set({ appearance: s }), 3)}
             </label>

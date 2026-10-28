@@ -5,6 +5,7 @@ import {
   ABILITY_ABBR,
   ABILITY_NAMES,
   BACKGROUNDS,
+  CUSTOM_BACKGROUND_GP,
   BACKGROUNDS_2014,
   BACKGROUND_SKILLS,
   CLASS_SKILL_CHOICES,
@@ -59,6 +60,7 @@ import {
   raceBonus,
   raceBonusSlots,
   validateBackgroundBonus,
+  customBackground,
   validateMaxScores,
   type Ability,
   type CatalogBackground,
@@ -298,6 +300,9 @@ export function CreateCharacterPage() {
   // Escolhas do catálogo (chaves "Nome|LIVRO").
   const [pick, setPick] = useState({ cls: '', sub: '', species: '', background: '', originFeat: '', speciesFeat: '', size: '' });
   const [picks, setPicks] = useState<Record<string, string[]>>({});
+  // Antecedente personalizado: nome e descrição; na 2014, a característica e o equipamento
+  // vêm de outro antecedente (base) ou a característica é criada pelo jogador.
+  const [customBg, setCustomBg] = useState({ on: false, name: '', description: '', base: '', featureName: '', featureText: '' });
   const [masteries, setMasteries] = useState<string[]>([]);
   const [spellSel, setSpellSel] = useState<Record<string, string[]>>({}); // por classe
   const [multi, setMulti] = useState<{ cls: string; sub: string; level: number }[]>([]);
@@ -337,7 +342,13 @@ export function CreateCharacterPage() {
   const cls = find(cat?.classes, pick.cls);
   const subclass = find(cls?.subclasses, pick.sub);
   const species = find(cat?.species, pick.species);
-  const background = find(cat?.backgrounds, pick.background);
+  const background = customBg.on
+    ? customBackground(edition, {
+        name: customBg.name,
+        base: find(cat?.backgrounds, customBg.base),
+        feature: { name: customBg.featureName, text: customBg.featureText },
+      })
+    : find(cat?.backgrounds, pick.background);
   const originFeat = find(cat?.feats, pick.originFeat);
   const { data: detail } = useClassDetail(cls);
   // Multiclasse: as outras classes, cada uma com o seu nível.
@@ -487,9 +498,9 @@ export function CreateCharacterPage() {
     ? background?.featRef && background.feat && background.featRef.name === originFeat.name.toLowerCase()
       ? background.feat
       : originFeat.name
-    : customAll
+    : customAll || (customBg.on && !cat)
       ? prof.originFeat
-      : is2014
+      : is2014 || customBg.on
         ? ''
         : (BACKGROUND_ORIGIN[concept.background]?.feat ?? '');
   // Armas e armaduras da classe (catálogo ou PHB 2024).
@@ -769,6 +780,20 @@ export function CreateCharacterPage() {
       : undefined;
     setPick({ ...pick, background: catalogKey(b), originFeat: feat ? catalogKey(feat) : '' });
     setConcept({ ...concept, background: b.name });
+    setCustomBg({ ...customBg, on: false });
+    clearBackgroundChoices();
+  }
+
+  function toggleCustomBackground() {
+    if (!customBg.on) {
+      setPick({ ...pick, background: '', originFeat: '' });
+      setConcept({ ...concept, background: '' });
+    }
+    setCustomBg({ ...customBg, on: !customBg.on });
+    clearBackgroundChoices();
+  }
+
+  function clearBackgroundChoices() {
     setProfPicks(Object.fromEntries(Object.entries(profPicks).filter(([k]) => !k.startsWith('background') && !k.startsWith('extra:'))));
     setFeatState(Object.fromEntries(Object.entries(featState).filter(([k]) => k !== 'origin')));
     setBonusPicks(['', '', '']);
@@ -780,6 +805,7 @@ export function CreateCharacterPage() {
     sheet.playerName = concept.playerName;
     sheet.species = speciesName.slice(0, 60);
     sheet.background = backgroundName.slice(0, 60);
+    if (customBg.on) sheet.backgroundDescription = customBg.description.slice(0, 4000);
     sheet.alignment = concept.alignment;
     sheet.trinket = concept.trinket;
     sheet.classes = [
@@ -863,7 +889,9 @@ export function CreateCharacterPage() {
   if (!base) pending.push({ text: t('Distribua todos os valores de atributo.'), step: 'abilities', blocking: true });
   if (method === 'pointBuy' && (pbCost ?? 99) > POINT_BUY_BUDGET)
     pending.push({ text: t('Pontos acima de {n}.', { n: POINT_BUY_BUDGET }), step: 'abilities', blocking: true });
-  if (!backgroundName) pending.push({ text: t('Escolha um antecedente.'), step: 'abilities', blocking: false });
+  if (customBg.on && !backgroundName)
+    pending.push({ text: t('Dê um nome ao antecedente personalizado.'), step: 'abilities', blocking: false });
+  else if (!backgroundName) pending.push({ text: t('Escolha um antecedente.'), step: 'abilities', blocking: false });
   if (bonusError) pending.push({ text: bonusErrorText(bonusError), step: 'abilities', blocking: true });
   else if (is2014) {
     if (race.missing)
@@ -1654,6 +1682,92 @@ export function CreateCharacterPage() {
                     : t('No D&D 5.5 é o antecedente que dá os aumentos de atributo e um talento de origem.')
                 }
               />
+              <div className="pills" style={{ marginBottom: 12 }}>
+                <button className={`pill ${customBg.on ? 'on' : ''}`} onClick={toggleCustomBackground}>
+                  ✎ {t('Antecedente personalizado')}
+                </button>
+              </div>
+              {customBg.on && (
+                <div className="catalog-detail">
+                  <h3>{t('Antecedente personalizado')}</h3>
+                  <p className="muted small">
+                    {is2014
+                      ? t(
+                          'Regras 2014: 2 perícias, 2 entre ferramentas e idiomas, uma característica e o equipamento de um antecedente. Sem aumento de atributo nem talento.',
+                        )
+                      : t(
+                          'Regras 5.5: +2/+1 ou +1/+1/+1 em quaisquer atributos, um talento de origem, 2 perícias, 1 ferramenta e {gp} PO de equipamento.',
+                          { gp: CUSTOM_BACKGROUND_GP },
+                        )}
+                  </p>
+                  <div className="grid2">
+                    <label>
+                      <span className="field-label">{t('Nome do antecedente')}</span>
+                      <input
+                        maxLength={60}
+                        placeholder={t('Ex.: Caçador de recompensas')}
+                        value={customBg.name}
+                        onChange={(e) => setCustomBg({ ...customBg, name: e.target.value })}
+                      />
+                    </label>
+                    {is2014 && cat && (
+                      <label>
+                        <span className="field-label">{t('Característica e equipamento de')}</span>
+                        <select
+                          value={customBg.base}
+                          onChange={(e) => {
+                            setCustomBg({ ...customBg, base: e.target.value });
+                            setEquipSel(Object.fromEntries(Object.entries(equipSel).filter(([k]) => !k.startsWith('b'))));
+                          }}
+                        >
+                          <option value="">{t('Nenhum antecedente')}</option>
+                          {visible(cat.backgrounds).map((b) => (
+                            <option key={catalogKey(b)} value={catalogKey(b)}>
+                              {term(b.name)} ({b.source})
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                  </div>
+                  <label>
+                    <span className="field-label">{t('Descrição')}</span>
+                    <textarea
+                      rows={3}
+                      maxLength={4000}
+                      placeholder={t('Quem o personagem era antes de se aventurar.')}
+                      value={customBg.description}
+                      onChange={(e) => setCustomBg({ ...customBg, description: e.target.value })}
+                    />
+                  </label>
+                  {is2014 && (
+                    <>
+                      <label>
+                        <span className="field-label">{t('Característica própria (opcional, combine com o mestre)')}</span>
+                        <input
+                          maxLength={80}
+                          placeholder={t('Nome da característica')}
+                          value={customBg.featureName}
+                          onChange={(e) => setCustomBg({ ...customBg, featureName: e.target.value })}
+                        />
+                      </label>
+                      {customBg.featureName.trim() && (
+                        <label>
+                          <span className="field-label">{t('O que a característica faz')}</span>
+                          <textarea
+                            rows={3}
+                            value={customBg.featureText}
+                            onChange={(e) => setCustomBg({ ...customBg, featureText: e.target.value })}
+                          />
+                        </label>
+                      )}
+                      {background?.traits.map((tr) => (
+                        <RulesText key={tr.name} title={term(tr.name, 'feature')} text={tr.text} />
+                      ))}
+                    </>
+                  )}
+                </div>
+              )}
               {cat ? (
                 <>
                   <CatalogList
@@ -1669,7 +1783,7 @@ export function CreateCharacterPage() {
                           : t('Atributos à escolha')
                     }
                   />
-                  {background && (
+                  {background && !customBg.on && (
                     <div className="catalog-detail">
                       <h3>
                         {term(background.name)} <SourceTag item={background} books={books} />
@@ -1708,21 +1822,19 @@ export function CreateCharacterPage() {
                     {backgroundList.map((b) => (
                       <button
                         key={b}
-                        className={`choice ${concept.background === b ? 'on' : ''}`}
-                        onClick={() => setConcept({ ...concept, background: b })}
+                        className={`choice ${!customBg.on && concept.background === b ? 'on' : ''}`}
+                        onClick={() => {
+                          setConcept({ ...concept, background: b });
+                          if (customBg.on) {
+                            setCustomBg({ ...customBg, on: false });
+                            clearBackgroundChoices();
+                          }
+                        }}
                       >
                         <strong>{term(b)}</strong>
                       </button>
                     ))}
                   </div>
-                  <label style={{ marginTop: 12 }}>
-                    <span className="field-label">{t('Outro antecedente')}</span>
-                    <input
-                      placeholder={t('Digite se não estiver na lista')}
-                      value={backgroundList.includes(concept.background) ? '' : concept.background}
-                      onChange={(e) => setConcept({ ...concept, background: e.target.value })}
-                    />
-                  </label>
                 </>
               )}
 
@@ -1967,7 +2079,9 @@ export function CreateCharacterPage() {
                                 name: term(background.name),
                                 feat: term(background.feat, 'feature'),
                               })
-                            : t('Escolha um talento de origem (antecedentes antigos não definem um).')
+                            : customBg.on
+                              ? t('Antecedente personalizado: escolha qualquer talento de origem.')
+                              : t('Escolha um talento de origem (antecedentes antigos não definem um).')
                         }
                       />
                       {background?.featRef && !customAll ? (
@@ -2077,7 +2191,7 @@ export function CreateCharacterPage() {
                 {!cat && (
                   <label>
                     <span className="field-label">{t('Talento de origem')}</span>
-                    {customAll ? (
+                    {customAll || (customBg.on && !is2014) ? (
                       <input value={originFeatName} onChange={(e) => setProf({ ...prof, originFeat: e.target.value })} />
                     ) : (
                       <span>{term(originFeatName, 'feature') || '—'}</span>

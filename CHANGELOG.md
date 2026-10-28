@@ -19,6 +19,18 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
   conjuração e listas de magias) também saem em português; a prosa própria de cada
   monstro continua no original.
 
+## 2026-10-28
+
+### Adicionado
+
+- Ficha: **antecedente personalizado** nas duas edições, com nome e descrição dados pelo
+  jogador (a descrição também fica editável na aba História da ficha). Na 5.5 segue a
+  regra de 2024: +2/+1 ou +1/+1/+1 em quaisquer atributos, um talento de origem à
+  escolha, 2 perícias, 1 ferramenta e 50 PO. Na 5e 2014 segue o "Customizing a
+  Background" do PHB: 2 perícias, 2 entre ferramentas e idiomas, e a característica e o
+  equipamento de outro antecedente (ou uma característica própria).
+  ([#26](https://github.com/zorzolucas/dnd55-webapp/pull/26))
+
 ## 2026-10-27
 
 ### Adicionado

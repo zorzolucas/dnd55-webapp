@@ -114,6 +114,7 @@ export const characterSheetSchema = z.object({
   playerName: z.string().max(80).default(''),
   species: z.string().max(60).default(''),
   background: z.string().max(60).default(''),
+  backgroundDescription: z.string().max(4000).default(''), // antecedente personalizado ou anotações
   alignment: z.string().max(40).default(''),
   size: z.enum(['Tiny', 'Small', 'Medium', 'Large']).default('Medium'),
   xp: z.number().int().min(0).default(0),
