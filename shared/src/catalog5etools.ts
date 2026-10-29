@@ -1249,16 +1249,43 @@ function traitsOf(entries: Json): CatalogTrait[] {
     .map((e: Json) => ({ name: stripTags(e.name), text: text(e.entries ?? e.entry) }));
 }
 
+// Sub-raça (ou cópia com outro nome, como Goblin (Dankwood) AWM) cuja reimpressão
+// pré-5.5 é a própria raça base: ali ela virou opção dentro da raça ou nem existe mais
+// (Aasimar VGM → MPMM: Caído, Protetor e Flagelo; Shifter ERLW → MPMM). Essa
+// reimpressão não a substitui; uma espécie própria substitui (Elf (Eladrin) MTF →
+// Eladrin MPMM), e a versão 5.5 da raça também (Elf (High) PHB → Elf XPHB).
+function subraceOrigin(r: Json, published: Published): CatalogOrigin {
+  const o = origin(r, published);
+  if (!r._parent || !o.superseded) return o;
+  const kept = asArray(r.reprintedAs)
+    .map((x: Json) => String((typeof x === 'string' ? x : x?.uid) ?? '').split('|'))
+    .filter(([name, source = '']) => !(lc(name) === lc(r._parent) && isPre55({ source }, published)));
+  return {
+    ...o,
+    superseded: kept.length > 0,
+    supersededLegacy: o.legacy && kept.some(([, source = '']) => source && isPre55({ source }, published)),
+  };
+}
+
 function buildSpecies(file: Json, published: Published): CatalogSpecies[] {
   const subraces = asArray(file?.subrace);
   const sameRace = (r: Json, sub: Json) => lc(r.name) === lc(sub.raceName) && lc(r.source) === lc(sub.raceSource);
   // Sub-raça sem nome é a versão padrão da raça (ex.: Humano 2014 com +1 em tudo).
-  const races = resolveCopies(asArray(file?.race)).map((r) => {
+  // Cópia com outro nome (Goblin (Dankwood) AWM ← Goblin VGM) é variação da base.
+  const withParent = asArray(file?.race).map((r: Json) =>
+    r?._copy?.name && lc(r._copy.name) !== lc(r.name) ? { ...r, _parent: r._copy.name } : r,
+  );
+  const races = resolveCopies(withParent).map((r) => {
     const std = subraces.find((s) => !s?.name && !s?._copy && sameRace(r, s));
     // Raça 2014 com sub-raças obrigatórias (Elf, Dwarf…); "Variant; …" são opcionais.
     const required = !std && subraces.some((s) => s?.name && !/^variant/i.test(s.name) && sameRace(r, s));
     // Sub-raças nomeadas (Variant…) partem da raça sem a versão padrão.
-    return { ...r, ...(std?.ability ? { ability: mergeAbility(r.ability, std.ability) } : {}), _ownAbility: r.ability, _requiresSubrace: required };
+    return {
+      ...r,
+      ...(std?.ability ? { ability: mergeAbility(r.ability, std.ability) } : {}),
+      _ownAbility: r.ability,
+      _requiresSubrace: required,
+    };
   });
   const all: Json[] = [...races];
   for (const sub of subraces) {
@@ -1284,6 +1311,7 @@ function buildSpecies(file: Json, published: Published): CatalogSpecies[] {
       edition: sub.edition ?? race.edition,
       // Subraça de espécie que ganhou versão 5.5 também é substituída.
       reprintedAs: sub.reprintedAs ?? race.reprintedAs,
+      _parent: race.name,
     });
   }
   return all
@@ -1292,7 +1320,7 @@ function buildSpecies(file: Json, published: Published): CatalogSpecies[] {
       const { speed, text: speedText } = speedOf(r.speed);
       const sk = skillsFrom(r.skillProficiencies);
       return {
-        ...origin(r, published),
+        ...subraceOrigin(r, published),
         size: asArray(r.size).map((s: string) => SIZE_CODES[s] ?? s),
         speed,
         speedText,

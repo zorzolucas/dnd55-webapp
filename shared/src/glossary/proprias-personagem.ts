@@ -462,6 +462,16 @@ Winged = Alado
 Hellfire = Fogo Infernal
 Devil's Tongue = Língua do Diabo
 
+# Traços de sub-raças (Aasimar VGM, Shifter ERLW, Goblin de Dankwood)
+Necrotic Shroud = Mortalha Necrótica
+Radiant Consumption = Consumação Radiante
+Speak with Small Beasts = Falar com Bestas Pequenas
+Shifting Feature = Característica de Mudança
+Natural Athlete = Atleta Nato
+Fierce = Feroz
+Graceful = Gracioso
+Natural Tracker = Rastreador Nato
+
 # Características de classe e subclasse
 Caravaneer Spells = Magias do Caravaneiro
 Arcane Caravan = Caravana Arcana

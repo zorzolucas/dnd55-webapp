@@ -86,6 +86,14 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ### Corrigido
 
+- Espécies (ficha 2014): voltaram as **sub-raças que a reimpressão do Monsters of the
+  Multiverse absorveu**: Aasimar Caído, Protetor e Flagelo (Volo's), Metamorfo
+  Couro-Bestial, Dente-Longo, Passo-Ligeiro e Caça-Selvagem (Eberron) e Goblin de
+  Dankwood (que também aparece no modo compatível da 5.5). Sub-raças que viraram
+  espécie própria (Eladrin, Duergar, Genasi…) continuam só na versão nova. Os traços
+  delas (Mortalha Necrótica, Consumação Radiante…) saem traduzidos.
+  ([#33](https://github.com/zorzolucas/dnd55-webapp/pull/33))
+
 - Ficha: os campos de **espaços de magia** (gastos / total) cortavam os números; agora
   mostram os dígitos inteiros, sem as setinhas.
   ([#32](https://github.com/zorzolucas/dnd55-webapp/pull/32))
