@@ -23,6 +23,8 @@ import {
   itemGear,
   spellCombat,
   spellDamage,
+  sheetSpellLists,
+  spellOnSheetLists,
   spellToSheet,
   splitRollable,
   suggestedMaxHp,
@@ -37,7 +39,7 @@ import {
 } from '@dnd55/shared';
 import { Avatar, DiceButton, RollButton, RollModeToggle, Tile } from './ui';
 import { SpellNameInput } from './SpellNameInput';
-import { useSpellCatalog } from '../lib/catalog';
+import { useCharacterCatalog, useSpellCatalog } from '../lib/catalog';
 import { classLabelText, feet, itemNotes, spellMeta, t, term, terms, tk } from '../lib/i18n';
 
 interface Props {
@@ -61,12 +63,29 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
   const [newSpell, setNewSpell] = useState(''); // linha recém-acrescentada, para focar o nome
   // Catálogo de magias para sugerir ao acrescentar uma. Na 5.5 entram também as magias
   // antigas que não ganharam versão 5.5 (modo compatível); na 2014, só as pré-5.5.
-  const { data: spellCatalog } = useSpellCatalog(!readOnly && tab === 'Ataques e magias');
+  // Por padrão só as listas que a classe/subclasse libera; "Qualquer magia" abre o livro
+  // todo. Nos dois casos, até o maior círculo que as classes alcançam no nível atual
+  // (no mínimo o 1º, para magias de talentos como Iniciado em Magia).
+  const [anySpell, setAnySpell] = useState(false);
+  const spellTab = !readOnly && tab === 'Ataques e magias';
+  const { data: spellCatalog } = useSpellCatalog(spellTab);
+  const { data: charCatalog } = useCharacterCatalog(spellTab);
   const edition = sheet.edition ?? '55';
   const pinned = (sp: { id: string; source?: string }) => Number(sp.id === newSpell && !sp.source);
+  const lists = useMemo(
+    () => sheetSpellLists(sheet, charCatalog?.available ? charCatalog.classes : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [charCatalog, edition, JSON.stringify(sheet.classes), JSON.stringify(sheet.abilities)],
+  );
+  const maxCircle = Math.max(1, ...lists.map((l) => l.maxLevel));
   const bookSpells = useMemo(
-    () => (spellCatalog ?? []).filter((s) => contentVisible(s, editionMode(edition, edition === '55'))),
-    [spellCatalog, edition],
+    () =>
+      (spellCatalog ?? []).filter(
+        (s) =>
+          contentVisible(s, editionMode(edition, edition === '55')) &&
+          (anySpell ? s.level <= maxCircle : spellOnSheetLists(s, lists)),
+      ),
+    [spellCatalog, edition, anySpell, maxCircle, lists],
   );
   const d = deriveStats(sheet);
   // Com a CA automática, armorClass acompanha o equipamento e os atributos.
@@ -963,6 +982,13 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                               known={sheet.spellcasting.spells.map((x) => x.name)}
                               markLegacy={edition === '55'}
                               autoFocus={sp.id === newSpell}
+                              emptyHint={
+                                anySpell
+                                  ? t('Nenhuma magia do livro até o {n}º círculo com esse nome.', { n: maxCircle })
+                                  : t(
+                                      'Nenhuma magia das suas classes com esse nome. Marque "Qualquer magia" para ver o livro todo.',
+                                    )
+                              }
                             />
                           )}
                           {sp.description && (
@@ -1021,21 +1047,46 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
               </tbody>
             </table>
             {!readOnly && (
-              <button
-                className="link"
-                onClick={() => {
-                  const id = uid();
-                  setNewSpell(id);
-                  set({
-                    spellcasting: {
-                      ...sheet.spellcasting,
-                      spells: [...sheet.spellcasting.spells, { id, name: '', level: 0, prepared: false, notes: '' }],
-                    },
-                  });
-                }}
-              >
-                {t('+ magia')}
-              </button>
+              <div className="row wrap spell-add">
+                <button
+                  className="link"
+                  onClick={() => {
+                    const id = uid();
+                    setNewSpell(id);
+                    set({
+                      spellcasting: {
+                        ...sheet.spellcasting,
+                        spells: [...sheet.spellcasting.spells, { id, name: '', level: 0, prepared: false, notes: '' }],
+                      },
+                    });
+                  }}
+                >
+                  {t('+ magia')}
+                </button>
+                {spellCatalog && (
+                  <>
+                    <label className="inline small">
+                      <input type="checkbox" checked={anySpell} onChange={(e) => setAnySpell(e.target.checked)} />
+                      {t('Qualquer magia')}
+                    </label>
+                    <span className="muted small">
+                      {anySpell || !lists.length
+                        ? t('Sugestões do livro todo até o {n}º círculo.', { n: maxCircle })
+                        : t('Sugestões das suas classes: {lists}.', {
+                            lists: lists
+                              .map((l) => {
+                                const id = l.listClass.split('|')[0].toLowerCase() as keyof typeof CLASSES;
+                                const name = CLASSES[id] ? t(CLASSES[id].name) : l.listClass.split('|')[0];
+                                return l.maxLevel
+                                  ? t('{cls} até o {n}º círculo', { cls: name, n: l.maxLevel })
+                                  : t('{cls} (só truques)', { cls: name });
+                              })
+                              .join(', '),
+                          })}
+                    </span>
+                  </>
+                )}
+              </div>
             )}
           </section>
         </div>

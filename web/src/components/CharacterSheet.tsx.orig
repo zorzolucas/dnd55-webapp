@@ -1,0 +1,1423 @@
+import { useMemo, useState, type ReactNode } from 'react';
+import {
+  ABILITIES,
+  ABILITY_ABBR,
+  ABILITY_NAMES,
+  CLASSES,
+  CLASS_IDS,
+  CONDITIONS,
+  CONDITION_KEYS,
+  EXHAUSTION_2014,
+  SKILLS,
+  SKILL_KEYS,
+  cantripTier,
+  classLabel,
+  contentVisible,
+  editionMode,
+  critFormula,
+  deriveStats,
+  equipItem,
+  formatModifier,
+  hasSpellCombat,
+  hitDice,
+  itemGear,
+  spellCombat,
+  spellDamage,
+  spellToSheet,
+  splitRollable,
+  suggestedMaxHp,
+  withDerivedAc,
+  type DerivedStats,
+  type InventoryItem,
+  type ItemArmor,
+  type CatalogSpell,
+  type CharacterSheet as Sheet,
+  type ProficiencyLevel,
+  type TermKind,
+} from '@dnd55/shared';
+import { Avatar, DiceButton, RollButton, RollModeToggle, Tile } from './ui';
+import { SpellNameInput } from './SpellNameInput';
+import { useSpellCatalog } from '../lib/catalog';
+import { classLabelText, feet, itemNotes, spellMeta, t, term, terms, tk } from '../lib/i18n';
+
+interface Props {
+  sheet: Sheet;
+  readOnly?: boolean;
+  onChange?: (next: Sheet) => void;
+}
+
+// Os nomes das abas são as chaves de tradução.
+const TABS = [tk('Principal'), tk('Ataques e magias'), tk('Inventário'), tk('Traços'), tk('História')] as const;
+const PROF_CYCLE: ProficiencyLevel[] = ['none', 'proficient', 'expertise'];
+const PROF_MARK = { none: '○', proficient: '●', expertise: '◆' };
+const ABILITY_ORDER = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;
+const uid = () => crypto.randomUUID();
+const ARMOR_KIND = { light: tk('leve'), medium: tk('média'), heavy: tk('pesada'), shield: tk('escudo') } as const;
+
+export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
+  const [tab, setTab] = useState<(typeof TABS)[number]>('Principal');
+  const [hpDelta, setHpDelta] = useState('');
+  const [castAt, setCastAt] = useState<Record<string, number>>({}); // círculo escolhido por magia
+  const [newSpell, setNewSpell] = useState(''); // linha recém-acrescentada, para focar o nome
+  // Catálogo de magias para sugerir ao acrescentar uma. Na 5.5 entram também as magias
+  // antigas que não ganharam versão 5.5 (modo compatível); na 2014, só as pré-5.5.
+  const { data: spellCatalog } = useSpellCatalog(!readOnly && tab === 'Ataques e magias');
+  const edition = sheet.edition ?? '55';
+  const pinned = (sp: { id: string; source?: string }) => Number(sp.id === newSpell && !sp.source);
+  const bookSpells = useMemo(
+    () => (spellCatalog ?? []).filter((s) => contentVisible(s, editionMode(edition, edition === '55'))),
+    [spellCatalog, edition],
+  );
+  const d = deriveStats(sheet);
+  // Com a CA automática, armorClass acompanha o equipamento e os atributos.
+  const set = (patch: Partial<Sheet>) => !readOnly && onChange?.(withDerivedAc({ ...sheet, ...patch }));
+  const equip = (item: InventoryItem, on: boolean) => set(equipItem(sheet, item.id, on));
+  const armorReason = t('armadura sem treinamento');
+  const stealthReason = t('armadura com desvantagem em Furtividade');
+  const castable = d.spellSaveDc !== undefined;
+  const spellAttacks = [...sheet.spellcasting.spells]
+    .filter((sp) => sp.level === 0 || sp.prepared)
+    .map((sp) => ({ sp, combat: spellCombat(sp) }))
+    .filter((x) => hasSpellCombat(x.combat))
+    .sort((a, b) => a.sp.level - b.sp.level || a.sp.name.localeCompare(b.sp.name));
+  // Resumo: só as armas que estão na mão (ataques sem item do inventário contam como prontos).
+  const quickAttacks = sheet.attacks
+    .map((atk, i) => ({ atk, derived: d.attacks[i] }))
+    .filter((x) => x.derived.equipped && (x.atk.name || x.derived.damage));
+  // Perícias em ordem alfabética no idioma da tela.
+  const skillOrder = [...SKILL_KEYS].sort((a, b) => term(SKILLS[a].name).localeCompare(term(SKILLS[b].name)));
+  const skillDisadvantage = (s: (typeof SKILL_KEYS)[number]) =>
+    d.skills[s].disadvantage ? (d.checkDisadvantage[SKILLS[s].ability] ? armorReason : stealthReason) : undefined;
+
+  const num = (value: number, apply: (n: number) => void, attrs: { min?: number; max?: number } = {}) => (
+    <input
+      type="number"
+      value={value}
+      disabled={readOnly}
+      {...attrs}
+      onChange={(e) => e.target.value !== '' && apply(Math.trunc(+e.target.value))}
+    />
+  );
+  const text = (value: string, apply: (s: string) => void, placeholder = '') => (
+    <input value={value} disabled={readOnly} placeholder={placeholder} onChange={(e) => apply(e.target.value)} />
+  );
+  // Nome de jogo: mostra o termo no idioma da tela; o que o jogador digitar é gravado como está.
+  const named = (value: string, apply: (s: string) => void, kind?: TermKind, placeholder = '') => {
+    const shown = value.includes(',') ? terms(value, kind) : term(value, kind);
+    return (
+      <input
+        value={shown}
+        disabled={readOnly}
+        placeholder={placeholder}
+        onChange={(e) => apply(e.target.value === shown ? value : e.target.value)}
+      />
+    );
+  };
+  const area = (value: string, apply: (s: string) => void, rows = 6) => (
+    <textarea value={value} disabled={readOnly} rows={rows} onChange={(e) => apply(e.target.value)} />
+  );
+
+  function applyHp(kind: 'damage' | 'heal') {
+    const n = Math.abs(parseInt(hpDelta, 10));
+    if (!n) return;
+    const hp = { ...sheet.hp };
+    if (kind === 'heal') hp.current = Math.min(hp.max, Math.max(0, hp.current) + n);
+    else {
+      // Dano consome PV temporários primeiro.
+      const fromTemp = Math.min(hp.temp, n);
+      hp.temp -= fromTemp;
+      hp.current = Math.max(0, hp.current - (n - fromTemp));
+    }
+    set({ hp });
+    setHpDelta('');
+  }
+
+  return (
+    <div className="sheet">
+      <header className="sheet-header card">
+        <Avatar name={sheet.name} large />
+        <div className="grow">
+          {readOnly ? (
+            <h1>{sheet.name}</h1>
+          ) : (
+            <input className="title-input" value={sheet.name} onChange={(e) => set({ name: e.target.value })} />
+          )}
+          <p className="muted">
+            {[term(sheet.species), term(sheet.background), classLabelText(classLabel(sheet))]
+              .filter(Boolean)
+              .join(' · ')}{' '}
+            · {t('nível {level}', { level: d.level })}
+          </p>
+        </div>
+        <label className={`inspiration ${sheet.heroicInspiration ? 'on' : ''}`}>
+          <input
+            type="checkbox"
+            checked={sheet.heroicInspiration}
+            disabled={readOnly}
+            onChange={(e) => set({ heroicInspiration: e.target.checked })}
+          />
+          {sheet.edition === '2014' ? t('Inspiração') : t('Inspiração heroica')}
+        </label>
+      </header>
+
+      <div className="stat-strip">
+        <Tile icon="⛨" label={t('Classe de armadura')} value={d.armorClass} />
+        <Tile
+          icon="♥"
+          label={t('Pontos de vida')}
+          value={
+            <>
+              {sheet.hp.current}
+              <span className="muted small"> / {sheet.hp.max}</span>
+              {sheet.hp.temp > 0 && <span className="temp-hp"> +{sheet.hp.temp}</span>}
+            </>
+          }
+        />
+        <div className="stat-tile">
+          <span className="i">⚡</span>
+          <RollButton
+            kind="initiative"
+            label={t('Iniciativa')}
+            bonus={d.initiative}
+            className="v"
+            disadvantage={d.checkDisadvantage.dex ? armorReason : undefined}
+          />
+          <span className="l">{t('Iniciativa')}</span>
+        </div>
+        <Tile icon="➜" label={t('Deslocamento')} value={feet(d.speed)} />
+        <Tile icon="★" label={t('Proficiência')} value={formatModifier(d.proficiencyBonus)} />
+        <Tile icon="👁" label={t('Percepção passiva')} value={d.passivePerception} />
+      </div>
+      <div className="roll-bar">
+        <p className="muted small">{t('Clique em qualquer bônus para rolar um d20.')}</p>
+        <RollModeToggle />
+      </div>
+
+      <nav className="tabs">
+        {TABS.map((name) => (
+          <button key={name} className={name === tab ? 'active' : ''} onClick={() => setTab(name)}>
+            {t(name)}
+          </button>
+        ))}
+      </nav>
+
+      {tab === 'Principal' && (
+        <>
+          <section className="card quick">
+            <div className="quick-head">
+              <h3>{t('Resumo rápido')}</h3>
+              <button className="link small" onClick={() => setTab('Ataques e magias')}>
+                {t('ver ataques e magias')}
+              </button>
+            </div>
+            {quickAttacks.length === 0 && spellAttacks.length === 0 ? (
+              <p className="muted small">{t('Nenhuma arma equipada nem magia de ataque preparada.')}</p>
+            ) : (
+              <ul className="quick-attacks">
+                {quickAttacks.map(({ atk, derived }) => {
+                  const name = term(atk.name, 'item') || t('arma');
+                  return (
+                    <li key={atk.id}>
+                      <span className="quick-name">{name}</span>
+                      <RollButton
+                        kind="attack"
+                        label={t('Ataque: {name}', { name })}
+                        bonus={derived.toHit}
+                        className="strong"
+                        disadvantage={derived.disadvantage.map((r) => t(r)).join(', ') || undefined}
+                      />
+                      <span className="quick-damage">
+                        {derived.damage ? (
+                          <DamageButtons name={name} damage={derived.damage} crit={derived.crit} versatile={derived.versatile} />
+                        ) : (
+                          '—'
+                        )}
+                        <span className="muted small">
+                          {[term(atk.damageType), sheet.edition !== '2014' && term(atk.mastery)].filter(Boolean).join(' · ')}
+                        </span>
+                      </span>
+                    </li>
+                  );
+                })}
+                {spellAttacks.map(({ sp, combat }) => {
+                  const damage = spellDamage(sp, combat, d.level, sp.level);
+                  const name = term(sp.name, 'spell') || t('Magia');
+                  return (
+                    <li key={sp.id} className="spell">
+                      <span className="quick-name">
+                        {name} <span className="muted small">{sp.level === 0 ? t('Truque') : t('{n}º', { n: sp.level })}</span>
+                      </span>
+                      {combat.attack && castable ? (
+                        <RollButton
+                          kind="attack"
+                          label={t('Ataque: {name}', { name })}
+                          bonus={d.spellAttack!}
+                          className="strong"
+                          disadvantage={d.armor.noSpellcasting ? armorReason : undefined}
+                        />
+                      ) : (
+                        <span className="spell-save">
+                          {combat.save ? `${castable ? t('CD {dc}', { dc: d.spellSaveDc! }) : ''} ${t(ABILITY_ABBR[combat.save])}` : '—'}
+                        </span>
+                      )}
+                      <span className="quick-damage">
+                        {damage ? (
+                          <DamageButtons name={name} damage={damage} crit={combat.attack ? critFormula(damage) : ''} />
+                        ) : (
+                          '—'
+                        )}
+                        <span className="muted small">{term(combat.damageType)}</span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            <div className="quick-tests">
+              <div>
+                <span className="field-label">{t('Salvaguardas')}</span>
+                <div className="quick-chips">
+                  {ABILITIES.map((a) => (
+                    <span key={a} className={`quick-chip ${d.saves[a].proficient ? 'prof' : ''}`}>
+                      {t(ABILITY_ABBR[a])}
+                      <RollButton
+                        kind="save"
+                        label={t('Salvaguarda de {ability}', { ability: t(ABILITY_NAMES[a]) })}
+                        bonus={d.saves[a].bonus}
+                        disadvantage={d.saves[a].disadvantage ? armorReason : undefined}
+                      />
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <span className="field-label">{t('Perícias com proficiência')}</span>
+                <div className="quick-chips">
+                  {skillOrder.filter((s) => d.skills[s].level !== 'none').length === 0 && (
+                    <span className="muted small">{t('nenhuma')}</span>
+                  )}
+                  {skillOrder
+                    .filter((s) => d.skills[s].level !== 'none')
+                    .map((s) => (
+                      <span key={s} className="quick-chip prof">
+                        {term(SKILLS[s].name)}
+                        {d.skills[s].level === 'expertise' && <span title={t('Especialização')}>◆</span>}
+                        <RollButton
+                          kind="skill"
+                          label={term(SKILLS[s].name)}
+                          bonus={d.skills[s].bonus}
+                          disadvantage={skillDisadvantage(s)}
+                        />
+                      </span>
+                    ))}
+                </div>
+              </div>
+              {castable && (
+                <div>
+                  <span className="field-label">{t('Conjuração')}</span>
+                  <div className="quick-chips">
+                    <span className="quick-chip">
+                      {t('CD de magia')} <strong>{d.spellSaveDc}</strong>
+                    </span>
+                    <span className="quick-chip">
+                      {t('Ataque de magia')}
+                      <RollButton
+                        kind="attack"
+                        label={t('Ataque de magia')}
+                        bonus={d.spellAttack!}
+                        disadvantage={d.armor.noSpellcasting ? armorReason : undefined}
+                      />
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+
+          <div className="sheet-main">
+            <div className="sheet-left">
+              <section className="card">
+                <h3>{t('Atributos')}</h3>
+                <div className="ability-grid">
+                  {ABILITY_ORDER.map((a) => (
+                    <section key={a} className="ability-tile">
+                      <span className="ability-name">{t(ABILITY_NAMES[a])}</span>
+                      <div className="ability-values">
+                        <span className="ability-mod">
+                          <RollButton
+                            kind="check"
+                            label={t('Teste de {ability}', { ability: t(ABILITY_NAMES[a]) })}
+                            bonus={d.modifiers[a] + d.d20Penalty}
+                            className="mod"
+                            disadvantage={d.checkDisadvantage[a] ? armorReason : undefined}
+                          />
+                          <span className="field-label">{t('Modificador')}</span>
+                        </span>
+                        <span className="ability-score">
+                          {num(sheet.abilities[a], (n) => set({ abilities: { ...sheet.abilities, [a]: n } }), {
+                            min: 1,
+                            max: 30,
+                          })}
+                          <span className="field-label">{t('Valor')}</span>
+                        </span>
+                      </div>
+                      <div className={`ability-save ${d.saves[a].proficient ? 'prof' : ''}`}>
+                        <span
+                          className="prof-mark"
+                          title={d.saves[a].proficient ? t('Proficiente') : t('Sem proficiência')}
+                        >
+                          {d.saves[a].proficient ? '●' : '○'}
+                        </span>
+                        <RollButton
+                          kind="save"
+                          label={t('Salvaguarda de {ability}', { ability: t(ABILITY_NAMES[a]) })}
+                          bonus={d.saves[a].bonus}
+                          className="bonus"
+                          disadvantage={d.saves[a].disadvantage ? armorReason : undefined}
+                        />
+                        <span>{t('Salvaguarda')}</span>
+                      </div>
+                    </section>
+                  ))}
+                </div>
+              </section>
+
+              <section className="card">
+                <h3>{t('Perícias')}</h3>
+                <ul className="skill-list">
+                  {skillOrder.map((s) => {
+                    const lvl = d.skills[s].level;
+                    return (
+                      <li key={s} className={lvl !== 'none' ? 'prof' : ''}>
+                        <button
+                          className="prof-toggle"
+                          disabled={readOnly}
+                          title={t('Clique: nenhuma → proficiente → especialização')}
+                          onClick={() =>
+                            set({ skills: { ...sheet.skills, [s]: PROF_CYCLE[(PROF_CYCLE.indexOf(lvl) + 1) % 3] } })
+                          }
+                        >
+                          {PROF_MARK[lvl]}
+                        </button>
+                        <RollButton
+                          kind="skill"
+                          label={term(SKILLS[s].name)}
+                          bonus={d.skills[s].bonus}
+                          className="bonus"
+                          disadvantage={skillDisadvantage(s)}
+                        />
+                        <span className="grow">{term(SKILLS[s].name)}</span>
+                        <span className="skill-ability">{t(ABILITY_ABBR[SKILLS[s].ability])}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <p className="muted small passives">
+                  {t('Percepção passiva {perception} · Intuição passiva {insight} · Investigação passiva {investigation}', {
+                    perception: d.passivePerception,
+                    insight: d.passiveInsight,
+                    investigation: d.passiveInvestigation,
+                  })}
+                </p>
+              </section>
+            </div>
+            <div className="sheet-side">
+              <section className="card combat">
+                <h3>{t('Combate')}</h3>
+                <div className="fields">
+                  <Field
+                    label={t('Classe de armadura')}
+                    hint={
+                      !readOnly &&
+                      (sheet.acMode === 'auto' ? (
+                        <button className="link" onClick={() => set({ acMode: 'manual', armorClass: d.armorClass })}>
+                          {t('digitar à mão')}
+                        </button>
+                      ) : (
+                        <button className="link" onClick={() => set({ acMode: 'auto' })}>
+                          {t('pelo equipamento: {n}', { n: d.armor.armorClass })}
+                        </button>
+                      ))
+                    }
+                  >
+                    {sheet.acMode === 'auto' ? (
+                      <span className="field-value" title={t('Calculada pela armadura e escudo equipados')}>
+                        {d.armorClass}
+                      </span>
+                    ) : (
+                      num(sheet.armorClass, (n) => set({ armorClass: Math.max(0, Math.min(40, n)) }))
+                    )}
+                  </Field>
+                  {sheet.acMode === 'auto' && (
+                    <Field label={t('Outros bônus de CA')}>
+                      {num(sheet.acBonus, (n) => set({ acBonus: Math.max(-10, Math.min(20, n)) }))}
+                    </Field>
+                  )}
+                  <Field label={t('Deslocamento')}>{num(sheet.speed, (n) => set({ speed: n }), { min: 0 })}</Field>
+                  <Field label={t('Bônus de iniciativa')}>
+                    {num(sheet.initiativeBonus, (n) => set({ initiativeBonus: n }))}
+                  </Field>
+                </div>
+                <ArmorSummary d={d} edition={sheet.edition} />
+
+                <h3>{t('Pontos de vida')}</h3>
+                <div className="hp-display">
+                  <strong>{sheet.hp.current}</strong>
+                  <span className="muted">/ {sheet.hp.max}</span>
+                  {sheet.hp.temp > 0 && (
+                    <span className="temp-hp">{t('+{temp} temporários', { temp: sheet.hp.temp })}</span>
+                  )}
+                </div>
+                <div className="hp-bar">
+                  <div style={{ width: `${Math.max(0, Math.min(100, (sheet.hp.current / sheet.hp.max) * 100))}%` }} />
+                </div>
+                <div className="fields">
+                  <Field label={t('Atuais')}>
+                    {num(sheet.hp.current, (n) => set({ hp: { ...sheet.hp, current: n } }))}
+                  </Field>
+                  <Field
+                    label={t('Máximo')}
+                    hint={
+                      !readOnly && (
+                        <button className="link" onClick={() => set({ hp: { ...sheet.hp, max: suggestedMaxHp(sheet) } })}>
+                          {t('sugerido: {n}', { n: suggestedMaxHp(sheet) })}
+                        </button>
+                      )
+                    }
+                  >
+                    {num(sheet.hp.max, (n) => set({ hp: { ...sheet.hp, max: Math.max(1, n) } }), { min: 1 })}
+                  </Field>
+                  <Field label={t('Temporários')}>
+                    {num(sheet.hp.temp, (n) => set({ hp: { ...sheet.hp, temp: Math.max(0, n) } }), { min: 0 })}
+                  </Field>
+                </div>
+                {!readOnly && (
+                  <div className="hp-actions">
+                    <input
+                      type="number"
+                      min={0}
+                      placeholder={t('Valor')}
+                      value={hpDelta}
+                      onChange={(e) => setHpDelta(e.target.value)}
+                    />
+                    <button className="danger" onClick={() => applyHp('damage')}>
+                      {t('Dano')}
+                    </button>
+                    <button className="ok" onClick={() => applyHp('heal')}>
+                      {t('Cura')}
+                    </button>
+                  </div>
+                )}
+
+                <div className="fields">
+                  <Field label={t('Dados de vida')}>
+                    <span className="field-value">
+                      {Object.entries(hitDice(sheet))
+                        .map(([die, n]) => `${n}${die}`)
+                        .join(' + ')}
+                    </span>
+                  </Field>
+                  <Field label={t('Usados')}>
+                    {num(sheet.hitDiceUsed, (n) => set({ hitDiceUsed: Math.max(0, Math.min(d.level, n)) }), {
+                      min: 0,
+                      max: d.level,
+                    })}
+                  </Field>
+                  <Field label={t('Exaustão')} hint={sheet.exhaustion > 0 && exhaustionText(sheet)}>
+                    {num(sheet.exhaustion, (n) => set({ exhaustion: Math.max(0, Math.min(6, n)) }), { min: 0, max: 6 })}
+                  </Field>
+                </div>
+
+                {sheet.hp.current <= 0 && (
+                  <div className="row">
+                    <Pips
+                      label={t('Sucessos')}
+                      value={sheet.deathSaves.successes}
+                      readOnly={readOnly}
+                      onChange={(v) => set({ deathSaves: { ...sheet.deathSaves, successes: v } })}
+                    />
+                    <Pips
+                      label={t('Falhas')}
+                      value={sheet.deathSaves.failures}
+                      readOnly={readOnly}
+                      onChange={(v) => set({ deathSaves: { ...sheet.deathSaves, failures: v } })}
+                    />
+                  </div>
+                )}
+
+                <h3>{t('Condições')}</h3>
+                <div className="chips">
+                  {CONDITION_KEYS.map((c) => {
+                    const on = sheet.conditions.includes(c);
+                    if (readOnly && !on) return null;
+                    return (
+                      <button
+                        key={c}
+                        className={`chip ${on ? 'on' : ''}`}
+                        disabled={readOnly}
+                        onClick={() =>
+                          set({ conditions: on ? sheet.conditions.filter((x) => x !== c) : [...sheet.conditions, c] })
+                        }
+                      >
+                        {t(CONDITIONS[c])}
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+
+              <section className="card">
+                <h3>{t('Classes')}</h3>
+                {sheet.classes.map((k, i) => (
+                  <div key={i} className="row">
+                    <select
+                      value={k.classId}
+                      disabled={readOnly}
+                      onChange={(e) =>
+                        set({ classes: sheet.classes.map((c, j) => (j === i ? { ...c, classId: e.target.value } : c)) })
+                      }
+                    >
+                      {CLASS_IDS.map((c) => (
+                        <option key={c} value={c}>
+                          {t(CLASSES[c].name)}
+                        </option>
+                      ))}
+                    </select>
+                    {named(
+                      k.subclass,
+                      (s) => set({ classes: sheet.classes.map((c, j) => (j === i ? { ...c, subclass: s } : c)) }),
+                      'feature',
+                      t('Subclasse'),
+                    )}
+                    {num(
+                      k.level,
+                      (n) =>
+                        set({
+                          classes: sheet.classes.map((c, j) =>
+                            j === i ? { ...c, level: Math.max(1, Math.min(20 - (d.level - c.level), n)) } : c,
+                          ),
+                        }),
+                      { min: 1, max: 20 },
+                    )}
+                    {!readOnly && sheet.classes.length > 1 && (
+                      <button className="link" onClick={() => set({ classes: sheet.classes.filter((_, j) => j !== i) })}>
+                        {t('remover')}
+                      </button>
+                    )}
+                  </div>
+                ))}
+                {!readOnly && d.level < 20 && (
+                  <button
+                    className="link"
+                    onClick={() => set({ classes: [...sheet.classes, { classId: 'fighter', subclass: '', level: 1 }] })}
+                  >
+                    {t('+ multiclasse')}
+                  </button>
+                )}
+
+                <h3>{t('Proficiências e idiomas')}</h3>
+                <div className="fields stack">
+                  <Field label={t('Idiomas')}>{named(sheet.languages, (s) => set({ languages: s }))}</Field>
+                  <Field label={t('Armas')}>
+                    {named(sheet.weaponProficiencies, (s) => set({ weaponProficiencies: s }), 'item')}
+                  </Field>
+                  <Field label={t('Ferramentas')}>
+                    {named(sheet.toolProficiencies, (s) => set({ toolProficiencies: s }), 'item')}
+                  </Field>
+                </div>
+                <span className="field-label">{t('Treinamento em armaduras')}</span>
+                <div className="pills" style={{ marginTop: 8 }}>
+                  {(
+                    [
+                      ['light', tk('Leve')],
+                      ['medium', tk('Média')],
+                      ['heavy', tk('Pesada')],
+                      ['shields', tk('Escudos')],
+                    ] as const
+                  ).map(([k, label]) =>
+                    readOnly && !sheet.armorTraining[k] ? null : (
+                      <button
+                        key={k}
+                        className={`pill ${sheet.armorTraining[k] ? 'on' : ''}`}
+                        disabled={readOnly}
+                        onClick={() => set({ armorTraining: { ...sheet.armorTraining, [k]: !sheet.armorTraining[k] } })}
+                      >
+                        {t(label)}
+                      </button>
+                    ),
+                  )}
+                </div>
+              </section>
+            </div>
+          </div>
+        </>
+      )}
+
+      {tab === 'Ataques e magias' && (
+        <div className="sheet-grid">
+          <section className="card span-all">
+            <h3>{t('Armas e truques de dano')}</h3>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>{t('Nome')}</th>
+                  <th>{t('Atributo')}</th>
+                  <th>{t('Prof.')}</th>
+                  <th>{t('Bônus')}</th>
+                  <th>{t('Ataque')}</th>
+                  <th>{t('Dano')}</th>
+                  <th>{t('Tipo')}</th>
+                  {sheet.edition !== '2014' && <th>{t('Maestria')}</th>}
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {sheet.attacks.map((atk, i) => {
+                  const upd = (p: Partial<typeof atk>) =>
+                    set({ attacks: sheet.attacks.map((x, j) => (j === i ? { ...x, ...p } : x)) });
+                  const derived = d.attacks[i];
+                  const item = atk.itemId ? sheet.inventory.find((x) => x.id === atk.itemId) : undefined;
+                  return (
+                    <tr key={atk.id} className={derived.equipped ? '' : 'stowed'}>
+                      <td>
+                        {named(atk.name, (s) => upd({ name: s }), 'item')}
+                        {item && !derived.equipped && (
+                          <span className="muted small">
+                            {t('guardada')}
+                            {!readOnly && (
+                              <>
+                                {' · '}
+                                <button className="link small" onClick={() => equip(item, true)}>
+                                  {t('equipar')}
+                                </button>
+                              </>
+                            )}
+                          </span>
+                        )}
+                      </td>
+                      <td>
+                        <select
+                          value={atk.ability}
+                          disabled={readOnly}
+                          onChange={(e) => upd({ ability: e.target.value as typeof atk.ability })}
+                        >
+                          {ABILITIES.map((a) => (
+                            <option key={a} value={a}>
+                              {t(ABILITY_ABBR[a])}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td>
+                        <input
+                          type="checkbox"
+                          checked={atk.proficient}
+                          disabled={readOnly}
+                          onChange={(e) => upd({ proficient: e.target.checked })}
+                        />
+                      </td>
+                      <td className="narrow">{num(atk.bonus, (n) => upd({ bonus: n }))}</td>
+                      <td>
+                        <RollButton
+                          kind="attack"
+                          label={t('Ataque: {name}', { name: term(atk.name, 'item') || t('arma') })}
+                          bonus={derived.toHit}
+                          className="strong"
+                          disadvantage={derived.disadvantage.map((r) => t(r)).join(', ') || undefined}
+                        />
+                      </td>
+                      <td>
+                        {text(atk.damage, (s) => upd({ damage: s }), '1d8')}
+                        {derived.damage && (
+                          <DamageButtons
+                            name={term(atk.name, 'item') || t('arma')}
+                            damage={derived.damage}
+                            crit={derived.crit}
+                            versatile={derived.versatile}
+                          />
+                        )}
+                      </td>
+                      <td>{named(atk.damageType, (s) => upd({ damageType: s }))}</td>
+                      {sheet.edition !== '2014' && <td>{named(atk.mastery, (s) => upd({ mastery: s }))}</td>}
+                      <td>
+                        {!readOnly && (
+                          <button
+                            className="link"
+                            onClick={() => set({ attacks: sheet.attacks.filter((_, j) => j !== i) })}
+                          >
+                            ✕
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {!readOnly && (
+              <button
+                className="link"
+                onClick={() =>
+                  set({
+                    attacks: [
+                      ...sheet.attacks,
+                      {
+                        id: uid(),
+                        name: '',
+                        ability: 'str',
+                        proficient: true,
+                        bonus: 0,
+                        damage: '',
+                        damageType: '',
+                        mastery: '',
+                        notes: '',
+                      },
+                    ],
+                  })
+                }
+              >
+                {t('+ ataque')}
+              </button>
+            )}
+          </section>
+
+          {spellAttacks.length > 0 && (
+            <section className="card span-all">
+              <h3>{t('Magias de ataque')}</h3>
+              {d.armor.noSpellcasting && (
+                <p className="warn-line">{t('Vestindo armadura sem treinamento: não pode conjurar magias.')}</p>
+              )}
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>{t('Magia')}</th>
+                    <th>{t('Círculo')}</th>
+                    <th>{t('Acerto ou CD')}</th>
+                    <th>{t('Dano')}</th>
+                    <th>{t('Tipo')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {spellAttacks.map(({ sp, combat }) => {
+                    const slot = Math.max(sp.level, castAt[sp.id] ?? sp.level);
+                    const damage = spellDamage(sp, combat, d.level, slot);
+                    const name = term(sp.name, 'spell') || t('Magia');
+                    const levels = combat.upcast
+                      ? Array.from({ length: 10 - sp.level }, (_, k) => sp.level + k).filter(
+                          (l) => l === sp.level || sheet.spellcasting.slots[l - 1]?.max > 0,
+                        )
+                      : [];
+                    return (
+                      <tr key={sp.id}>
+                        <td>
+                          <strong>{name}</strong>
+                          {combat.beams && d.level >= 5 && (
+                            <span className="muted small"> {t('{n} raios', { n: cantripTier(d.level) })}</span>
+                          )}
+                        </td>
+                        <td className="narrow">
+                          {sp.level === 0 ? (
+                            t('Truque')
+                          ) : levels.length > 1 ? (
+                            <select value={slot} onChange={(e) => setCastAt({ ...castAt, [sp.id]: +e.target.value })}>
+                              {levels.map((l) => (
+                                <option key={l} value={l}>
+                                  {t('{n}º', { n: l })}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            t('{n}º', { n: sp.level })
+                          )}
+                        </td>
+                        <td>
+                          {combat.attack && castable && (
+                            <RollButton
+                              kind="attack"
+                              label={t('Ataque: {name}', { name })}
+                              bonus={d.spellAttack!}
+                              className="strong"
+                              disadvantage={d.armor.noSpellcasting ? armorReason : undefined}
+                            />
+                          )}
+                          {combat.save && (
+                            <span className="spell-save">
+                              {castable && t('CD {dc}', { dc: d.spellSaveDc! })} {t(ABILITY_ABBR[combat.save])}
+                            </span>
+                          )}
+                          {!castable && !combat.save && '—'}
+                        </td>
+                        <td>
+                          {damage ? (
+                            <DamageButtons name={name} damage={damage} crit={combat.attack ? critFormula(damage) : ''} />
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                        <td>{term(combat.damageType)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              <p className="muted small">
+                {t('Magias preparadas e truques com ataque, salvaguarda ou dano. Truques ficam mais fortes nos níveis 5, 11 e 17.')}
+              </p>
+            </section>
+          )}
+
+          <section className="card span-all">
+            <h3>{t('Conjuração')}</h3>
+            <div className="row wrap">
+              <label className="inline">
+                {t('Atributo')}
+                <select
+                  value={sheet.spellcasting.ability ?? ''}
+                  disabled={readOnly}
+                  onChange={(e) =>
+                    set({
+                      spellcasting: {
+                        ...sheet.spellcasting,
+                        ability: (e.target.value || undefined) as typeof sheet.spellcasting.ability,
+                      },
+                    })
+                  }
+                >
+                  <option value="">{t('da classe')}</option>
+                  {ABILITIES.map((a) => (
+                    <option key={a} value={a}>
+                      {t(ABILITY_NAMES[a])}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {d.spellSaveDc !== undefined ? (
+                <>
+                  <Tile label={t('CD de magia')} value={d.spellSaveDc} />
+                  <div className="stat-tile">
+                    <RollButton
+                      kind="attack"
+                      label={t('Ataque de magia')}
+                      bonus={d.spellAttack!}
+                      className="v"
+                      disadvantage={d.armor.noSpellcasting ? armorReason : undefined}
+                    />
+                    <span className="l">{t('Ataque de magia')}</span>
+                  </div>
+                </>
+              ) : (
+                <span className="muted">{t('Classe sem conjuração. Escolha um atributo se precisar.')}</span>
+              )}
+            </div>
+            <div className="slots">
+              {sheet.spellcasting.slots.map((slot, i) => (
+                <div key={i} className="slot">
+                  <span className="muted small">{t('{n}º', { n: i + 1 })}</span>
+                  {num(slot.used, (n) => updSlot(i, { used: Math.max(0, Math.min(slot.max, n)) }), { min: 0 })}
+                  <span>/</span>
+                  {num(slot.max, (n) => updSlot(i, { max: Math.max(0, n) }), { min: 0 })}
+                </div>
+              ))}
+            </div>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>{t('Círculo')}</th>
+                  <th>{t('Magia')}</th>
+                  <th>{t('Preparada')}</th>
+                  <th>{t('Notas')}</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {[...sheet.spellcasting.spells]
+                  // A linha nova fica no fim enquanto o nome é digitado, para não pular de lugar.
+                  .sort((a, b) => pinned(a) - pinned(b) || a.level - b.level || a.name.localeCompare(b.name))
+                  .map((sp) => {
+                    const upd = (p: Partial<typeof sp>) =>
+                      set({
+                        spellcasting: {
+                          ...sheet.spellcasting,
+                          spells: sheet.spellcasting.spells.map((x) => (x.id === sp.id ? { ...x, ...p } : x)),
+                        },
+                      });
+                    return (
+                      <tr key={sp.id}>
+                        <td className="narrow">
+                          {num(sp.level, (n) => upd({ level: Math.max(0, Math.min(9, n)) }), { min: 0, max: 9 })}
+                        </td>
+                        <td>
+                          {sp.source || readOnly ? (
+                            named(sp.name, (s) => upd({ name: s }), 'spell')
+                          ) : (
+                            <SpellNameInput
+                              value={sp.name}
+                              onChange={(s) => upd({ name: s })}
+                              onPick={(s: CatalogSpell) => {
+                                const book = spellToSheet(s);
+                                upd({ ...book, id: sp.id, notes: [sp.notes, book.notes].filter(Boolean).join(' · ').slice(0, 500) });
+                              }}
+                              spells={bookSpells}
+                              classIds={sheet.classes.map((c) => c.classId)}
+                              known={sheet.spellcasting.spells.map((x) => x.name)}
+                              markLegacy={edition === '55'}
+                              autoFocus={sp.id === newSpell}
+                            />
+                          )}
+                          {sp.description && (
+                            <details className="rules-text spell-details">
+                              <summary>
+                                {[
+                                  term(sp.school),
+                                  spellMeta(sp.castingTime),
+                                  spellMeta(sp.range),
+                                  spellMeta(sp.duration),
+                                  sp.source,
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </summary>
+                              <div className="body">
+                                {sp.components && (
+                                  <p className="muted small">
+                                    {t('Componentes: {components}', { components: sp.components })}
+                                  </p>
+                                )}
+                                {sp.description}
+                              </div>
+                            </details>
+                          )}
+                        </td>
+                        <td>
+                          <input
+                            type="checkbox"
+                            checked={sp.prepared}
+                            disabled={readOnly}
+                            onChange={(e) => upd({ prepared: e.target.checked })}
+                          />
+                        </td>
+                        <td>{named(sp.notes, (s) => upd({ notes: s }))}</td>
+                        <td>
+                          {!readOnly && (
+                            <button
+                              className="link"
+                              onClick={() =>
+                                set({
+                                  spellcasting: {
+                                    ...sheet.spellcasting,
+                                    spells: sheet.spellcasting.spells.filter((x) => x.id !== sp.id),
+                                  },
+                                })
+                              }
+                            >
+                              ✕
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+              </tbody>
+            </table>
+            {!readOnly && (
+              <button
+                className="link"
+                onClick={() => {
+                  const id = uid();
+                  setNewSpell(id);
+                  set({
+                    spellcasting: {
+                      ...sheet.spellcasting,
+                      spells: [...sheet.spellcasting.spells, { id, name: '', level: 0, prepared: false, notes: '' }],
+                    },
+                  });
+                }}
+              >
+                {t('+ magia')}
+              </button>
+            )}
+          </section>
+        </div>
+      )}
+
+      {tab === 'Inventário' && (
+        <div className="sheet-grid">
+          <section className="card span-all">
+            <ArmorSummary d={d} edition={sheet.edition} />
+            <div className="row wrap currency">
+              {(['cp', 'sp', 'ep', 'gp', 'pp'] as const).map((c) => (
+                <label key={c} className="boxed">
+                  {t({ cp: 'PC', sp: 'PP', ep: 'PE', gp: 'PO', pp: 'PL' }[c])}
+                  {num(sheet.currency[c], (n) => set({ currency: { ...sheet.currency, [c]: Math.max(0, n) } }), {
+                    min: 0,
+                  })}
+                </label>
+              ))}
+            </div>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>{t('Item')}</th>
+                  <th>{t('Qtd.')}</th>
+                  <th>{t('Peso')}</th>
+                  <th>{t('Equipado')}</th>
+                  <th>{t('Sintonizado')}</th>
+                  <th>{t('Notas')}</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {sheet.inventory.map((it, i) => {
+                  const upd = (p: Partial<typeof it>) =>
+                    set({ inventory: sheet.inventory.map((x, j) => (j === i ? { ...x, ...p } : x)) });
+                  const gear = itemGear(it, sheet.edition);
+                  const isGear = !!(gear.armor || gear.weapon);
+                  return (
+                    <tr key={it.id}>
+                      <td>
+                        {named(it.name, (s) => upd({ name: s }), 'item')}
+                        {isGear && <GearLine armor={gear.armor} weapon={gear.weapon} trained={!gear.armor || armorOk(sheet, gear.armor)} />}
+                      </td>
+                      <td className="narrow">
+                        {num(it.quantity, (n) => upd({ quantity: Math.max(0, n) }), { min: 0 })}
+                      </td>
+                      <td className="narrow">
+                        <input
+                          type="number"
+                          step="0.5"
+                          min={0}
+                          value={it.weight}
+                          disabled={readOnly}
+                          onChange={(e) => upd({ weight: Math.max(0, +e.target.value) })}
+                        />
+                      </td>
+                      <td>
+                        {isGear ? (
+                          <button
+                            className={`pill equip ${it.equipped ? 'on' : ''}`}
+                            disabled={readOnly}
+                            aria-pressed={it.equipped}
+                            onClick={() => equip(it, !it.equipped)}
+                          >
+                            {it.equipped ? (gear.armor ? t('Vestindo') : t('Equipada')) : t('Equipar')}
+                          </button>
+                        ) : (
+                          <input
+                            type="checkbox"
+                            checked={it.equipped}
+                            disabled={readOnly}
+                            onChange={(e) => upd({ equipped: e.target.checked })}
+                          />
+                        )}
+                      </td>
+                      <td>
+                        <input
+                          type="checkbox"
+                          checked={it.attuned}
+                          disabled={readOnly}
+                          onChange={(e) => upd({ attuned: e.target.checked })}
+                        />
+                      </td>
+                      <td>{text(itemNotes(it.notes), (s) => upd({ notes: s }))}</td>
+                      <td>
+                        {!readOnly && (
+                          <button
+                            className="link"
+                            onClick={() => set({ inventory: sheet.inventory.filter((_, j) => j !== i) })}
+                          >
+                            ✕
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {!readOnly && (
+              <button
+                className="link"
+                onClick={() =>
+                  set({
+                    inventory: [
+                      ...sheet.inventory,
+                      { id: uid(), name: '', quantity: 1, weight: 0, equipped: false, attuned: false, notes: '' },
+                    ],
+                  })
+                }
+              >
+                {t('+ item')}
+              </button>
+            )}
+            <p className="muted small">
+              {t('Peso total: {weight} lb · Capacidade de carga: {capacity} lb · Sintonizados: {attuned}/3', {
+                weight: sheet.inventory.reduce((s, it) => s + it.weight * it.quantity, 0),
+                capacity: d.carryingCapacity,
+                attuned: sheet.inventory.filter((it) => it.attuned).length,
+              })}
+            </p>
+            <label>
+              {t('Bugiganga')}
+              {text(sheet.trinket, (s) => set({ trinket: s }))}
+            </label>
+          </section>
+        </div>
+      )}
+
+      {tab === 'Traços' && (
+        <div className="sheet-grid">
+          <section className="card span-all">
+            {(sheet.edition !== '2014' || sheet.originFeat) && (
+              <p>
+                {t('Talento de origem:')} <strong>{term(sheet.originFeat) || '—'}</strong>
+              </p>
+            )}
+            {sheet.features.map((f, i) => {
+              const upd = (p: Partial<typeof f>) =>
+                set({ features: sheet.features.map((x, j) => (j === i ? { ...x, ...p } : x)) });
+              return (
+                <div key={f.id} className="feature">
+                  <div className="row">
+                    {named(f.name, (s) => upd({ name: s }), 'feature', t('Nome'))}
+                    {named(f.source, (s) => upd({ source: s }), 'feature', t('Origem (classe, espécie, talento…)'))}
+                    {!readOnly && (
+                      <button
+                        className="link"
+                        onClick={() => set({ features: sheet.features.filter((_, j) => j !== i) })}
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                  {area(f.description, (s) => upd({ description: s }), 3)}
+                  <FeatureDice name={f.name} text={f.description} />
+                </div>
+              );
+            })}
+            {!readOnly && (
+              <button
+                className="link"
+                onClick={() =>
+                  set({ features: [...sheet.features, { id: uid(), name: '', source: '', description: '' }] })
+                }
+              >
+                {t('+ traço ou característica')}
+              </button>
+            )}
+          </section>
+        </div>
+      )}
+
+      {tab === 'História' && (
+        <div className="sheet-grid">
+          <section className="card span-all">
+            <div className="grid2">
+              <label>
+                {t('Jogador')}
+                {text(sheet.playerName, (s) => set({ playerName: s }))}
+              </label>
+              <label>
+                {t('Alinhamento')}
+                {named(sheet.alignment, (s) => set({ alignment: s }))}
+              </label>
+              <label>
+                {sheet.edition === '2014' ? t('Raça') : t('Espécie')}
+                {named(sheet.species, (s) => set({ species: s }))}
+              </label>
+              <label>
+                {t('Antecedente')}
+                {named(sheet.background, (s) => set({ background: s }))}
+              </label>
+              <label>
+                {t('XP')}
+                {num(sheet.xp, (n) => set({ xp: Math.max(0, n) }), { min: 0 })}
+              </label>
+            </div>
+            <label>
+              {t('Descrição do antecedente')}
+              {area(sheet.backgroundDescription, (s) => set({ backgroundDescription: s }), 3)}
+            </label>
+            <label>
+              {t('Aparência')}
+              {area(sheet.appearance, (s) => set({ appearance: s }), 3)}
+            </label>
+            <label>
+              {t('História')}
+              {area(sheet.backstory, (s) => set({ backstory: s }), 8)}
+            </label>
+            <label>
+              {t('Anotações')}
+              {area(sheet.notes, (s) => set({ notes: s }), 8)}
+            </label>
+          </section>
+        </div>
+      )}
+    </div>
+  );
+
+  function updSlot(i: number, p: Partial<{ max: number; used: number }>) {
+    set({
+      spellcasting: {
+        ...sheet.spellcasting,
+        slots: sheet.spellcasting.slots.map((s, j) => (j === i ? { ...s, ...p } : s)),
+      },
+    });
+  }
+}
+
+// Efeitos da exaustão no idioma da tela (como exhaustionEffects, em shared).
+function exhaustionText(sheet: Sheet): string {
+  const n = sheet.exhaustion;
+  if (sheet.edition === '2014')
+    return EXHAUSTION_2014.slice(0, n)
+      .map((e) => t(e))
+      .join('; ');
+  return t('{d20} no d20, −{feet}', { d20: -2 * n, feet: feet(5 * n) }) + (n === 6 ? ` · ${t('morte')}` : '');
+}
+
+function Pips({
+  label,
+  value,
+  readOnly,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  readOnly: boolean;
+  onChange(v: number): void;
+}) {
+  return (
+    <span className="pips">
+      {label}
+      {[1, 2, 3].map((n) => (
+        <button
+          key={n}
+          disabled={readOnly}
+          className={n <= value ? 'on' : ''}
+          onClick={() => onChange(n === value ? n - 1 : n)}
+        >
+          {n <= value ? '●' : '○'}
+        </button>
+      ))}
+    </span>
+  );
+}
+
+function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+  return (
+    <label className="field">
+      <span className="field-label">{label}</span>
+      {children}
+      {hint && <span className="field-hint">{hint}</span>}
+    </label>
+  );
+}
+
+const armorOk = (sheet: Sheet, a: ItemArmor) => sheet.armorTraining[a.kind === 'shield' ? 'shields' : a.kind];
+
+function DamageButtons({ name, damage, crit, versatile }: { name: string; damage: string; crit: string; versatile?: string }) {
+  return (
+    <span className="damage-rolls">
+      <DiceButton label={t('Dano: {name}', { name })} formula={damage} kind="damage" />
+      {versatile && (
+        <DiceButton
+          label={t('Dano com duas mãos: {name}', { name })}
+          formula={versatile}
+          className="alt"
+          title={t('Versátil, com duas mãos: {formula}', { formula: versatile })}
+        />
+      )}
+      {crit && (
+        <DiceButton
+          label={t('Dano crítico: {name}', { name })}
+          formula={crit}
+          className="alt"
+          text={t('crít.')}
+          crit
+          title={t('Crítico: {formula}', { formula: crit })}
+        />
+      )}
+    </span>
+  );
+}
+
+// "Armadura pesada · CA 16 · FOR 13 · desvantagem em Furtividade" / "1d8 Cortante · Versátil (1d10)".
+function GearLine({ armor, weapon, trained }: { armor?: ItemArmor; weapon?: InventoryItem['weapon']; trained: boolean }) {
+  const parts: string[] = [];
+  if (armor) {
+    const bonus = armor.bonus ? ` +${armor.bonus}` : '';
+    if (armor.kind === 'shield') parts.push(t('Escudo'), t('CA +{n}', { n: armor.ac + (armor.bonus ?? 0) }));
+    else {
+      parts.push(t('Armadura {kind}', { kind: t(ARMOR_KIND[armor.kind]) }));
+      parts.push(
+        `${t('CA {n}', { n: armor.ac })}${armor.kind === 'light' ? ` + ${t('DES')}` : armor.kind === 'medium' ? ` + ${t('DES (máx. 2)')}` : ''}${bonus}`,
+      );
+      if (armor.strength) parts.push(t('FOR {n}', { n: armor.strength }));
+      if (armor.stealth) parts.push(t('desvantagem em Furtividade'));
+    }
+  }
+  if (weapon) {
+    parts.push(`${weapon.damage}${weapon.bonus ? `+${weapon.bonus}` : ''} ${term(weapon.damageType)}`.trim());
+    if (weapon.versatile) parts.push(t('Versátil ({dice})', { dice: weapon.versatile }));
+  }
+  return (
+    <span className="gear-line muted small">
+      {parts.join(' · ')}
+      {!trained && <span className="warn-text"> · {t('sem treinamento')}</span>}
+    </span>
+  );
+}
+
+// Armadura e escudo vestidos e o que eles causam pelas regras de treinamento.
+function ArmorSummary({ d, edition }: { d: DerivedStats; edition: Sheet['edition'] }) {
+  const a = d.armor;
+  const worn = [a.armor && term(a.armor.item.name, 'item'), a.shield && term(a.shield.item.name, 'item')].filter(Boolean).join(' + ');
+  const base = {
+    armor: '',
+    unarmored: t('sem armadura'),
+    barbarian: t('Defesa sem Armadura (Bárbaro)'),
+    monk: t('Defesa sem Armadura (Monge)'),
+    draconic: t('Resiliência Dracônica'),
+  }[a.base];
+  const kinds = a.untrained.filter((k) => k !== 'shield' || edition === '2014').map((k) => t(ARMOR_KIND[k]));
+  return (
+    <div className="armor-summary">
+      <p className="small">
+        <strong>{t('Equipamento:')}</strong> {[worn, base].filter(Boolean).join(' · ')} ·{' '}
+        {t('CA {n} pelo equipamento', { n: a.armorClass })}
+        {a.defenseStyle && ` (${t('+1 do estilo Defesa')})`}
+      </p>
+      {a.disadvantageStrDex && (
+        <p className="warn-line">
+          {t('Sem treinamento em armadura {kinds}: desvantagem em testes, salvaguardas e ataques de Força e Destreza, e não pode conjurar magias.', {
+            kinds: kinds.join(', '),
+          })}
+        </p>
+      )}
+      {a.shieldIgnored && <p className="warn-line">{t('Sem treinamento em escudos: o escudo não soma na CA.')}</p>}
+      {a.stealthDisadvantage && <p className="warn-line soft">{t('Desvantagem em testes de Furtividade por causa da armadura.')}</p>}
+      {a.strengthRequired && a.speedPenalty > 0 && (
+        <p className="warn-line soft">
+          {t('A armadura pede Força {n}: deslocamento −{feet}.', { n: a.strengthRequired, feet: feet(a.speedPenalty) })}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// Dados que aparecem no texto de uma característica ("2d4 + 2", "1d12") viram botões.
+function FeatureDice({ name, text }: { name: string; text: string }) {
+  const formulas = [
+    ...new Set(splitRollable(text).flatMap((p) => ('dice' in p ? [p.dice.replace(/\s+/g, ' ').replace(/^d/i, '1d')] : []))),
+  ];
+  if (!formulas.length) return null;
+  const label = term(name, 'feature') || t('Característica');
+  return (
+    <div className="chips feature-dice">
+      {formulas.slice(0, 8).map((f) => (
+        <DiceButton key={f} label={label} formula={f} kind="other" />
+      ))}
+    </div>
+  );
+}

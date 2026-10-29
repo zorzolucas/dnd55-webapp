@@ -18,6 +18,9 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
   das classes da ficha aparecem primeiro. Segue a edição da ficha: na 5e só material
   2014; na 5.5 entram também as magias antigas sem versão 5.5, marcadas "pré-5.5". Texto
   livre continua valendo como magia personalizada.
+  Por padrão a busca mostra só as magias que a classe ou subclasse libera (Cavaleiro
+  Arcano e Trapaceiro Arcano usam a lista do Mago), até o círculo que ela alcança no nível
+  atual. A opção "Qualquer magia" abre o livro todo, ainda limitado a esse círculo.
   ([#29](https://github.com/zorzolucas/dnd55-webapp/pull/29))
 
 ### Alterado

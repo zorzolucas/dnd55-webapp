@@ -36,7 +36,7 @@ function useLoad<T>(path: string | null): { data: T | null; error: string } {
   return state.path === path ? state : { data: null, error: '' };
 }
 
-export const useCharacterCatalog = () => useLoad<CharacterCatalog>('/catalog/character');
+export const useCharacterCatalog = (enabled = true) => useLoad<CharacterCatalog>(enabled ? '/catalog/character' : null);
 
 const classPath = (cls: CatalogClass) =>
   `/catalog/character/class/${encodeURIComponent(cls.source)}/${encodeURIComponent(cls.name)}`;

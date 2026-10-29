@@ -10,10 +10,11 @@ interface Props {
   value: string;
   onChange: (s: string) => void;
   onPick: (spell: CatalogSpell) => void;
-  spells: CatalogSpell[]; // já filtradas pela edição da ficha
+  spells: CatalogSpell[]; // já filtradas pela edição e pelo que a ficha libera
   classIds: string[]; // classes da ficha: as magias delas vêm primeiro
   known: string[]; // nomes das magias que a ficha já tem
   markLegacy?: boolean; // ficha 5.5: marca as magias pré-5.5
+  emptyHint?: string; // mostrado quando nada combina
   disabled?: boolean;
   autoFocus?: boolean;
 }
@@ -25,7 +26,7 @@ const norm = (s: string) =>
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '');
 
-export function SpellNameInput({ value, onChange, onPick, spells, classIds, known, markLegacy, disabled, autoFocus }: Props) {
+export function SpellNameInput({ value, onChange, onPick, spells, classIds, known, markLegacy, emptyHint, disabled, autoFocus }: Props) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const locale = getLocale();
@@ -55,7 +56,7 @@ export function SpellNameInput({ value, onChange, onPick, spells, classIds, know
       )
       .slice(0, MAX);
   }, [index, value]);
-  const shown = open && matches.length > 0;
+  const shown = open && (matches.length > 0 || (!!emptyHint && norm(value.trim()).length >= 2));
 
   const pick = (s: CatalogSpell) => {
     setOpen(false);
@@ -122,7 +123,7 @@ export function SpellNameInput({ value, onChange, onPick, spells, classIds, know
             </li>
           ))}
           <li className="hint muted small" aria-hidden>
-            {t('Ou continue digitando para uma magia personalizada.')}
+            {matches.length ? t('Ou continue digitando para uma magia personalizada.') : emptyHint}
           </li>
         </ul>
       )}
