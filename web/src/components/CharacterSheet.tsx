@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import {
   ABILITIES,
   ABILITY_ABBR,
@@ -23,6 +23,7 @@ import {
   hitDice,
   itemGear,
   itemMagic,
+  setItemProps,
   spellCombat,
   spellDamage,
   spellHealing,
@@ -45,6 +46,7 @@ import {
 } from '@dnd55/shared';
 import { Avatar, DiceButton, RollButton, RollModeToggle, Tile } from './ui';
 import { SpellNameInput } from './SpellNameInput';
+import { ItemPropsEditor } from './ItemPropsEditor';
 import { useCharacterCatalog, useSpellCatalog } from '../lib/catalog';
 import { classLabelText, feet, itemNotes, spellMeta, t, term, terms, tk } from '../lib/i18n';
 
@@ -97,6 +99,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
   // Com a CA automática, armorClass acompanha o equipamento e os atributos.
   const set = (patch: Partial<Sheet>) => !readOnly && onChange?.(withDerivedAc({ ...sheet, ...patch }));
   const equip = (item: InventoryItem, on: boolean) => set(equipItem(sheet, item.id, on));
+  const [propsOpen, setPropsOpen] = useState<string | null>(null);
   const armorReason = t('armadura sem treinamento');
   const stealthReason = t('armadura com desvantagem em Furtividade');
   const castable = d.spellSaveDc !== undefined;
@@ -1168,7 +1171,8 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                   const isGear = !!(gear.armor || gear.weapon);
                   const magic = itemMagic(it);
                   return (
-                    <tr key={it.id}>
+                    <Fragment key={it.id}>
+                    <tr>
                       <td>
                         {named(it.name, (s) => upd({ name: s }), 'item')}
                         {isGear && <GearLine armor={gear.armor} weapon={gear.weapon} trained={!gear.armor || armorOk(sheet, gear.armor)} />}
@@ -1182,6 +1186,9 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                             )}
                           </span>
                         )}
+                        <button className="link small" onClick={() => setPropsOpen(propsOpen === it.id ? null : it.id)}>
+                          {propsOpen === it.id ? t('fechar propriedades') : t('dano, CA e bônus')}
+                        </button>
                       </td>
                       <td className="narrow">
                         {num(it.quantity, (n) => upd({ quantity: Math.max(0, n) }), { min: 0 })}
@@ -1235,6 +1242,18 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                         )}
                       </td>
                     </tr>
+                    {propsOpen === it.id && (
+                      <tr className="item-props-row">
+                        <td colSpan={7}>
+                          <ItemPropsEditor
+                            readOnly={readOnly}
+                            value={{ ...gear, bonuses: magic.bonuses, attunement: magic.attunement || undefined }}
+                            onChange={(p) => onChange && !readOnly && onChange(setItemProps(sheet, it.id, p))}
+                          />
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   );
                 })}
               </tbody>

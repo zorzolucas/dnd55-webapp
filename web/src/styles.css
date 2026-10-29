@@ -1033,3 +1033,12 @@ button.roll.dice.temp { color: var(--gold); }
   .print-sheet.cols-2 { column-count: 2; }
   .quick-card { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* Propriedades de item (dano, CA, bônus) no inventário e no mercado */
+.item-props { padding: 8px 0 4px; }
+.item-props .check { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; margin: 0 10px 0 0; }
+.item-props .check input { width: auto; margin: 0; }
+.item-props .row { flex-wrap: nowrap; margin: 0; }
+.item-props .row input { min-width: 0; width: 50%; }
+.item-props .chips { flex-wrap: wrap; }
+.item-props > .field-label { display: block; margin: 6px 0 4px; }

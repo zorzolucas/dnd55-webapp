@@ -208,7 +208,8 @@ export const itemWorking = (item: InventoryItem) =>
 
 const hasMagic = (item: InventoryItem, edition: Edition) => {
   const g = itemGear(item, edition);
-  return !!(itemMagic(item).bonuses || g.armor?.bonus || g.weapon?.bonus);
+  const b = itemMagic(item).bonuses;
+  return !!((b && describeBonuses(b).length) || g.armor?.bonus || g.weapon?.bonus);
 };
 
 export interface ItemTotals {
@@ -491,6 +492,38 @@ export function equipItem(sheet: CharacterSheet, itemId: string, on: boolean): C
     else if (!existing.itemId) out.attacks = sheet.attacks.map((a) => (a === existing ? { ...a, itemId: item.id } : a));
   }
   return withDerivedAc(out);
+}
+
+// Propriedades editáveis de um item (itens customizados ou ajustes do jogador).
+export type ItemProps = Pick<InventoryItem, 'weapon' | 'armor' | 'bonuses' | 'attunement'>;
+
+// Grava dano, CA e bônus de um item. Os ataques ligados a ele passam a usar o dano e o
+// tipo novos (e o atributo, se seguia a arma); arma equipada sem ataque ganha um.
+export function setItemProps(sheet: CharacterSheet, itemId: string, props: ItemProps): CharacterSheet {
+  const item = sheet.inventory.find((x) => x.id === itemId);
+  if (!item) return sheet;
+  const oldWeapon = itemGear(item, sheet.edition).weapon;
+  const next: InventoryItem = { ...item };
+  for (const k of ['weapon', 'armor', 'bonuses', 'attunement'] as const) {
+    if (props[k] === undefined) delete next[k];
+    else (next as Record<string, unknown>)[k] = props[k];
+  }
+  const out: CharacterSheet = { ...sheet, inventory: sheet.inventory.map((x) => (x.id === itemId ? next : x)) };
+  const w = props.weapon;
+  if (w) {
+    const oldAbility = oldWeapon && attackAbilityFor(sheet, oldWeapon);
+    out.attacks = sheet.attacks.map((a) =>
+      a.itemId === itemId
+        ? {
+            ...a,
+            damage: w.damage.slice(0, 40),
+            damageType: w.damageType.slice(0, 30),
+            ability: !oldAbility || a.ability === oldAbility ? attackAbilityFor(sheet, w) : a.ability,
+          }
+        : a,
+    );
+  }
+  return next.equipped && (w || props.armor) ? equipItem(out, itemId, true) : withDerivedAc(out);
 }
 
 // Com a CA automática, guarda o valor calculado em armorClass (usado no combate e em fichas antigas).

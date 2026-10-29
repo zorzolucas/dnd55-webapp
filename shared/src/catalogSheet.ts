@@ -151,7 +151,7 @@ export function spellToSheet(s: CatalogSpell, notes = '') {
   };
 }
 
-type GearFields = Pick<CharacterSheet['inventory'][number], 'armor' | 'weapon' | 'bonuses' | 'attunement'>;
+export type GearFields = Pick<CharacterSheet['inventory'][number], 'armor' | 'weapon' | 'bonuses' | 'attunement'>;
 
 // Dados de arma, armadura e bônus mágicos do catálogo no formato do inventário da ficha.
 export function itemGearFields(it: Pick<EquipmentItem, 'armor' | 'weapon' | 'bonuses' | 'attunement'>): GearFields {

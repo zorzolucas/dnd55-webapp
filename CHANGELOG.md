@@ -28,6 +28,13 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
   em "Outros bônus de CA", zere esse campo para não contar duas vezes.
 - Mercado: armas, armaduras e escudos **+1, +2 e +3** de cada item base (Espada Longa +1,
   Cota de Malha +2...), com preço pela raridade.
+- Inventário: em cada item, **"dano, CA e bônus"** abre as propriedades para editar: tipo
+  (arma, armadura leve/média/pesada ou escudo), dano, tipo de dano, Versátil, bônus mágico
+  +N, CA base, FOR mínima, os bônus enquanto equipado (CA, salvaguardas, testes, ataque e
+  CD de magia, ataque e dano de armas, bônus de proficiência, atributos que somam ou fixam
+  o valor) e se requer sintonização. Vale para itens customizados e para ajustar os do
+  catálogo; o ataque ligado à arma acompanha o dano novo. O item customizado do mercado
+  também pode nascer com essas propriedades.
 
 ### Alterado
 

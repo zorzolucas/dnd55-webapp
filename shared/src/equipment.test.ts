@@ -7,6 +7,7 @@ import {
   effectiveAbilities,
   equipItem,
   lookupArmor,
+  setItemProps,
   withDerivedAc,
   lookupWeapon,
   spellCombat,
@@ -433,5 +434,33 @@ describe('itens mágicos do catálogo', () => {
     expect(byName('+1 Chain Mail')).toMatchObject({ armor: { kind: 'heavy', ac: 16, bonus: 1 } });
     expect(catalog.find((x) => x.name === '+2 Net')).toBeUndefined();
     expect(catalog.find((x) => /Flame/.test(x.name))).toBeUndefined();
+  });
+});
+
+describe('itens customizados', () => {
+  it('dano, CA e bônus editados valem na ficha e levam o dano novo ao ataque', () => {
+    let s = hero({ weaponProficiencies: 'Armas simples e marciais', inventory: [item('x', { name: 'Lâmina do Vovô' })] });
+    s = setItemProps(s, 'x', {
+      weapon: { damage: '1d10', damageType: 'Cortante', ranged: false, finesse: false, category: 'martial', mastery: '', properties: [], bonus: 1 },
+      bonuses: { save: 1 },
+    });
+    expect(s.attacks).toHaveLength(0); // guardada: ainda sem ataque
+    s = equipItem(s, 'x', true);
+    let atk = deriveStats(s).attacks[0];
+    expect(atk).toMatchObject({ toHit: 3 + 2 + 1, damage: '1d10+4' });
+    expect(deriveStats(s).saves.wis.bonus).toBe(deriveStats(hero()).saves.wis.bonus + 1);
+    s = setItemProps(s, 'x', { ...s.inventory[0], weapon: { ...s.inventory[0].weapon!, damage: '2d6', ranged: true } });
+    expect(s.attacks[0]).toMatchObject({ damage: '2d6', ability: 'dex' });
+    atk = deriveStats(s).attacks[0];
+    expect(atk.damage).toBe('2d6+3');
+  });
+
+  it('armadura customizada vestida muda a CA', () => {
+    let s = hero({ inventory: [item('x', { name: 'Couraça de Osso', equipped: true })] });
+    s = setItemProps(s, 'x', { armor: { kind: 'medium', ac: 15, bonus: 1 }, bonuses: { save: 1 }, attunement: true });
+    expect(s.acMode).toBe('auto');
+    expect(armorEffects(s).armorClass).toBe(15 + 2); // sem sintonização: só a CA base
+    s = { ...s, inventory: s.inventory.map((x) => ({ ...x, attuned: true })) };
+    expect(armorEffects(s).armorClass).toBe(15 + 2 + 1);
   });
 });

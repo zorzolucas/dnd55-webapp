@@ -62,3 +62,13 @@ describe('preço e compra', () => {
     expect(addToInventory(once, catalogToNewItem(sword, 1), 1500, sword)).toBeNull();
   });
 });
+
+describe('item customizado com propriedades', () => {
+  it('guarda dano e bônus e já cria o ataque da arma', () => {
+    const s = newCharacterSheet('Kaela');
+    const weapon = { damage: '1d12', damageType: 'Trovão', ranged: false, finesse: false, category: 'martial', mastery: '', properties: [] };
+    const out = addToInventory(s, { name: 'Martelo do Avô', quantity: 1, weight: 5, notes: '', gear: { weapon, bonuses: { ac: 1 }, attunement: true } }, 0)!;
+    expect(out.inventory[0]).toMatchObject({ weapon, bonuses: { ac: 1 }, attunement: true });
+    expect(out.attacks[0]).toMatchObject({ name: 'Martelo do Avô', damage: '1d12', itemBonus: true });
+  });
+});
