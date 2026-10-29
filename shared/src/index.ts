@@ -21,3 +21,4 @@ export * from './rolls';
 export * from './statblockText';
 export * from './customBackground';
 export * from './homebrew';
+export * from './characterEdit';

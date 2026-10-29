@@ -28,6 +28,21 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
   conjuração e listas de magias) também saem em português; a prosa própria de cada
   monstro continua no original.
 
+## 2026-10-29
+
+### Adicionado
+
+- Ficha: **edição guiada** depois de pronta. O botão "✎ Editar escolhas" reabre o
+  assistente de criação com as escolhas da ficha (nome, espécie/raça, classe, subclasse,
+  multiclasse e nível, antecedente, inclusive o personalizado, atributos, perícias,
+  talentos, magias e equipamento), e ao salvar tudo que deriva delas é recalculado. PV
+  perdidos, PV temporários, condições, espaços de magia gastos, XP, história e o que o
+  jogador acrescentou depois (características, magias, itens comprados) continuam. O
+  inventário atual fica, a não ser que se escolha trocar o equipamento inicial. Fichas
+  criadas antes disso reabrem com identidade, classes, espécie, antecedente e atributos, e
+  o resto é escolhido de novo.
+  ([#28](https://github.com/zorzolucas/dnd55-webapp/pull/28))
+
 ## 2026-10-28
 
 ### Adicionado

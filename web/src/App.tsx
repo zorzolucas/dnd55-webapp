@@ -12,6 +12,7 @@ import { CampaignsPage, CharactersPage, HomePage } from './pages/HomePage';
 import { ImportMonstersPage } from './pages/ImportMonstersPage';
 import { LoginPage } from './pages/LoginPage';
 import { MarketPage } from './pages/MarketPage';
+import { EditCharacterPage } from './pages/EditCharacterPage';
 import { MonsterCatalogPage } from './pages/MonsterCatalogPage';
 import { MonsterPage } from './pages/MonsterPage';
 import { MonstersPage } from './pages/MonstersPage';
@@ -92,6 +93,7 @@ export function App() {
               <Route path="/personagens/novo" element={<CreateCharacterPage key={edition} />} />
               <Route path="/personagens/:id" element={<CharacterPage />} />
               <Route path="/personagens/:id/mercado" element={<MarketPage />} />
+              <Route path="/personagens/:id/editar" element={<EditCharacterPage />} />
               <Route path="/campanhas/:id" element={<CampaignPage />} />
               <Route path="/combates/:id" element={<EncounterPage />} />
               <Route path="/encontros/gerar" element={<EncounterGeneratorPage />} />

@@ -319,6 +319,21 @@ export const EN: Record<string, string> = {
   'Salvando…': 'Saving…',
   'Erro ao salvar': 'Error saving',
   Conflito: 'Conflict',
+  '✎ Editar escolhas': '✎ Edit choices',
+  'Reabre o assistente de criação com as escolhas desta ficha': 'Reopens the character builder with this sheet’s choices',
+  // Edição guiada (assistente reaberto numa ficha pronta)
+  'Editando {name}. PV perdidos, condições, espaços de magia gastos, XP e história continuam como estão.':
+    'Editing {name}. Lost HP, conditions, spent spell slots, XP and story stay as they are.',
+  'Esta ficha foi criada antes da edição guiada: perícias, talentos, opções de classe e magias precisam ser escolhidos de novo.':
+    'This sheet was created before guided editing: skills, feats, class options and spells need to be chosen again.',
+  Cancelar: 'Cancel',
+  'Salvar alterações': 'Save changes',
+  'Confira antes de salvar. Tudo continua editável na ficha.': 'Check before saving. Everything stays editable on the sheet.',
+  'Manter o inventário, as moedas e os ataques atuais': 'Keep the current inventory, coins and attacks',
+  'O equipamento escolhido aqui não entra na ficha.': 'The equipment chosen here is not added to the sheet.',
+  'O equipamento inicial antigo sai e entra o escolhido aqui; itens comprados depois continuam.':
+    'The old starting equipment is replaced by the one chosen here; items bought later stay.',
+  'Você só pode ver esta ficha.': 'You can only view this sheet.',
   'Dono: {ownerName}': 'Owner: {ownerName}',
   'você edita como mestre': 'you edit as DM',
   'somente leitura': 'read-only',
