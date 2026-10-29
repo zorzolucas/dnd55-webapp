@@ -610,8 +610,10 @@ export const EN: Record<string, string> = {
   'Magias ({have}/{total})': 'Spells ({have}/{total})',
   'Nada para escolher aqui neste nível.': 'Nothing to choose here at this level.',
   'Equipamento inicial': 'Starting equipment',
-  'Escolha entre os pacotes da classe e do antecedente (ou o ouro). Armas viram ataques e a armadura define a CA.':
-    'Choose between the class and background packages (or the gold). Weapons become attacks and armor sets your AC.',
+  'Escolha entre os pacotes da classe e do antecedente (ou o ouro) e a arma das opções à escolha. Armas ficam equipadas e viram ataques; a armadura define a CA.':
+    'Pick between the class and background packages (or the gold) and the weapon for any "of your choice" options. Weapons are equipped and become attacks; armor sets your AC.',
+  'Escolha a arma': 'Choose the weapon',
+  'Equipamento: escolha {n} arma(s) à escolha.': 'Equipment: choose {n} weapon(s) of your choice.',
   'Escolha classe e antecedente para ver o equipamento.': 'Choose class and background to see the equipment.',
   'Texto original da classe': 'Original class text',
   'Outros itens você compra no Mercado da ficha, depois de criá-la, com o ouro que sobrar.':

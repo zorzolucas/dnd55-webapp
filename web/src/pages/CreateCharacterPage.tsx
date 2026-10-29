@@ -78,6 +78,9 @@ import {
   type ClassId,
   type EquipmentItem,
   type EquipmentOption,
+  type CatalogItem,
+  resolveWeaponChoices,
+  weaponChoiceFilter,
   type ExpertiseSource,
   type FeatChoiceState,
   type GrantSet,
@@ -310,6 +313,7 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
   const [multi, setMulti] = useState(init.multi);
   const [allSpells, setAllSpells] = useState(init.allSpells);
   const [equipSel, setEquipSel] = useState(init.equipSel);
+  const [equipPicks, setEquipPicks] = useState(init.equipPicks); // armas à escolha, por grupo:opção:item:unidade
 
   // Atributos
   const [method, setMethod] = useState<Method>(init.method);
@@ -469,17 +473,31 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
     ...(cls?.equipment ?? []).map((options, i) => ({ id: `c${i}`, label: `Classe: ${cls!.name}`, options })),
     ...(background?.equipment ?? []).map((options, i) => ({ id: `b${i}`, label: `Antecedente: ${background!.name}`, options })),
   ].filter((g) => g.options.length);
+  // Armas do livro básico da edição para as opções "arma à escolha" (sem as armas de fogo do DMG).
+  const choiceWeapons = useMemo(() => {
+    const byName = new Map<string, CatalogItem>();
+    for (const i of itemCatalog ?? []) {
+      if (!i.weapon || i.rarity || !['PHB', 'XPHB'].includes(i.source) || !contentVisible(i, mode)) continue;
+      const prev = byName.get(i.name);
+      if (!prev || (prev.legacy && !i.legacy)) byName.set(i.name, i);
+    }
+    return [...byName.values()].sort((a, b) => term(a.name, 'item').localeCompare(term(b.name, 'item')));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [itemCatalog, mode]);
+  const equipPickKey = (g: string, o: string, i: number, u: number) => `${g}:${o}:${i}:${u}`;
   const chosenEquipment = useMemo(() => {
     const items: EquipmentItem[] = [];
     let gp = 0;
     for (const g of equipGroups) {
       const opt = g.options.find((o) => o.key === equipSel[g.id]) ?? g.options[0];
-      items.push(...opt.items);
+      items.push(...resolveWeaponChoices(opt.items, (i, u) => equipPicks[equipPickKey(g.id, opt.key, i, u)], choiceWeapons));
       gp += opt.gp;
     }
     return { items, gp };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cls, background, equipSel]);
+  }, [cls, background, equipSel, equipPicks, choiceWeapons]);
+  // Armas à escolha ainda sem arma (o rótulo continua no lugar).
+  const missingWeapons = chosenEquipment.items.filter((it) => weaponChoiceFilter(it.choice)).length;
 
   const bonusError = base ? (is2014 ? validateMaxScores(base, bonus) : validateBackgroundBonus(base, bonus)) : null;
   const pbCost = pointBuyCost(pointBuy);
@@ -757,6 +775,7 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
     setMasteries([]);
     setMulti(multi.filter((m) => find(cat?.classes, m.cls)?.classId !== c.classId));
     setEquipSel({});
+    setEquipPicks({});
     setConcept({ ...concept, classId: c.classId, subclass: '' });
     setProfPicks({ ...profPicks, class: [], 'class-tools': [] });
   }
@@ -789,11 +808,17 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
     clearBackgroundChoices();
   }
 
+  function clearBackgroundEquipment() {
+    const keep = ([k]: [string, unknown]) => !k.startsWith('b');
+    setEquipSel(Object.fromEntries(Object.entries(equipSel).filter(keep)));
+    setEquipPicks(Object.fromEntries(Object.entries(equipPicks).filter(keep)));
+  }
+
   function clearBackgroundChoices() {
     setProfPicks(Object.fromEntries(Object.entries(profPicks).filter(([k]) => !k.startsWith('background') && !k.startsWith('extra:'))));
     setFeatState(Object.fromEntries(Object.entries(featState).filter(([k]) => k !== 'origin')));
     setBonusPicks(['', '', '']);
-    setEquipSel(Object.fromEntries(Object.entries(equipSel).filter(([k]) => !k.startsWith('b'))));
+    clearBackgroundEquipment();
   }
 
   // Registro da criação: o estado do assistente e o que ele pôs na ficha (edição guiada).
@@ -809,6 +834,7 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
       multi,
       allSpells,
       equipSel,
+      equipPicks,
       method,
       pool,
       assign,
@@ -1003,6 +1029,8 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
       });
   if (masteryCount && masteries.length < masteryCount)
     pending.push({ text: t('Maestria em armas: escolha {n}.', { n: masteryCount }), step: 'magic', blocking: false });
+  if (missingWeapons)
+    pending.push({ text: t('Equipamento: escolha {n} arma(s) à escolha.', { n: missingWeapons }), step: 'equip', blocking: false });
   if (spellCatalog)
     for (const k of casters) {
       const mine = chosenFor(k.key);
@@ -1803,7 +1831,7 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
                           value={customBg.base}
                           onChange={(e) => {
                             setCustomBg({ ...customBg, base: e.target.value });
-                            setEquipSel(Object.fromEntries(Object.entries(equipSel).filter(([k]) => !k.startsWith('b'))));
+                            clearBackgroundEquipment();
                           }}
                         >
                           <option value="">{t('Nenhum antecedente')}</option>
@@ -2514,7 +2542,7 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
                 icon="🎒"
                 title={t('Equipamento inicial')}
                 hint={t(
-                  'Escolha entre os pacotes da classe e do antecedente (ou o ouro). Armas viram ataques e a armadura define a CA.',
+                  'Escolha entre os pacotes da classe e do antecedente (ou o ouro) e a arma das opções à escolha. Armas ficam equipadas e viram ataques; a armadura define a CA.',
                 )}
               />
               {keepInventoryToggle}
@@ -2542,16 +2570,52 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
                     {g.options
                       .filter((o) => o.key === sel)
                       .map((o) => (
-                        <p key={o.key} className="small">
-                          {[
-                            ...o.items.map(
-                              (it) => `${it.quantity > 1 ? `${it.quantity} ` : ''}${term(it.name, 'item')}`,
-                            ),
-                            o.gp ? `${num(o.gp)} ${t('PO')}` : '',
-                          ]
-                            .filter(Boolean)
-                            .join(', ') || '—'}
-                        </p>
+                        <div key={o.key}>
+                          <p className="small">
+                            {[
+                              ...resolveWeaponChoices(
+                                o.items,
+                                (i, u) => equipPicks[equipPickKey(g.id, o.key, i, u)],
+                                choiceWeapons,
+                              ).map((it) => `${it.quantity > 1 ? `${it.quantity} ` : ''}${term(it.name, 'item')}`),
+                              o.gp ? `${num(o.gp)} ${t('PO')}` : '',
+                            ]
+                              .filter(Boolean)
+                              .join(', ') || '—'}
+                          </p>
+                          {o.items.map((it, i) => {
+                            const ok = weaponChoiceFilter(it.choice);
+                            if (!ok) return null;
+                            const options = choiceWeapons.filter((w) => ok(w.weapon!));
+                            return Array.from({ length: it.quantity }, (_, u) => {
+                              const k = equipPickKey(g.id, o.key, i, u);
+                              const value = options.some((w) => w.name === equipPicks[k]) ? equipPicks[k] : '';
+                              return (
+                                <label key={k} className="equip-choice">
+                                  <span className="field-label">
+                                    {term(it.name, 'item')}
+                                    {it.quantity > 1 ? ` (${u + 1}/${it.quantity})` : ''}
+                                  </span>
+                                  {!itemCatalog ? (
+                                    <span className="muted small">{t('Carregando armas…')}</span>
+                                  ) : (
+                                    <select
+                                      value={value}
+                                      onChange={(e) => setEquipPicks({ ...equipPicks, [k]: e.target.value })}
+                                    >
+                                      <option value="">{t('Escolha a arma')}</option>
+                                      {options.map((w) => (
+                                        <option key={w.name} value={w.name}>
+                                          {term(w.name, 'item')} · {w.weapon!.damage} {term(w.weapon!.damageType)}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  )}
+                                </label>
+                              );
+                            });
+                          })}
+                        </div>
                       ))}
                   </div>
                 );

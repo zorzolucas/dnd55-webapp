@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applyCatalogChoices,
   buildCharacterCatalog,
+  buildItemCatalog,
   buildSpellCatalog,
   catalogSpellcasting,
   contentVisible,
@@ -9,6 +10,8 @@ import {
   multiclassSlots,
   newCharacterSheet,
   resolveCopies,
+  resolveWeaponChoices,
+  weaponChoiceFilter,
   type CharacterCatalogFiles,
   type RequirementContext,
 } from './index';
@@ -39,7 +42,10 @@ const fighterFile = {
       itemMasteriesProgression: { '1': 3, '4': 4 },
       featProgression: [{ name: 'Fighting Style', category: ['FS'], progression: { '1': 1 } }],
       startingEquipment: {
-        defaultData: [{ A: [{ item: 'chain mail|xphb' }, { item: 'greatsword|xphb' }, { value: 400 }], B: [{ value: 15500 }] }],
+        defaultData: [
+          { A: [{ item: 'chain mail|xphb' }, { item: 'greatsword|xphb' }, { value: 400 }], B: [{ value: 15500 }] },
+          { A: [{ equipmentType: 'weaponMartial', quantity: 2 }], B: [{ equipmentType: 'weaponSimpleMelee' }] },
+        ],
       },
       classFeatures: [
         'Second Wind|Fighter|XPHB|1',
@@ -177,6 +183,7 @@ const files: CharacterCatalogFiles = {
         weapon: true,
       },
       { name: 'Quarterstaff', source: 'XPHB', type: 'M|XPHB', weight: 4, value: 20, weaponCategory: 'simple', dmg1: '1d6', dmgType: 'B', weapon: true },
+      { name: 'Shortbow', source: 'XPHB', type: 'R|XPHB', weight: 2, value: 2500, weaponCategory: 'simple', property: ['A|XPHB', '2H|XPHB'], dmg1: '1d6', dmgType: 'P', weapon: true },
     ],
   },
   books,
@@ -211,6 +218,44 @@ describe('catálogo de criação do 5etools', () => {
     expect(a.items[0].armor).toEqual({ kind: 'heavy', ac: 16 });
     expect(a.items[1].weapon).toMatchObject({ damage: '2d6', damageType: 'Cortante', mastery: 'Graze' });
     expect(b.gp).toBe(155);
+  });
+
+  it('arma à escolha: filtra pela categoria, troca pela escolhida e entra equipada com ataque', () => {
+    const [a, b] = fighter.equipment[1];
+    expect(a.items).toEqual([{ name: 'Arma marcial à escolha', quantity: 2, choice: 'weaponMartial' }]);
+    expect(b.items[0].choice).toBe('weaponSimpleMelee');
+    const weapons = buildItemCatalog(files);
+    const fits = (choice: string) => weapons.filter((w) => w.weapon && weaponChoiceFilter(choice)!(w.weapon)).map((w) => w.name);
+    expect(fits('weaponMartial')).toEqual(['Greatsword']);
+    expect(fits('weaponSimpleMelee')).toEqual(['Quarterstaff']);
+    expect(fits('weaponSimpleRanged')).toEqual(['Shortbow']);
+    expect(fits('weaponSimple')).toEqual(['Quarterstaff', 'Shortbow']);
+    expect(weaponChoiceFilter('toolArtisan')).toBeUndefined();
+
+    // Uma escolha por unidade; arma fora da categoria (ou sem escolha) deixa o rótulo.
+    const picks: Record<string, string> = { '0:0': 'Greatsword', '0:1': 'Quarterstaff' };
+    const items = resolveWeaponChoices(a.items, (i, u) => picks[`${i}:${u}`], weapons);
+    expect(items.map((i) => [i.name, i.quantity])).toEqual([
+      ['Greatsword', 1],
+      ['Arma marcial à escolha', 1],
+    ]);
+    expect(items[0].weapon).toMatchObject({ damage: '2d6', category: 'martial' });
+
+    const sheet = newCharacterSheet('Bruna', 'fighter');
+    sheet.abilities = { str: 16, dex: 12, con: 14, int: 10, wis: 10, cha: 8 };
+    const out = applyCatalogChoices(sheet, {
+      cls: fighter,
+      level: 1,
+      feats: [],
+      optional: [],
+      spells: [],
+      alwaysPrepared: [],
+      equipment: resolveWeaponChoices(a.items, () => 'Greatsword', weapons),
+      gp: 0,
+      masteries: [],
+    });
+    expect(out.inventory.map((i) => [i.name, i.quantity, i.equipped])).toEqual([['Greatsword', 2, true]]);
+    expect(out.attacks).toMatchObject([{ name: 'Greatsword', damage: '2d6', proficient: true }]);
   });
 
   it('liga subclasses pré-5.5 à classe 5.5 como adaptadas, com referências viradas características', () => {
