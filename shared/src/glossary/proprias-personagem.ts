@@ -5,6 +5,7 @@ import { parseGlossary } from './parse';
 export const OWN_FEATURES = parseGlossary(`
 # Subclasses
 Alchemist = Alquimista
+Caravaneer = Caravaneiro
 Arcana Domain = Domínio do Arcano
 Arcane Archer = Arqueiro Arcano
 Armorer = Armeiro
@@ -462,6 +463,12 @@ Hellfire = Fogo Infernal
 Devil's Tongue = Língua do Diabo
 
 # Características de classe e subclasse
+Caravaneer Spells = Magias do Caravaneiro
+Arcane Caravan = Caravana Arcana
+Sentient Host = Anfitrião Senciente
+Zone of Hospitality = Zona de Hospitalidade
+Improved Arcane Caravan = Caravana Arcana Aprimorada
+Superior Arcane Caravan = Caravana Arcana Superior
 Bonus Proficiency = Proficiência Adicional
 Bonus Proficiencies = Proficiências Adicionais
 Oath Spells = Magias do Juramento

@@ -13,6 +13,7 @@ import {
   type ProfKind,
 } from './proficiencies';
 import type { SkillChoice } from './skillChoice';
+import { HOMEBREW_BOOKS, withHomebrew } from './homebrew';
 import { entriesToText, stripTags, type EntryHook } from './import5etools';
 
 // Catálogo de criação de personagem montado a partir dos dados do 5etools
@@ -1459,8 +1460,9 @@ function allItems(items: Json, itemsBase: Json): Json[] {
 
 export function buildCharacterCatalog(f: CharacterCatalogFiles): CharacterCatalogBuild {
   const { published, names } = publishedDates(f.books, f.adventures);
+  Object.assign(names, HOMEBREW_BOOKS);
   const idx = itemIndex(allItems(f.items, f.itemsBase));
-  const classes = buildClasses(f.classFiles, published, idx);
+  const classes = buildClasses(withHomebrew(f.classFiles), published, idx);
   const catalog: CharacterCatalog = {
     available: true,
     books: {},

@@ -10,6 +10,15 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ## [Não lançado]
 
+### Adicionado
+
+- Ficha: subclasse **Caravaneiro** (Caravaneer, homebrew do Po's Tavern) para o Artífice,
+  com a Caravana Arcana, magias sempre preparadas, Ferramentas de Pedreiro, Zona de
+  Hospitalidade e as melhorias do 9º e 15º nível, tudo em português. Foi escrita para o
+  Artífice 2014: entra na ficha 5e e, na 5.5, no modo "Compatível com pré-5.5". Na aba
+  Traços, os dados que aparecem no texto das características (2d4 + 2, 1d12…) viram
+  botões de rolagem.
+
 ### Alterado
 
 - Idioma: em português, **tudo que tem nome sai traduzido**, mesmo sem tradução oficial:
