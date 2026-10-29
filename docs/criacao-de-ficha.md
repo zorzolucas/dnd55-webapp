@@ -51,6 +51,17 @@ talento de origem livres, 2 perícias, 1 ferramenta e 50 PO. 2014: 2 perícias, 
 ferramentas e idiomas, característica e equipamento de outro antecedente ou uma
 característica própria.
 
+### Edição guiada
+
+A ficha guarda as escolhas do assistente em `creation` (`state`, o estado do assistente, em
+`web/src/lib/characterWizard.ts`; `generated`, os ids de características, magias, itens e
+ataques que ele gerou e as PO iniciais). "✎ Editar escolhas" (`/personagens/:id/editar`)
+reabre o assistente com esse estado, e `mergeEditedSheet` (`shared/src/characterEdit.ts`)
+junta a ficha refeita com a atual: troca só o que foi gerado, mantém o que o jogador
+acrescentou, o dano sofrido, a diferença do PV rolado, condições, espaços gastos, XP e
+história. Fichas sem `creation` (anteriores) são remontadas pelo que a ficha mostra:
+identidade, classes, espécie, antecedente, atributos e maestrias.
+
 ### Proficiências (perícias, ferramentas, idiomas e especialização)
 
 Tudo vem das escolhas anteriores, cada fonte na sua área e com o seu limite:

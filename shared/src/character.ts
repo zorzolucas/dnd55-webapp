@@ -104,6 +104,19 @@ export const spellSchema = z.object({
 });
 export type Spell = z.infer<typeof spellSchema>;
 
+// Escolhas do assistente de criação, para reabrir a ficha nele depois (edição guiada).
+// state é o estado do assistente (só a interface lê); generated guarda o que ele pôs na
+// ficha, para a edição trocar só isso e manter o que o jogador acrescentou depois.
+const ids = z.array(z.string()).max(2000).default([]);
+export const creationSchema = z.object({
+  v: z.literal(1),
+  state: z.record(z.string(), z.unknown()),
+  generated: z
+    .object({ features: ids, spells: ids, attacks: ids, items: ids, gp: z.number().int().min(0).default(0) })
+    .default({ features: [], spells: [], attacks: [], items: [], gp: 0 }),
+});
+export type CreationRecord = z.infer<typeof creationSchema>;
+
 const slot = z.object({ max: z.number().int().min(0), used: z.number().int().min(0) });
 
 export const characterSheetSchema = z.object({
@@ -181,6 +194,7 @@ export const characterSheetSchema = z.object({
   appearance: z.string().max(2000).default(''),
   backstory: z.string().max(10000).default(''),
   notes: z.string().max(10000).default(''),
+  creation: creationSchema.optional(),
 });
 
 export type CharacterSheet = z.infer<typeof characterSheetSchema>;
