@@ -21,6 +21,9 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
   Por padrão a busca mostra só as magias que a classe ou subclasse libera (Cavaleiro
   Arcano e Trapaceiro Arcano usam a lista do Mago), até o círculo que ela alcança no nível
   atual. A opção "Qualquer magia" abre o livro todo, ainda limitado a esse círculo.
+  Truques e magias ficam em tabelas separadas, cada uma com o próprio botão e com o limite
+  do nível (truques conhecidos e magias preparadas) somado das classes; magias de espécie,
+  talento e subclasse não contam no limite.
   ([#29](https://github.com/zorzolucas/dnd55-webapp/pull/29))
 
 ### Alterado

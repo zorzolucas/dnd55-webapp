@@ -86,7 +86,8 @@ export function catalogSpellcasting(
 export interface SheetSpellList {
   listClass: string; // "Wizard|XPHB"
   maxLevel: number;
-  cantrips: boolean;
+  cantrips: number; // truques que a classe conhece no nível
+  spells: number; // magias preparadas (ou conhecidas, nas classes 2014 que conhecem)
 }
 
 export function sheetSpellLists(
@@ -104,13 +105,22 @@ export function sheetSpellLists(
     const subs = k.subclass ? cls.subclasses.filter((x) => [lc(x.name), lc(x.shortName)].includes(lc(k.subclass))) : [];
     const sub = subs.find((x) => contentVisible(x, mode)) ?? subs[0];
     const sc = catalogSpellcasting(cls, sub, k.level, sheet.abilities);
-    return sc?.listClass ? [{ listClass: sc.listClass, maxLevel: sc.maxLevel, cantrips: sc.cantrips > 0 }] : [];
+    return sc?.listClass
+      ? [{ listClass: sc.listClass, maxLevel: sc.maxLevel, cantrips: sc.cantrips, spells: sc.spells }]
+      : [];
   });
 }
 
 // Magia da lista de alguma classe da ficha, num círculo que ela já alcança.
 export const spellOnSheetLists = (s: Pick<CatalogSpell, 'classes' | 'level'>, lists: SheetSpellList[]) =>
-  lists.some((l) => s.classes.includes(l.listClass) && (s.level === 0 ? l.cantrips : s.level <= l.maxLevel));
+  lists.some((l) => s.classes.includes(l.listClass) && (s.level === 0 ? l.cantrips > 0 : s.level <= l.maxLevel));
+
+// A magia conta no limite da classe? As que vêm da espécie, de talentos ou da subclasse
+// (sempre preparada) levam a origem nas notas; as escolhidas da classe só têm
+// Concentração/Ritual (ou nada).
+const CLASS_NOTES = new Set(['', 'Concentração', 'Ritual']);
+export const countsForClass = (sp: { notes: string }) =>
+  sp.notes.split(' · ').every((n) => CLASS_NOTES.has(n.trim()));
 
 const uid = () =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : Math.random().toString(36).slice(2);
