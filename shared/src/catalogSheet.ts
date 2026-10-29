@@ -151,10 +151,14 @@ export function spellToSheet(s: CatalogSpell, notes = '') {
   };
 }
 
-// Dados de arma e armadura do catálogo no formato do inventário da ficha.
-export function itemGearFields(it: Pick<EquipmentItem, 'armor' | 'weapon'>): Pick<CharacterSheet['inventory'][number], 'armor' | 'weapon'> {
-  const out: Pick<CharacterSheet['inventory'][number], 'armor' | 'weapon'> = {};
+type GearFields = Pick<CharacterSheet['inventory'][number], 'armor' | 'weapon' | 'bonuses' | 'attunement'>;
+
+// Dados de arma, armadura e bônus mágicos do catálogo no formato do inventário da ficha.
+export function itemGearFields(it: Pick<EquipmentItem, 'armor' | 'weapon' | 'bonuses' | 'attunement'>): GearFields {
+  const out: GearFields = {};
   if (it.armor) out.armor = { ...it.armor };
+  if (it.bonuses) out.bonuses = structuredClone(it.bonuses);
+  if (it.attunement) out.attunement = true;
   if (it.weapon) {
     const w = it.weapon;
     out.weapon = {
@@ -180,6 +184,8 @@ export function itemToEquipment(item: CatalogItem, quantity = 1): EquipmentItem 
     value: item.value,
     weapon: item.weapon,
     armor: item.armor,
+    bonuses: item.bonuses,
+    attunement: item.attunement,
     notes: [item.notes, item.rarity, item.attunement ? 'requer sintonização' : ''].filter(Boolean).join('; '),
   };
 }

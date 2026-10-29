@@ -48,6 +48,7 @@ for (const file of [
   'optionalfeatures.json',
   'items.json',
   'items-base.json',
+  'magicvariants.json',
   'books.json',
   'adventures.json',
 ]) {

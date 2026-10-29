@@ -16,11 +16,13 @@ import {
   editionMode,
   critFormula,
   deriveStats,
+  describeBonuses,
   equipItem,
   formatModifier,
   hasSpellCombat,
   hitDice,
   itemGear,
+  itemMagic,
   spellCombat,
   spellDamage,
   spellHealing,
@@ -34,6 +36,7 @@ import {
   type DerivedStats,
   type InventoryItem,
   type ItemArmor,
+  type ItemBonuses,
   type CatalogSpell,
   type CharacterSheet as Sheet,
   type ProficiencyLevel,
@@ -97,7 +100,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
   const armorReason = t('armadura sem treinamento');
   const stealthReason = t('armadura com desvantagem em Furtividade');
   const castable = d.spellSaveDc !== undefined;
-  const castingMod = castable ? d.spellSaveDc! - 8 - d.proficiencyBonus : undefined;
+  const castingMod = castable ? d.spellcastingModifier : undefined;
   const spellAttacks = [...sheet.spellcasting.spells]
     .filter((sp) => sp.level === 0 || sp.prepared)
     .map((sp) => ({ sp, combat: spellCombat(sp) }))
@@ -521,7 +524,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                           <RollButton
                             kind="check"
                             label={t('Teste de {ability}', { ability: t(ABILITY_NAMES[a]) })}
-                            bonus={d.modifiers[a] + d.d20Penalty}
+                            bonus={d.modifiers[a] + d.checkBonus + d.d20Penalty}
                             className="mod"
                             disadvantage={d.checkDisadvantage[a] ? armorReason : undefined}
                           />
@@ -532,7 +535,11 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                             min: 1,
                             max: 30,
                           })}
-                          <span className="field-label">{t('Valor')}</span>
+                          <span className="field-label">
+                            {d.abilities[a] !== sheet.abilities[a]
+                              ? t('Valor · {n} com itens', { n: d.abilities[a] })
+                              : t('Valor')}
+                          </span>
                         </span>
                       </div>
                       <div className={`ability-save ${d.saves[a].proficient ? 'prof' : ''}`}>
@@ -633,6 +640,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                   </Field>
                 </div>
                 <ArmorSummary d={d} edition={sheet.edition} />
+                <ItemBonusSummary d={d} />
 
                 <h3>{t('Pontos de vida')}</h3>
                 <div className="hp-display">
@@ -892,6 +900,9 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                       </td>
                       <td className="narrow" data-label={t('Bônus')}>
                         {num(atk.bonus, (n) => upd({ bonus: n }))}
+                        {derived.itemBonus !== 0 && (
+                          <span className="muted small">{t('{n} de itens', { n: formatModifier(derived.itemBonus) })}</span>
+                        )}
                       </td>
                       <td data-label={t('Ataque')} className="cell-roll">
                         <RollButton
@@ -1155,11 +1166,22 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                     set({ inventory: sheet.inventory.map((x, j) => (j === i ? { ...x, ...p } : x)) });
                   const gear = itemGear(it, sheet.edition);
                   const isGear = !!(gear.armor || gear.weapon);
+                  const magic = itemMagic(it);
                   return (
                     <tr key={it.id}>
                       <td>
                         {named(it.name, (s) => upd({ name: s }), 'item')}
                         {isGear && <GearLine armor={gear.armor} weapon={gear.weapon} trained={!gear.armor || armorOk(sheet, gear.armor)} />}
+                        {(magic.bonuses || magic.attunement) && (
+                          <span className="gear-line muted small">
+                            {[magic.bonuses && bonusText(magic.bonuses), magic.attunement && t('requer sintonização')]
+                              .filter(Boolean)
+                              .join(' · ')}
+                            {magic.attunement && it.equipped && !it.attuned && (
+                              <span className="warn-text"> · {t('sintonize para o bônus valer')}</span>
+                            )}
+                          </span>
+                        )}
                       </td>
                       <td className="narrow">
                         {num(it.quantity, (n) => upd({ quantity: Math.max(0, n) }), { min: 0 })}
@@ -1492,6 +1514,70 @@ function GearLine({ armor, weapon, trained }: { armor?: ItemArmor; weapon?: Inve
   );
 }
 
+// "+1 CA, +1 em salvaguardas, CON 19".
+function bonusText(b: ItemBonuses): string {
+  return describeBonuses(b)
+    .map(({ key, n = 0, ability }) => {
+      const v = formatModifier(n);
+      const ab = ability ? t(ABILITY_ABBR[ability]) : '';
+      switch (key) {
+        case 'ac':
+          return t('{n} CA', { n: v });
+        case 'acUnarmored':
+          return t('{n} CA sem armadura nem escudo', { n: v });
+        case 'save':
+          return t('{n} em salvaguardas', { n: v });
+        case 'check':
+          return t('{n} em testes de atributo', { n: v });
+        case 'proficiency':
+          return t('{n} no bônus de proficiência', { n: v });
+        case 'spellAttack':
+          return t('{n} no ataque de magia', { n: v });
+        case 'spellDc':
+          return t('{n} na CD de magia', { n: v });
+        case 'weaponAttack':
+          return t('{n} no ataque com armas', { n: v });
+        case 'weaponDamage':
+          return t('{n} no dano de armas', { n: v });
+        case 'rangedAttack':
+          return t('{n} no ataque com armas à distância', { n: v });
+        case 'rangedDamage':
+          return t('{n} no dano de armas à distância', { n: v });
+        case 'abilityAdd':
+          return t('{ability} {n} (máx. 20)', { ability: ab, n: v });
+        case 'abilitySet':
+          return t('{ability} {n}', { ability: ab, n });
+        default:
+          return '';
+      }
+    })
+    .filter(Boolean)
+    .join(', ');
+}
+
+// Anéis, mantos, amuletos e focos em uso, e os que faltam sintonizar.
+function ItemBonusSummary({ d }: { d: DerivedStats }) {
+  const { sources, unattuned } = d.armor.items;
+  if (!sources.length && !unattuned.length) return null;
+  return (
+    <div className="armor-summary">
+      {sources.length > 0 && (
+        <p className="small">
+          <strong>{t('Bônus de itens:')}</strong>{' '}
+          {sources.map((s) => `${term(s.item.name, 'item')} (${bonusText(s.bonuses)})`).join(' · ')}
+        </p>
+      )}
+      {unattuned.length > 0 && (
+        <p className="warn-line soft">
+          {t('Sem sintonização, não dão bônus: {items}.', {
+            items: unattuned.map((it) => term(it.name, 'item')).join(', '),
+          })}
+        </p>
+      )}
+    </div>
+  );
+}
+
 // Armadura e escudo vestidos e o que eles causam pelas regras de treinamento.
 function ArmorSummary({ d, edition }: { d: DerivedStats; edition: Sheet['edition'] }) {
   const a = d.armor;
@@ -1510,6 +1596,7 @@ function ArmorSummary({ d, edition }: { d: DerivedStats; edition: Sheet['edition
         <strong>{t('Equipamento:')}</strong> {[worn, base].filter(Boolean).join(' · ')} ·{' '}
         {t('CA {n} pelo equipamento', { n: a.armorClass })}
         {a.defenseStyle && ` (${t('+1 do estilo Defesa')})`}
+        {a.itemAc !== 0 && ` (${t('{n} de itens', { n: formatModifier(a.itemAc) })})`}
       </p>
       {a.disadvantageStrDex && (
         <p className="warn-line">
