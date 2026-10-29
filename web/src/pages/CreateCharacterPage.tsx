@@ -25,10 +25,12 @@ import {
   BACKGROUND_ORIGIN,
   CLASS_FEATURE_GRANTS,
   CLASS_FEATURE_GRANTS_2014,
+  CLASS_ORDERS,
   CLASS_TOOL_GRANTS,
   CLASS_TRAINING,
   ORIGIN_LANGUAGES,
-  SUBCLASS_FEATURE_GRANTS,
+  subclassGrants,
+  type FeatureGrant,
   allocate,
   allocateExpertise,
   grantSources,
@@ -334,6 +336,7 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
   const [customAll, setCustomAll] = useState(init.customAll);
   const [prof, setProf] = useState(init.prof);
   const [featState, setFeatState] = useState(init.featState);
+  const [orders, setOrders] = useState(init.orders); // Ordem Divina/Primal (PHB 2024)
   const setFeat = (key: string, st: FeatChoiceState) => setFeatState({ ...featState, [key]: st });
 
   // ---- Catálogo: o que está escolhido ----
@@ -695,14 +698,29 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
   // Características de classe e subclasse (Expertise, Thieves' Cant, Deft Explorer…).
   const expertiseSources: ExpertiseSource[] = [];
   const featureClasses = allClasses.length
-    ? allClasses.map((k) => ({ classId: k.cls.classId, level: k.level, sub: k.subclass && catalogKey(k.subclass) }))
+    ? allClasses.map((k) => ({
+        classId: k.cls.classId,
+        level: k.level,
+        sub: k.subclass && catalogKey(k.subclass),
+        subclassLevel: k.cls.subclassLevel,
+      }))
     : hasClass
-      ? [{ classId, level: concept.level, sub: undefined }]
+      ? [{ classId, level: concept.level, sub: undefined, subclassLevel: 3 }]
       : [];
+  // Armas, armaduras e salvaguardas das características (Lâmina Maldita, domínios…).
+  const featureTraining: FeatureGrant[] = [];
   for (const k of featureClasses) {
     const name = term(CLASSES[k.classId].name);
-    [...((is2014 ? CLASS_FEATURE_GRANTS_2014 : CLASS_FEATURE_GRANTS)[k.classId] ?? []), ...((k.sub && SUBCLASS_FEATURE_GRANTS[k.sub]) || [])]
-      .filter((f) => f.level <= k.level)
+    const order = !is2014 ? CLASS_ORDERS[k.classId]?.options.find((o) => o.name === orders[k.classId])?.grant : undefined;
+    const active = [
+      ...((is2014 ? CLASS_FEATURE_GRANTS_2014 : CLASS_FEATURE_GRANTS)[k.classId] ?? []),
+      ...subclassGrants(k.sub, k.subclassLevel),
+      ...(order ? [order] : []),
+    ].filter((f) => f.level <= k.level);
+    featureTraining.push(...active);
+    // Só as que dão perícias, ferramentas, idiomas ou especialização entram no id das escolhas.
+    active
+      .filter((f) => f.grants || f.expertise)
       .forEach((f, i) => {
         const id = `feature:${k.classId}:${i}`;
         addGrants(id, `${name}: ${term(f.label, 'feature')}`, f.grants);
@@ -732,13 +750,19 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
   // Armas e armaduras: da classe, multiclasse e talentos (editáveis só na customização completa).
   const derivedWeapons = [
     ...new Set(
-      [training.weapons, ...extraClasses.map((e) => MULTICLASS_PROFICIENCIES[e.cls.classId].weapons), ...featResults.flatMap((r) => r.inst.feat.weapons)]
+      [
+        training.weapons,
+        ...extraClasses.map((e) => MULTICLASS_PROFICIENCIES[e.cls.classId].weapons),
+        ...featureTraining.flatMap((f) => f.weapons ?? []),
+        ...featResults.flatMap((r) => r.inst.feat.weapons),
+      ]
         .flatMap((w) => w.split(/,\s*/))
         .filter(Boolean),
     ),
   ].join(', ');
   const derivedArmor = { ...baseArmor };
-  if (!customAll) for (const r of featResults) for (const a of r.inst.feat.armor) derivedArmor[a] = true;
+  if (!customAll) for (const a of [...featureTraining.flatMap((f) => f.armor ?? []), ...featResults.flatMap((r) => r.inst.feat.armor)]) derivedArmor[a] = true;
+  const featureSaves = featureTraining.flatMap((f) => f.saves ?? []);
   const weaponsText = customAll ? prof.weaponProficiencies : derivedWeapons;
   const armorTraining = customAll ? prof.armor : derivedArmor;
 
@@ -849,6 +873,7 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
       customAll,
       prof,
       featState,
+      orders,
     };
     const ids = (xs: { id: string }[]) => xs.map((x) => x.id);
     sheet.creation = {
@@ -887,7 +912,7 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
     sheet.toolProficiencies = valuesOf(profAlloc.keys, 'tool').join(', ').slice(0, 500);
     sheet.originFeat = originFeatName.slice(0, 80);
     sheet.armorTraining = armorTraining;
-    if (featSaves.length) sheet.saveProficiencies = [...new Set([...classInfo.saves, ...featSaves])];
+    if (featSaves.length || featureSaves.length) sheet.saveProficiencies = [...new Set([...classInfo.saves, ...featSaves, ...featureSaves])];
     if (originFeatName && !originFeat) {
       sheet.features = [
         {
@@ -951,6 +976,12 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
       step: 'class',
       blocking: false,
     });
+  if (!is2014)
+    for (const k of featureClasses) {
+      const order = CLASS_ORDERS[k.classId];
+      if (order && !orders[k.classId])
+        pending.push({ text: t('Escolha: {feature}.', { feature: term(order.label, 'feature') }), step: 'prof', blocking: false });
+    }
   if (!base) pending.push({ text: t('Distribua todos os valores de atributo.'), step: 'abilities', blocking: true });
   if (method === 'pointBuy' && (pbCost ?? 99) > POINT_BUY_BUDGET)
     pending.push({ text: t('Pontos acima de {n}.', { n: POINT_BUY_BUDGET }), step: 'abilities', blocking: true });
@@ -2301,6 +2332,26 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
                     : t('Calculado pela classe, multiclasse e talentos.')
                 }
               />
+              {!is2014 &&
+                featureClasses.map((k) => {
+                  const order = CLASS_ORDERS[k.classId];
+                  if (!order) return null;
+                  return (
+                    <label key={`order-${k.classId}`} className="field" style={{ marginBottom: 12 }}>
+                      <span className="field-label">
+                        {term(CLASSES[k.classId].name)}: {term(order.label, 'feature')}
+                      </span>
+                      <select value={orders[k.classId] ?? ''} onChange={(e) => setOrders({ ...orders, [k.classId]: e.target.value })}>
+                        <option value="">{t('Escolha…')}</option>
+                        {order.options.map((o) => (
+                          <option key={o.name} value={o.name}>
+                            {term(o.name, 'feature')}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  );
+                })}
               <div className="grid2">
                 {!cat && (
                   <label>

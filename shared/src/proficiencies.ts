@@ -1,4 +1,4 @@
-import { SKILL_KEYS, type ClassId, type Skill } from './data';
+import { SKILL_KEYS, type Ability, type ClassId, type Skill } from './data';
 
 // Proficiências da criação de personagem (perícias, ferramentas e idiomas) num
 // modelo só: cada fonte (antecedente, espécie, classe, multiclasse, talento,
@@ -261,20 +261,40 @@ export function allocateExpertise(sources: ExpertiseSource[], picks: ProfPicks, 
 
 // ---- Características de classe e subclasse que dão proficiências (PHB 2024 e 2014) ----
 
+export type ArmorKey = 'light' | 'medium' | 'heavy' | 'shields';
+
 export interface FeatureGrant {
   level: number;
   label: string;
   grants?: GrantSet;
   expertise?: number;
   expertiseFrom?: Skill[];
+  weapons?: string[]; // texto do campo Armas da ficha ("Armas marciais", "Cimitarra"…)
+  armor?: ArmorKey[];
+  saves?: Ability[];
 }
 
+const fixedGrants = (...fixed: string[]): GrantSet => ({ fixed, choices: [] });
+const skillChoice = (count: number, ...skills: Skill[]): GrantChoice => ({ from: keys('skill', skills), count });
+const ALL_SAVES: Ability[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+const MARTIAL = 'Armas marciais';
+
+// Novas entradas sempre no fim da lista de cada classe/subclasse: o índice entra no
+// id das escolhas guardadas (feature:<classe>:<i>).
 export const CLASS_FEATURE_GRANTS: Partial<Record<ClassId, FeatureGrant[]>> = {
+  barbarian: [
+    {
+      level: 3,
+      label: 'Primal Knowledge',
+      grants: { fixed: [], choices: [skillChoice(1, 'animalHandling', 'athletics', 'intimidation', 'nature', 'perception', 'survival')] },
+    },
+  ],
   bard: [
     { level: 2, label: 'Expertise', expertise: 2 },
     { level: 9, label: 'Expertise', expertise: 2 },
   ],
   druid: [{ level: 1, label: 'Druidic', grants: { fixed: ['lang:Druidic'], choices: [] } }],
+  monk: [{ level: 14, label: 'Disciplined Survivor', saves: ALL_SAVES }],
   ranger: [
     { level: 2, label: 'Deft Explorer', expertise: 1, grants: { fixed: [], choices: [{ from: ANY_LANGUAGE_KEYS, count: 2 }] } },
     { level: 9, label: 'Expertise', expertise: 2 },
@@ -283,6 +303,7 @@ export const CLASS_FEATURE_GRANTS: Partial<Record<ClassId, FeatureGrant[]>> = {
     { level: 1, label: 'Expertise', expertise: 2 },
     { level: 1, label: "Thieves' Cant", grants: { fixed: ["lang:Thieves' Cant"], choices: [{ from: ANY_LANGUAGE_KEYS, count: 1 }] } },
     { level: 6, label: 'Expertise', expertise: 2 },
+    { level: 15, label: 'Slippery Mind', saves: ['wis', 'cha'] },
   ],
   wizard: [
     {
@@ -294,11 +315,46 @@ export const CLASS_FEATURE_GRANTS: Partial<Record<ClassId, FeatureGrant[]>> = {
   ],
 };
 
-const KNOWLEDGE_SKILLS: Skill[] = ['arcana', 'history', 'nature', 'religion'];
+// Ordem Divina (Clérigo) e Ordem Primal (Druida) do PHB 2024: escolha no nível 1.
+// Só o Protetor e o Guardião mudam o treinamento; as outras ficam como opção sem efeito aqui.
+export interface ClassOrder {
+  label: string;
+  options: { name: string; grant?: FeatureGrant }[];
+}
+export const CLASS_ORDERS: Partial<Record<ClassId, ClassOrder>> = {
+  cleric: {
+    label: 'Divine Order',
+    options: [
+      { name: 'Protector', grant: { level: 1, label: 'Protector', weapons: [MARTIAL], armor: ['heavy'] } },
+      { name: 'Thaumaturge' },
+    ],
+  },
+  druid: {
+    label: 'Primal Order',
+    options: [
+      { name: 'Magician' },
+      { name: 'Warden', grant: { level: 1, label: 'Warden', weapons: [MARTIAL], armor: ['medium'] } },
+    ],
+  },
+};
 
-// Por "Nome|LIVRO" da subclasse.
+const KNOWLEDGE_SKILLS: Skill[] = ['arcana', 'history', 'nature', 'religion'];
+const CLERIC_SKILLS: Skill[] = ['history', 'insight', 'medicine', 'persuasion', 'religion'];
+
+// Por "Nome|LIVRO" da subclasse. O nível é o do livro; subclasse pré-5.5 adaptada ao
+// modo compatível só entra no nível da subclasse da classe 5.5 (veja subclassGrants).
 export const SUBCLASS_FEATURE_GRANTS: Record<string, FeatureGrant[]> = {
+  // ---- PHB 2024 e livros 5.5 ----
   'College of Lore|XPHB': [{ level: 3, label: 'Bonus Proficiencies', grants: { fixed: [], choices: [{ from: ALL_SKILL_KEYS, count: 3 }] } }],
+  'College of Valor|XPHB': [{ level: 3, label: 'Martial Training', weapons: [MARTIAL], armor: ['medium', 'shields'] }],
+  'College of the Moon|FRHoF': [
+    {
+      level: 3,
+      label: 'Primal Lore',
+      grants: { fixed: ['lang:Druidic'], choices: [skillChoice(1, 'animalHandling', 'insight', 'medicine', 'nature', 'perception', 'survival')] },
+    },
+  ],
+  'College of Spirits|RHW': [{ level: 3, label: 'Channeler', grants: fixedGrants('tool:Playing Cards') }],
   'Battle Master|XPHB': [
     {
       level: 3,
@@ -315,10 +371,87 @@ export const SUBCLASS_FEATURE_GRANTS: Record<string, FeatureGrant[]> = {
       },
     },
   ],
-  // PHB 2014 (também valem adaptadas no modo compatível).
+  'Arcane Archer|AU': [{ level: 3, label: 'Arcane Archer Lore', grants: fixedGrants('skill:arcana', 'skill:nature') }],
+  'Banneret|FRHoF': [
+    {
+      level: 3,
+      label: 'Knightly Envoy',
+      grants: { fixed: [], choices: [{ from: ANY_LANGUAGE_KEYS, count: 1 }, skillChoice(1, 'insight', 'intimidation', 'persuasion', 'performance')] },
+    },
+  ],
+  'Arcana Domain|AU': [{ level: 3, label: 'Student of Arcana', grants: { fixed: [], choices: [skillChoice(1, 'arcana', ...CLERIC_SKILLS)] } }],
+  'Knowledge Domain|FRHoF': [
+    {
+      level: 3,
+      label: 'Blessings of Knowledge',
+      grants: { fixed: [], choices: [{ from: TOOL_GROUP_KEYS.artisan, count: 1 }, skillChoice(2, ...KNOWLEDGE_SKILLS)] },
+      expertise: 2,
+      expertiseFrom: KNOWLEDGE_SKILLS,
+    },
+    { level: 6, label: 'Unfettered Mind', saves: ['int'] },
+  ],
+  'Warrior of Mercy|XPHB': [{ level: 3, label: 'Implements of Mercy', grants: fixedGrants('skill:insight', 'skill:medicine', 'tool:Herbalism Kit') }],
+  'Oath of the Noble Genies|FRHoF': [
+    { level: 3, label: "Genie's Splendor", grants: { fixed: [], choices: [skillChoice(1, 'acrobatics', 'intimidation', 'performance', 'persuasion')] } },
+  ],
+  'Fey Wanderer|XPHB': [
+    { level: 3, label: 'Otherworldly Glamour', grants: { fixed: [], choices: [skillChoice(1, 'deception', 'performance', 'persuasion')] } },
+  ],
+  'Gloom Stalker|XPHB': [{ level: 7, label: 'Iron Mind', saves: ['wis'] }],
+  'Assassin|XPHB': [{ level: 3, label: "Assassin's Tools", grants: fixedGrants('tool:Disguise Kit', "tool:Poisoner's Kit") }],
+  'Enchanter|AU': [
+    { level: 3, label: 'Enchanting Conversationalist', grants: { fixed: [], choices: [skillChoice(1, 'deception', 'intimidation', 'persuasion')] } },
+  ],
+  'Bladesinger|FRHoF': [
+    {
+      level: 3,
+      label: 'Training in War and Song',
+      weapons: ['Armas marciais corpo a corpo sem Duas Mãos nem Pesada'],
+      grants: { fixed: [], choices: [skillChoice(1, 'acrobatics', 'athletics', 'performance', 'persuasion')] },
+    },
+  ],
+  'Alchemist|EFA': [{ level: 3, label: 'Tools of the Trade', grants: fixedGrants("tool:Alchemist's Supplies", 'tool:Herbalism Kit') }],
+  'Armorer|EFA': [{ level: 3, label: 'Tools of the Trade', armor: ['heavy'], grants: fixedGrants("tool:Smith's Tools") }],
+  'Artillerist|EFA': [
+    { level: 3, label: 'Tools of the Trade', weapons: ['Armas marciais à distância'], grants: fixedGrants("tool:Woodcarver's Tools") },
+  ],
+  'Battle Smith|EFA': [{ level: 3, label: 'Battle Ready', weapons: [MARTIAL], grants: fixedGrants("tool:Smith's Tools") }],
+  'Cartographer|EFA': [{ level: 3, label: 'Tools of the Trade', grants: fixedGrants("tool:Calligrapher's Supplies", "tool:Cartographer's Tools") }],
+  'Reanimator|RHW': [{ level: 3, label: "Reanimator's Skill Set", grants: fixedGrants("tool:Alchemist's Supplies") }],
+
+  // ---- PHB 2014 e livros antigos (também valem adaptadas no modo compatível) ----
   'College of Lore|PHB': [{ level: 3, label: 'Bonus Proficiencies', grants: { fixed: [], choices: [{ from: ALL_SKILL_KEYS, count: 3 }] } }],
+  'College of Valor|PHB': [{ level: 3, label: 'Bonus Proficiencies', weapons: [MARTIAL], armor: ['medium', 'shields'] }],
+  'College of Swords|XGE': [{ level: 3, label: 'Bonus Proficiencies', weapons: ['Cimitarra'], armor: ['medium'] }],
   'Battle Master|PHB': [{ level: 3, label: 'Student of War', grants: { fixed: [], choices: [{ from: TOOL_GROUP_KEYS.artisan, count: 1 }] } }],
+  'Arcane Archer|XGE': [{ level: 3, label: 'Arcane Archer Lore', grants: { fixed: [], choices: [skillChoice(1, 'arcana', 'nature')] } }],
+  // Cavaleiro e Samurai: uma perícia da lista ou um idioma.
+  'Cavalier|XGE': [
+    {
+      level: 3,
+      label: 'Bonus Proficiency',
+      grants: { fixed: [], choices: [{ from: [...keys('skill', ['animalHandling', 'history', 'insight', 'performance', 'persuasion']), ...ANY_LANGUAGE_KEYS], count: 1 }] },
+    },
+  ],
+  'Samurai|XGE': [
+    {
+      level: 3,
+      label: 'Bonus Proficiency',
+      grants: { fixed: [], choices: [{ from: [...keys('skill', ['history', 'insight', 'performance', 'persuasion']), ...ANY_LANGUAGE_KEYS], count: 1 }] },
+    },
+    { level: 7, label: 'Elegant Courtier', saves: ['wis'] },
+  ],
+  'Purple Dragon Knight (Banneret)|SCAG': [{ level: 7, label: 'Royal Envoy', grants: fixedGrants('skill:persuasion'), expertise: 1, expertiseFrom: ['persuasion'] }],
+  'Rune Knight|TCE': [{ level: 3, label: 'Bonus Proficiencies', grants: fixedGrants("tool:Smith's Tools", 'lang:Giant') }],
   'Assassin|PHB': [{ level: 3, label: 'Bonus Proficiencies', grants: { fixed: ['tool:Disguise Kit', "tool:Poisoner's Kit"], choices: [] } }],
+  'Mastermind|XGE': [
+    {
+      level: 3,
+      label: 'Master of Intrigue',
+      grants: { fixed: ['tool:Disguise Kit', 'tool:Forgery Kit'], choices: [{ from: TOOL_GROUP_KEYS.gaming, count: 1 }, { from: ANY_LANGUAGE_KEYS, count: 2 }] },
+    },
+  ],
+  'Scout|XGE': [{ level: 3, label: 'Survivalist', grants: fixedGrants('skill:nature', 'skill:survival'), expertise: 2, expertiseFrom: ['nature', 'survival'] }],
   'Knowledge Domain|PHB': [
     {
       level: 1,
@@ -332,8 +465,70 @@ export const SUBCLASS_FEATURE_GRANTS: Record<string, FeatureGrant[]> = {
   'Caravaneer|PoTavern': [{ level: 3, label: 'Tool Proficiency', grants: { fixed: ["tool:Mason's Tools"], choices: [] } }],
   'Nature Domain|PHB': [
     { level: 1, label: 'Acolyte of Nature', grants: { fixed: [], choices: [{ from: keys('skill', ['animalHandling', 'nature', 'survival']), count: 1 }] } },
+    { level: 1, label: 'Bonus Proficiency', armor: ['heavy'] },
   ],
+  'Life Domain|PHB': [{ level: 1, label: 'Bonus Proficiency', armor: ['heavy'] }],
+  'Tempest Domain|PHB': [{ level: 1, label: 'Bonus Proficiencies', weapons: [MARTIAL], armor: ['heavy'] }],
+  'War Domain|PHB': [{ level: 1, label: 'Bonus Proficiencies', weapons: [MARTIAL], armor: ['heavy'] }],
+  'Death Domain|DMG': [{ level: 1, label: 'Bonus Proficiency', weapons: [MARTIAL] }],
+  'Arcana Domain|SCAG': [{ level: 1, label: 'Arcane Initiate', grants: fixedGrants('skill:arcana') }],
+  'Forge Domain|XGE': [{ level: 1, label: 'Bonus Proficiency', armor: ['heavy'], grants: fixedGrants("tool:Smith's Tools") }],
+  'Order Domain|TCE': [
+    { level: 1, label: 'Bonus Proficiencies', armor: ['heavy'], grants: { fixed: [], choices: [skillChoice(1, 'intimidation', 'persuasion')] } },
+  ],
+  'Peace Domain|TCE': [{ level: 1, label: 'Implement of Peace', grants: { fixed: [], choices: [skillChoice(1, 'insight', 'performance', 'persuasion')] } }],
+  'Twilight Domain|TCE': [{ level: 1, label: 'Bonus Proficiencies', weapons: [MARTIAL], armor: ['heavy'] }],
+  'Solidarity Domain (PSA)|PSA': [{ level: 1, label: 'Bonus Proficiency', armor: ['heavy'] }],
+  'Strength Domain (PSA)|PSA': [
+    {
+      level: 1,
+      label: 'Acolyte of Strength',
+      armor: ['heavy'],
+      grants: { fixed: [], choices: [skillChoice(1, 'animalHandling', 'athletics', 'nature', 'survival')] },
+    },
+  ],
+  'Zeal Domain (PSA)|PSA': [{ level: 1, label: 'Bonus Proficiencies', weapons: [MARTIAL], armor: ['heavy'] }],
+  'Circle of the Shepherd|XGE': [{ level: 2, label: 'Speech of the Woods', grants: fixedGrants('lang:Sylvan') }],
+  'Path of the Giant|BGG': [{ level: 3, label: 'Giant Power', grants: fixedGrants('lang:Giant') }],
+  'Way of Mercy|TCE': [{ level: 3, label: 'Implements of Mercy', grants: fixedGrants('skill:insight', 'skill:medicine', 'tool:Herbalism Kit') }],
+  'Way of the Drunken Master|XGE': [{ level: 3, label: 'Bonus Proficiencies', grants: fixedGrants('skill:performance', "tool:Brewer's Supplies") }],
+  'Way of the Kensei|XGE': [
+    {
+      level: 3,
+      label: 'Path of the Kensei',
+      weapons: ['Armas kensei à escolha (uma corpo a corpo e uma à distância)'],
+      grants: { fixed: [], choices: [{ from: ["tool:Calligrapher's Supplies", "tool:Painter's Supplies"], count: 1 }] },
+    },
+  ],
+  'Way of the Ascendant Dragon|FTD': [{ level: 3, label: 'Draconic Disciple', grants: fixedGrants('lang:Draconic') }],
+  'Drakewarden|FTD': [{ level: 3, label: 'Draconic Gift', grants: fixedGrants('lang:Draconic') }],
+  'Fey Wanderer|TCE': [
+    { level: 3, label: 'Otherworldly Glamour', grants: { fixed: [], choices: [skillChoice(1, 'deception', 'performance', 'persuasion')] } },
+  ],
+  'Gloom Stalker|XGE': [{ level: 7, label: 'Iron Mind', saves: ['wis'] }],
+  'Draconic Bloodline|PHB': [{ level: 1, label: 'Dragon Ancestor', grants: fixedGrants('lang:Draconic') }],
+  'Storm Sorcery|XGE': [{ level: 1, label: 'Wind Speaker', grants: fixedGrants('lang:Primordial') }],
+  'The Hexblade|XGE': [{ level: 1, label: 'Hex Warrior', weapons: [MARTIAL], armor: ['medium', 'shields'] }],
+  'Bladesinging|TCE': [
+    {
+      level: 2,
+      label: 'Training in War and Song',
+      weapons: ['Uma arma corpo a corpo de uma mão à escolha'],
+      armor: ['light'],
+      grants: fixedGrants('skill:performance'),
+    },
+  ],
+  'Alchemist|TCE': [{ level: 3, label: 'Tool Proficiency', grants: fixedGrants("tool:Alchemist's Supplies") }],
+  'Armorer|TCE': [{ level: 3, label: 'Tools of the Trade', armor: ['heavy'], grants: fixedGrants("tool:Smith's Tools") }],
+  'Artillerist|TCE': [{ level: 3, label: 'Tool Proficiency', grants: fixedGrants("tool:Woodcarver's Tools") }],
+  'Battle Smith|TCE': [{ level: 3, label: 'Battle Ready', weapons: [MARTIAL], grants: fixedGrants("tool:Smith's Tools") }],
 };
+
+// Nível em que a característica da subclasse entra: no modo compatível, a subclasse
+// pré-5.5 só começa no nível de subclasse da classe 5.5 (Lâmina Maldita no 3, não no 1).
+export function subclassGrants(sub: string | undefined, subclassLevel: number): FeatureGrant[] {
+  return ((sub && SUBCLASS_FEATURE_GRANTS[sub]) || []).map((f) => ({ ...f, level: Math.max(f.level, subclassLevel) }));
+}
 
 // PHB 2014: Especialização do Bardo nos níveis 3 e 10, Gíria de Ladrão sem idioma extra,
 // Inimigo Favorito com um idioma a cada inimigo (níveis 1, 6 e 14) e sem Erudito.
@@ -343,11 +538,13 @@ export const CLASS_FEATURE_GRANTS_2014: Partial<Record<ClassId, FeatureGrant[]>>
     { level: 10, label: 'Expertise', expertise: 2 },
   ],
   druid: [{ level: 1, label: 'Druidic', grants: { fixed: ['lang:Druidic'], choices: [] } }],
+  monk: [{ level: 14, label: 'Diamond Soul', saves: ALL_SAVES }],
   ranger: [1, 6, 14].map((level) => ({ level, label: 'Favored Enemy', grants: { fixed: [], choices: [{ from: ANY_LANGUAGE_KEYS, count: 1 }] } })),
   rogue: [
     { level: 1, label: 'Expertise', expertise: 2 },
     { level: 1, label: "Thieves' Cant", grants: { fixed: ["lang:Thieves' Cant"], choices: [] } },
     { level: 6, label: 'Expertise', expertise: 2 },
+    { level: 15, label: 'Slippery Mind', saves: ['wis'] },
   ],
 };
 

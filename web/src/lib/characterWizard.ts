@@ -68,6 +68,8 @@ export function defaultWizardState() {
       armor: { light: false, medium: false, heavy: false, shields: false },
     },
     featState: {} as Record<string, FeatChoiceState>,
+    // Ordem Divina (Clérigo) e Ordem Primal (Druida) do PHB 2024, por classe.
+    orders: {} as Partial<Record<ClassId, string>>,
   };
 }
 export type WizardState = ReturnType<typeof defaultWizardState>;
