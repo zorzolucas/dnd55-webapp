@@ -46,6 +46,8 @@ export function defaultWizardState() {
     multi: [] as { cls: string; sub: string; level: number }[],
     allSpells: false,
     equipSel: {} as Record<string, string>,
+    // Armas à escolha do equipamento inicial: "grupo:opção:item:unidade" → nome da arma no catálogo.
+    equipPicks: {} as Record<string, string>,
     method: 'standardArray' as Method,
     pool: STANDARD_ARRAY as number[],
     assign: Object.fromEntries(ABILITIES.map((a) => [a, null])) as Record<Ability, number | null>,
