@@ -103,6 +103,15 @@ export function CharacterPage() {
         </span>
         {!readOnly && <span className={`save-state ${state}`}>{t(SAVE_LABEL[state])}</span>}
         {!readOnly && (
+          <Link
+            className="button"
+            to={`/personagens/${id}/editar`}
+            title={t('Reabre o assistente de criação com as escolhas desta ficha')}
+          >
+            {t('✎ Editar escolhas')}
+          </Link>
+        )}
+        {!readOnly && (
           <Link className="button" to={`/personagens/${id}/mercado`}>
             {t('🛒 Mercado')}
           </Link>

@@ -92,6 +92,7 @@ import { FeatChoices, spellDetails } from '../components/FeatChoices';
 import { SectionHead, Tile } from '../components/ui';
 import { api } from '../lib/api';
 import { roll3d, type Die } from '../lib/dice3d';
+import { defaultWizardState, type Method, type Scores, type WizardState } from '../lib/characterWizard';
 import { useCharacterCatalog, useClassDetail, useClassDetails, useItemCatalog, useSpellCatalog } from '../lib/catalog';
 import { EditionTag, useEdition } from '../lib/edition';
 import { circle, classLabelText, feet, num, t, term, terms, tk } from '../lib/i18n';
@@ -102,8 +103,6 @@ import { circle, classLabelText, feet, num, t, term, terms, tk } from '../lib/i1
 // (classes, subclasses, espécies, antecedentes, talentos, magias e itens) e o
 // texto das regras vai para a ficha; sem ele, valem as listas do SRD.
 
-type Method = 'standardArray' | 'pointBuy' | 'roll' | 'manual';
-type Scores = Record<Ability, number>;
 type Step = 'identity' | 'class' | 'abilities' | 'prof' | 'magic' | 'equip' | 'review';
 const STEP_LABELS: Record<Step, string> = {
   identity: tk('Identidade'),
@@ -114,7 +113,6 @@ const STEP_LABELS: Record<Step, string> = {
   equip: tk('Equipamento'),
   review: tk('Revisão'),
 };
-const filled = (v: number): Scores => Object.fromEntries(ABILITIES.map((a) => [a, v])) as Scores;
 
 const ALIGNMENTS = [
   tk('Leal e Bom'),
@@ -267,16 +265,32 @@ function toggle(list: string[], key: string, max = Infinity): string[] {
   return list.length >= max ? list : [...list, key];
 }
 
-export function CreateCharacterPage() {
+// Edição guiada: o assistente abre com as escolhas da ficha e salva por cima dela.
+export interface WizardEdit {
+  sheet: CharacterSheet;
+  initial: WizardState;
+  legacy: boolean; // ficha sem registro da criação
+  save(next: CharacterSheet, keepInventory: boolean): Promise<void>;
+  cancel(): void;
+}
+
+export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
   const navigate = useNavigate();
+  const [init] = useState<WizardState>(() => edit?.initial ?? defaultWizardState());
   const [step, setStep] = useState<Step>('identity');
-  const [visited, setVisited] = useState<Set<Step>>(new Set(['identity']));
+  // Na edição todas as etapas contam como vistas (carrega magias e itens já de início).
+  const [visited, setVisited] = useState<Set<Step>>(
+    new Set(edit ? ['identity', 'class', 'abilities', 'prof', 'magic', 'equip', 'review'] : ['identity']),
+  );
   const [error, setError] = useState('');
+  const [keepInventory, setKeepInventory] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   const { data: catalog } = useCharacterCatalog();
   const cat = catalog?.available ? catalog : null;
-  // A edição vem do topo (a página recomeça se ela mudar).
-  const { edition } = useEdition();
+  // A edição vem do topo (a página recomeça se ela mudar); na edição guiada, da ficha.
+  const top = useEdition();
+  const edition = edit ? (edit.sheet.edition ?? '55') : top.edition;
   const mode = editionMode(edition);
   const is2014 = edition === '2014';
   // Vocabulário e listas do SRD de cada edição (2014: "raça").
@@ -285,55 +299,37 @@ export function CreateCharacterPage() {
   const backgroundList = is2014 ? BACKGROUNDS_2014 : BACKGROUNDS;
   const visible = <T extends Parameters<typeof contentVisible>[0]>(xs: T[]) => xs.filter((x) => contentVisible(x, mode));
 
-  const [concept, setConcept] = useState({
-    name: '',
-    playerName: '',
-    species: '',
-    background: '',
-    alignment: '',
-    classId: '' as ClassId | '',
-    subclass: '',
-    level: 1,
-    trinket: '',
-  });
+  const [concept, setConcept] = useState(init.concept);
 
   // Escolhas do catálogo (chaves "Nome|LIVRO").
-  const [pick, setPick] = useState({ cls: '', sub: '', species: '', background: '', originFeat: '', speciesFeat: '', size: '' });
-  const [picks, setPicks] = useState<Record<string, string[]>>({});
-  // Antecedente personalizado: nome e descrição; na 2014, a característica e o equipamento
-  // vêm de outro antecedente (base) ou a característica é criada pelo jogador.
-  const [customBg, setCustomBg] = useState({ on: false, name: '', description: '', base: '', featureName: '', featureText: '' });
-  const [masteries, setMasteries] = useState<string[]>([]);
-  const [spellSel, setSpellSel] = useState<Record<string, string[]>>({}); // por classe
-  const [multi, setMulti] = useState<{ cls: string; sub: string; level: number }[]>([]);
-  const [allSpells, setAllSpells] = useState(false);
-  const [equipSel, setEquipSel] = useState<Record<string, string>>({});
+  const [pick, setPick] = useState(init.pick);
+  const [picks, setPicks] = useState(init.picks);
+  const [customBg, setCustomBg] = useState(init.customBg);
+  const [masteries, setMasteries] = useState(init.masteries);
+  const [spellSel, setSpellSel] = useState(init.spellSel); // por classe
+  const [multi, setMulti] = useState(init.multi);
+  const [allSpells, setAllSpells] = useState(init.allSpells);
+  const [equipSel, setEquipSel] = useState(init.equipSel);
 
   // Atributos
-  const [method, setMethod] = useState<Method>('standardArray');
-  const [pool, setPool] = useState<number[]>(STANDARD_ARRAY);
-  const [assign, setAssign] = useState<Record<Ability, number | null>>(
-    Object.fromEntries(ABILITIES.map((a) => [a, null])) as Record<Ability, number | null>,
-  );
-  const [pointBuy, setPointBuy] = useState<Scores>(filled(8));
-  const [manual, setManual] = useState<Scores>(filled(10));
-  const [bonusMode, setBonusMode] = useState<'2-1' | '1-1-1'>('2-1');
-  const [bonusPicks, setBonusPicks] = useState<(Ability | '')[]>(['', '', '']);
-  const [racePicks, setRacePicks] = useState<(Ability | '')[]>([]);
-  const [raceAlt, setRaceAlt] = useState(0);
-  const [tasha, setTasha] = useState(false);
+  const [method, setMethod] = useState<Method>(init.method);
+  const [pool, setPool] = useState<number[]>(init.pool);
+  const [assign, setAssign] = useState(init.assign);
+  const [pointBuy, setPointBuy] = useState<Scores>(init.pointBuy);
+  const [manual, setManual] = useState<Scores>(init.manual);
+  const [bonusMode, setBonusMode] = useState(init.bonusMode);
+  const [bonusPicks, setBonusPicks] = useState(init.bonusPicks);
+  const [racePicks, setRacePicks] = useState(init.racePicks);
+  const [raceAlt, setRaceAlt] = useState(init.raceAlt);
+  const [tasha, setTasha] = useState(init.tasha);
 
   // Proficiências
-  const [profPicks, setProfPicks] = useState<ProfPicks>({});
+  const [profPicks, setProfPicks] = useState<ProfPicks>(init.profPicks);
   // Customização completa (regra do mestre): libera perícias, ferramentas, idiomas,
   // armas, armaduras e talento. Sem ela, tudo vem das escolhas anteriores.
-  const [customAll, setCustomAll] = useState(false);
-  const [prof, setProf] = useState({
-    weaponProficiencies: '',
-    originFeat: '',
-    armor: { light: false, medium: false, heavy: false, shields: false },
-  });
-  const [featState, setFeatState] = useState<Record<string, FeatChoiceState>>({});
+  const [customAll, setCustomAll] = useState(init.customAll);
+  const [prof, setProf] = useState(init.prof);
+  const [featState, setFeatState] = useState(init.featState);
   const setFeat = (key: string, st: FeatChoiceState) => setFeatState({ ...featState, [key]: st });
 
   // ---- Catálogo: o que está escolhido ----
@@ -800,7 +796,50 @@ export function CreateCharacterPage() {
     setEquipSel(Object.fromEntries(Object.entries(equipSel).filter(([k]) => !k.startsWith('b'))));
   }
 
+  // Registro da criação: o estado do assistente e o que ele pôs na ficha (edição guiada).
   function buildSheet(scores: Scores): CharacterSheet {
+    const sheet = buildChoices(scores);
+    const state: WizardState = {
+      concept,
+      pick,
+      picks,
+      customBg,
+      masteries,
+      spellSel,
+      multi,
+      allSpells,
+      equipSel,
+      method,
+      pool,
+      assign,
+      pointBuy,
+      manual,
+      bonusMode,
+      bonusPicks,
+      racePicks,
+      raceAlt,
+      tasha,
+      profPicks,
+      customAll,
+      prof,
+      featState,
+    };
+    const ids = (xs: { id: string }[]) => xs.map((x) => x.id);
+    sheet.creation = {
+      v: 1,
+      state,
+      generated: {
+        features: ids(sheet.features),
+        spells: ids(sheet.spellcasting.spells),
+        attacks: ids(sheet.attacks),
+        items: ids(sheet.inventory),
+        gp: sheet.currency.gp,
+      },
+    };
+    return sheet;
+  }
+
+  function buildChoices(scores: Scores): CharacterSheet {
     const sheet = newCharacterSheet(concept.name.trim() || t('Personagem sem nome'), classId, edition);
     sheet.playerName = concept.playerName;
     sheet.species = speciesName.slice(0, 60);
@@ -992,9 +1031,26 @@ export function CreateCharacterPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  // Na edição, as listas do catálogo precisam ter chegado para nada sumir da ficha.
+  const loadingCatalog =
+    !!edit &&
+    !!cat &&
+    (!spellCatalog || !itemCatalog || (!!cls && !detail) || extraBase.some((e) => !extraDetails[e.key]));
+
   async function create() {
     if (blocking.length) {
       setError(blocking[0].text);
+      return;
+    }
+    if (edit) {
+      if (loadingCatalog) return;
+      setSaving(true);
+      try {
+        await edit.save(buildSheet(base!), keepInventory);
+      } catch (err) {
+        setError((err as Error).message);
+        setSaving(false);
+      }
       return;
     }
     try {
@@ -1115,8 +1171,38 @@ export function CreateCharacterPage() {
     </>
   );
 
+  const keepInventoryToggle = edit && (
+    <label className="check-row small">
+      <input type="checkbox" checked={keepInventory} onChange={(e) => setKeepInventory(e.target.checked)} />
+      <span>
+        {t('Manter o inventário, as moedas e os ataques atuais')}
+        <span className="muted" style={{ display: 'block' }}>
+          {keepInventory
+            ? t('O equipamento escolhido aqui não entra na ficha.')
+            : t('O equipamento inicial antigo sai e entra o escolhido aqui; itens comprados depois continuam.')}
+        </span>
+      </span>
+    </label>
+  );
+  const finishLabel = edit ? (saving ? t('Salvando…') : t('Salvar alterações')) : t('Criar ficha');
+
   return (
     <div>
+      {edit && (
+        <div className="banner">
+          <span style={{ flex: 1 }}>
+            {t('Editando {name}. PV perdidos, condições, espaços de magia gastos, XP e história continuam como estão.', {
+              name: edit.sheet.name,
+            })}
+            {edit.legacy && (
+              <span className="muted small" style={{ display: 'block' }}>
+                {t('Esta ficha foi criada antes da edição guiada: perícias, talentos, opções de classe e magias precisam ser escolhidos de novo.')}
+              </span>
+            )}
+          </span>
+          <button onClick={edit.cancel}>{t('Cancelar')}</button>
+        </div>
+      )}
       <ol className="stepbar">
         {STEPS.map((s, i) => (
           <li key={s} className={s === step ? 'active' : stepDone(s) ? 'done' : ''}>
@@ -2431,6 +2517,7 @@ export function CreateCharacterPage() {
                   'Escolha entre os pacotes da classe e do antecedente (ou o ouro). Armas viram ataques e a armadura define a CA.',
                 )}
               />
+              {keepInventoryToggle}
               {!equipGroups.length && (
                 <p className="muted">{t('Escolha classe e antecedente para ver o equipamento.')}</p>
               )}
@@ -2483,7 +2570,9 @@ export function CreateCharacterPage() {
                 icon="🔍"
                 title={t('Revisão final')}
                 hint={
-                  cat
+                  edit
+                    ? t('Confira antes de salvar. Tudo continua editável na ficha.')
+                    : cat
                     ? t('Confira antes de criar. Tudo continua editável na ficha.')
                     : t('Confira antes de criar. Equipamento, características e magias você completa na ficha.')
                 }
@@ -2496,6 +2585,7 @@ export function CreateCharacterPage() {
                     : t('Há itens opcionais em aberto, mas já dá para criar.')}
                 </div>
               )}
+              {cat && keepInventoryToggle}
               <div className="choice-grid">
                 {(
                   [
@@ -2552,8 +2642,8 @@ export function CreateCharacterPage() {
                 {t(STEP_LABELS[STEPS[stepIndex + 1]])} ›
               </button>
             ) : (
-              <button className="primary cta" onClick={create}>
-                {t('Criar ficha')}
+              <button className="primary cta" disabled={saving || loadingCatalog} onClick={create}>
+                {finishLabel}
               </button>
             )}
           </div>
@@ -2671,9 +2761,10 @@ export function CreateCharacterPage() {
                 </div>
               )}
             </div>
-            <button className="primary cta" disabled={blocking.length > 0} onClick={create}>
-              {t('Criar ficha')}
+            <button className="primary cta" disabled={blocking.length > 0 || saving || loadingCatalog} onClick={create}>
+              {finishLabel}
             </button>
+            {loadingCatalog && <p className="muted small center">{t('Carregando…')}</p>}
           </div>
         </aside>
       </div>

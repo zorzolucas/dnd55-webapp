@@ -47,6 +47,11 @@ Um assistente passo a passo seguindo o Livro do Jogador:
 - **Equipamento inicial** (opções A/B/C ou PO), já com ataques das armas e CA.
 - Tudo vem com o texto das regras para a ficha. O conteúdo vem do 5etools quando os dados
   estão instalados; sem eles, o assistente usa as listas do SRD.
+- **Edição guiada**: o botão "✎ Editar escolhas" na ficha pronta reabre o assistente com as
+  escolhas dela (também serve para subir de nível). Ao salvar, os valores derivados são
+  recalculados e o estado de jogo (PV perdidos, condições, espaços gastos, XP, história) e o
+  que foi acrescentado depois continuam; o inventário fica, a não ser que se troque o
+  equipamento inicial.
 
 ## Ficha de personagem
 
