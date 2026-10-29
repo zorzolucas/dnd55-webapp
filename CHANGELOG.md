@@ -10,6 +10,15 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ## [Não lançado]
 
+### Corrigido
+
+- Espécies (ficha 2014): voltaram as **sub-raças que a reimpressão do Monsters of the
+  Multiverse absorveu**: Aasimar Caído, Protetor e Flagelo (Volo's), Metamorfo
+  Couro-Bestial, Dente-Longo, Passo-Ligeiro e Caça-Selvagem (Eberron) e Goblin de
+  Dankwood (que também aparece no modo compatível da 5.5). Sub-raças que viraram
+  espécie própria (Eladrin, Duergar, Genasi…) continuam só na versão nova. Os traços
+  delas (Mortalha Necrótica, Consumação Radiante…) saem traduzidos.
+
 ### Alterado
 
 - Idioma: em português, **tudo que tem nome sai traduzido**, mesmo sem tradução oficial:

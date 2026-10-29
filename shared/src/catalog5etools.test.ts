@@ -476,6 +476,54 @@ describe('magias do 5etools', () => {
     ]);
   });
 
+  it('2014: sub-raça que a reimpressão absorveu continua (Aasimar Caído VGM, Goblin de Dankwood)', () => {
+    const { catalog } = buildCharacterCatalog({
+      ...files,
+      races: {
+        race: [
+          { name: 'Aasimar', source: 'VGM', reprintedAs: ['Aasimar|MPMM', 'Aasimar|XPHB'], size: ['M'], speed: 30, ability: [{ cha: 2 }], entries: [] },
+          { name: 'Aasimar', source: 'MPMM', reprintedAs: ['Aasimar|XPHB'], size: ['M'], speed: 30, lineage: 'VRGR', entries: [] },
+          { name: 'Aasimar', source: 'XPHB', edition: 'one', size: ['M'], speed: 30, entries: [] },
+          { name: 'Elf', source: 'PHB', reprintedAs: ['Elf|XPHB'], size: ['M'], speed: 30, ability: [{ dex: 2 }], entries: [] },
+          { name: 'Goblin', source: 'VGM', reprintedAs: ['Goblin|MPMM'], size: ['S'], speed: 30, ability: [{ dex: 2, con: 1 }], entries: [] },
+          {
+            name: 'Goblin (Dankwood)',
+            source: 'AWM',
+            _copy: { name: 'Goblin', source: 'VGM', _preserve: { reprintedAs: true } },
+            ability: [{ dex: 2, wis: 1 }],
+          },
+        ],
+        subrace: [
+          {
+            name: 'Fallen',
+            source: 'VGM',
+            raceName: 'Aasimar',
+            raceSource: 'VGM',
+            reprintedAs: ['Aasimar|MPMM', 'Aasimar|XPHB'],
+            ability: [{ str: 1 }],
+            entries: [{ type: 'entries', name: 'Necrotic Shroud', entries: ['Wings!'] }],
+          },
+          { name: 'Eladrin', source: 'MTF', raceName: 'Elf', raceSource: 'PHB', reprintedAs: ['Eladrin|MPMM'], ability: [{ int: 1 }] },
+        ],
+      },
+    });
+    const sp = (name: string, source: string) => catalog.species.find((s) => s.name === name && s.source === source)!;
+    const fallen = sp('Aasimar (Fallen)', 'VGM');
+    expect(fallen).toMatchObject({ abilityText: 'CAR +2, FOR +1' });
+    expect(fallen.traits.map((t) => t.name)).toContain('Necrotic Shroud');
+    expect(contentVisible(fallen, '2014')).toBe(true);
+    // Na 5.5 o Aasimar XPHB já traz a Revelação Celestial.
+    expect(contentVisible(fallen, 'compat')).toBe(false);
+    expect(contentVisible(sp('Aasimar', 'VGM'), '2014')).toBe(false);
+    expect(contentVisible(sp('Aasimar', 'MPMM'), '2014')).toBe(true);
+    // Sub-raça com espécie própria na reimpressão some.
+    expect(contentVisible(sp('Elf (Eladrin)', 'MTF'), '2014')).toBe(false);
+    const dankwood = sp('Goblin (Dankwood)', 'AWM');
+    expect(contentVisible(dankwood, '2014')).toBe(true);
+    expect(contentVisible(dankwood, 'compat')).toBe(true);
+    expect(contentVisible(sp('Goblin', 'VGM'), '2014')).toBe(false);
+  });
+
   it('2014: conjurador que prepara nível ÷ n + modificador', () => {
     const { catalog } = buildCharacterCatalog(files);
     const paladin = {
