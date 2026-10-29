@@ -335,8 +335,13 @@ td.narrow input { width: 64px; }
 .table td input:not([type='checkbox']) { width: 100%; min-width: 60px; }
 .sheet-grid .span-all { overflow-x: auto; }
 .slots { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
-.slot { display: flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; background: var(--card-2); }
-.slot input { width: 48px; }
+.slot { display: flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; background: var(--card-2); }
+.slot > span:first-child { min-width: 2.2em; }
+.slot.empty { opacity: 0.6; }
+/* Espaços de magia: campo estreito sem as setas, para os dígitos não ficarem cortados. */
+.slot input[type='number'] { width: 3.4em; padding: 6px 4px; text-align: center; font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; }
+.slot input[type='number']::-webkit-inner-spin-button, .slot input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+@media (max-width: 640px) { .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; } .slot { justify-content: center; padding: 4px 6px; } }
 .feature { border-bottom: 1px solid var(--line); padding: 10px 0; }
 .feature-dice { margin: 6px 0 0; }
 .share { max-width: 600px; margin-left: auto; }
@@ -536,10 +541,14 @@ label.field input, label.field select { width: 100%; }
 .field-hint button.link { padding: 0; font-size: 0.75rem; }
 .field-value { display: flex; align-items: center; min-height: 38px; font-weight: 600; }
 .combat h3:first-child { margin-top: 0; }
+/* Combate: cada bloco (CA, PV, dados de vida, condições) separado por uma linha. */
+.combat h3:not(:first-child) { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.combat .fields { margin-bottom: 12px; }
+.combat .armor-summary { margin-top: 0; }
 .hp-display { display: flex; align-items: baseline; gap: 8px; }
 .hp-display strong { font-family: var(--serif); font-size: 2.2rem; line-height: 1; }
-.hp-actions { display: flex; gap: 8px; margin-bottom: 14px; }
-.hp-actions input { width: 110px; }
+.hp-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.hp-actions input { width: 100%; }
 .fields.stack { grid-template-columns: 1fr; }
 .ability-rows .prof-toggle, .ability-rows .prof-mark { width: 20px; flex: none; padding: 0; text-align: center; font-size: 0.9rem; line-height: 1.4; }
 .pill:disabled { opacity: 1; cursor: default; }
@@ -824,8 +833,54 @@ input.full { width: 100%; margin-bottom: 8px; }
 .roll-mode { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .roll-mode .pill { padding: 3px 10px; font-size: 0.8rem; }
 button.roll.dis { color: var(--danger); text-decoration: underline dotted; text-underline-offset: 3px; }
-.damage-rolls { display: inline-flex; flex-wrap: wrap; gap: 2px 6px; align-items: baseline; margin-top: 2px; }
-button.roll.dice.alt { font-weight: 500; font-size: 0.8rem; color: var(--muted); }
+.damage-rolls { display: inline-flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+/* Crítico e Versátil: botões menores com borda, para não se misturarem ao dano nem ao tipo. */
+button.roll.dice.alt { font-weight: 500; font-size: 0.74rem; color: var(--muted); border: 1px solid var(--line-strong); border-radius: 999px; padding: 0 7px; line-height: 1.5; }
+button.roll.dice.heal { color: var(--ok); }
+button.roll.dice.temp { color: var(--gold); }
+.spell-effect { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.effect-part { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.fixed-amount { font-weight: 700; font-variant-numeric: tabular-nums; padding: 0 2px; }
+.fixed-amount.heal { color: var(--ok); }
+.fixed-amount.temp { color: var(--gold); }
+.quick-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; margin-left: auto; }
+/* Tabelas de ataques e magias: células alinhadas ao meio, dano ao lado do campo. */
+.spell-effects td { vertical-align: middle; }
+/* Linhas com campos: tudo alinhado pelo topo do campo; o que não é campo (caixa, botão de
+   rolar, remover) desce para ficar no meio da altura do campo. O texto embaixo do nome
+   (detalhes da magia, "guardada") não empurra as outras células. */
+.table.align-top td { vertical-align: top; padding-top: 8px; padding-bottom: 8px; }
+.table.align-top td.cell-check, .table.align-top td.cell-roll, .table.align-top td.cell-remove { padding-top: 17px; }
+.table.align-top td.cell-roll button.roll { min-height: 22px; }
+.damage-cell { min-height: 38px; }
+.attacks-table td.cell-check, .attacks-table th:nth-child(3) { text-align: center; }
+.attacks-table td.cell-name { min-width: 150px; }
+.attacks-table td.cell-name > .muted { display: block; margin-top: 2px; }
+.damage-cell { display: flex; align-items: center; gap: 8px; }
+.damage-cell .damage-rolls { flex-wrap: nowrap; }
+.attacks-table td.cell-damage { min-width: 210px; }
+.table td.narrow input:not([type='checkbox']) { width: 64px; min-width: 0; }
+.damage-cell input { flex: 0 1 96px; min-width: 64px !important; }
+.spell-effects td.narrow select { width: auto; padding: 4px 8px; }
+@media (max-width: 640px) {
+  /* No celular cada linha vira um cartão com rótulos, em vez de uma tabela larga com rolagem. */
+  .sheet-grid .span-all:has(.stack-sm) { overflow-x: visible; }
+  .table.stack-sm thead { display: none; }
+  .table.stack-sm tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .table.stack-sm tbody tr:first-child { border-top: none; }
+  .table.stack-sm td, .table.stack-sm.align-top td, .table.stack-sm.align-top td.cell-check, .table.stack-sm.align-top td.cell-roll, .table.stack-sm.align-top td.cell-remove { display: flex; flex-direction: column; justify-content: flex-start; gap: 4px; align-self: start; padding: 0; border: none; min-width: 0; }
+  .table.stack-sm td[data-label]::before { content: attr(data-label); font-size: 0.62rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+  .table.stack-sm td.cell-name { grid-column: 1 / -1; min-width: 0; }
+  .table.stack-sm td.cell-damage { grid-column: 1 / -1; }
+  .table.stack-sm td.cell-check { align-items: flex-start; }
+  .table.stack-sm td.cell-remove { grid-column: -2 / -1; align-items: flex-end; }
+  .table.stack-sm td.cell-remove:empty { display: none; }
+  .table.stack-sm td.narrow input { width: 100%; }
+  .damage-cell input { flex: 1 1 96px; }
+  .table.stack-sm td.cell-name { order: -1; }
+  .table.spell-list td.cell-notes { grid-column: 1 / -1; }
+}
+.spell-effects td { height: 42px; }
 .table tr.stowed td { opacity: 0.55; }
 .table tr.stowed td:first-child { opacity: 1; }
 .gear-line { display: block; margin-top: 2px; }
@@ -844,13 +899,15 @@ button.roll.dice.alt { font-weight: 500; font-size: 0.8rem; color: var(--muted);
 .quick-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .quick h3 { margin-top: 0; }
 .quick-attacks { list-style: none; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
-.quick-attacks li { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name hit' 'dmg dmg'; gap: 2px 10px; align-items: baseline; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card-2); }
+.quick-attacks li { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name hit' 'dmg dmg'; grid-template-rows: auto auto; gap: 8px 10px; align-items: center; align-content: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card-2); }
 .quick-name { grid-area: name; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.quick-attacks li > button.roll, .quick-attacks li > .spell-save { grid-area: hit; font-size: 1.1rem; }
+.quick-level { margin-left: 4px; font-size: 0.72rem; font-weight: 500; color: var(--muted); }
+.quick-attacks li > button.roll, .quick-attacks li > .spell-save { grid-area: hit; justify-self: end; font-size: 1.1rem; }
 .quick-attacks li > .spell-save { font-size: 0.85rem; font-weight: 600; }
-.quick-damage { grid-area: dmg; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
-.quick-damage .damage-rolls { margin-top: 0; }
-.quick-tests { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 20px; }
+.quick-damage { grid-area: dmg; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
+.quick-damage .spell-effect { flex: 1; }
+.quick-damage .effect-part:last-child:first-child { flex: 1; justify-content: space-between; }
+.quick-tests { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 20px; padding-top: 14px; border-top: 1px solid var(--line); }
 .quick-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .quick-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 0.82rem; color: var(--muted); }
 .quick-chip.prof { color: var(--ink); border-color: var(--accent-soft); }

@@ -333,8 +333,15 @@ export const scaleDice = (formula: string, k: number) =>
   formula.replace(DICE, (_, n: string, s: string) => `${k * Number(n || 1)}d${s}`);
 
 // Soma dados de mesmo tipo ("8d6" + 2×"1d6" → "10d6"; tipos diferentes viram "+").
+// Valores fixos somam ao número ("5" + 2×"5" → "15"; "2d4+4" + "5" → "2d4+9").
 export function addDice(base: string, extra: string, times: number): string {
   if (times <= 0 || !extra) return base;
+  if (/^\d+$/.test(extra)) {
+    const k = Number(extra) * times;
+    if (/^\d+$/.test(base)) return String(Number(base) + k);
+    const flat = /^(.+)\+(\d+)$/.exec(base);
+    return flat ? `${flat[1]}+${Number(flat[2]) + k}` : `${base}+${k}`;
+  }
   const e = /^(\d*)d(\d+)$/.exec(extra.replace(/\s/g, ''));
   if (!e) return base;
   const n = Number(e[1] || 1) * times;
@@ -343,14 +350,17 @@ export function addDice(base: string, extra: string, times: number): string {
   return merged ? out : `${base}+${n}d${e[2]}`;
 }
 
-// ---- Magias de ataque ----
+// ---- Magias com ataque, salvaguarda, dano ou cura ----
 
 export interface SpellCombat {
   attack?: 'melee' | 'ranged';
   save?: Ability;
   damage?: string;
   damageType?: string;
-  upcast?: string; // dados a mais por círculo acima do base
+  upcast?: string; // dados (ou valor fixo) a mais por círculo acima do base
+  heal?: string; // cura ("2d8", "70"); com healMod soma o modificador de conjuração
+  healMod?: boolean;
+  tempHp?: boolean; // a "cura" são PV temporários (Armadura de Agathys, Vida Falsa)
   beams?: boolean; // Rajada Mística: os truques criam mais raios em vez de mais dados
 }
 
@@ -384,6 +394,7 @@ const DAMAGE_WORDS: Record<string, string> = {
   slashing: 'Cortante',
   thunder: 'Trovejante',
 };
+const DAMAGE_RE = Object.keys(DAMAGE_WORDS).join('|');
 export const damageTypeName = (en: string) => DAMAGE_WORDS[en.toLowerCase()] ?? en;
 export const abilityFromWord = (w: string) => ABILITY_WORDS[w.toLowerCase()];
 
@@ -408,21 +419,55 @@ export function spellCombat(spell: Spell): SpellCombat {
     );
   if (save) out.save = save;
   const dmg =
-    /(\d+d\d+(?:\s*\+\s*\d+)?)\s+(acid|bludgeoning|cold|fire|force|lightning|necrotic|piercing|poison|psychic|radiant|slashing|thunder)\s+damage/i.exec(text);
+    new RegExp(`(\\d+d\\d+(?:\\s*\\+\\s*\\d+)?)\\s+(${DAMAGE_RE})\\s+damage`, 'i').exec(text) ??
+    // Dano fixo ("the creature takes 5 Cold damage"), mas não "at least 25 Fire damage" nem "deals 50 Force damage to you".
+    new RegExp(`\\b(?:takes?|taking|deals?|dealing)\\s+(\\d+)\\s+(${DAMAGE_RE})\\s+damage(?!\\s+to (?:you|any structure))`, 'i').exec(text);
   const damage = spell.damage ?? dmg?.[1].replace(/\s/g, '');
   if (damage) out.damage = damage;
   const damageType = spell.damageType ?? (dmg ? damageTypeName(dmg[2]) : undefined);
   if (damageType) out.damageType = damageType;
   const upcast =
     spell.upcast ??
-    /increases by (\d+d\d+) for each (?:spell )?slot level above/i.exec(text)?.[1] ??
-    /aumenta em (\d+d\d+) para cada (?:c[ií]rculo|n[ií]vel)/i.exec(text)?.[1];
+    /increases? by (?:an additional )?(\d+d\d+|\d+) for each (?:spell )?slot level above/i.exec(text)?.[1] ??
+    /aumenta(?:m)? em (\d+d\d+|\d+) para cada (?:c[ií]rculo|n[ií]vel)/i.exec(text)?.[1];
   if (upcast && spell.level > 0) out.upcast = upcast;
+  const heal = healingFromText(text);
+  if (heal) Object.assign(out, heal);
   if (spell.level === 0 && /\bbeams?\b|raios? adiciona/i.test(text)) out.beams = true;
   return out;
 }
 
-export const hasSpellCombat = (c: SpellCombat) => !!(c.attack || c.save || c.damage);
+const AMOUNT = '(\\d+d\\d+(?:\\s*\\+\\s*\\d+)?|\\d+)';
+const PLUS_MOD = '(\\s*(?:plus|\\+)\\s*your spellcasting ability modifier|\\s*\\+\\s*seu modificador de (?:atributo de )?conjura[çc][ãa]o)?';
+const HEAL_RES: RegExp[] = [
+  // "regains a number of Hit Points equal to 2d8 plus your spellcasting ability modifier"
+  new RegExp(`regains? (?:a number of )?hit points equal to ${AMOUNT}${PLUS_MOD}`, 'i'),
+  // "regain 2d8 Hit Points", "restoring 70 Hit Points", "restore up to 700 Hit Points", "restore 2d6 Hit Points"
+  new RegExp(`(?:regains?|restor(?:e|es|ing))(?: up to)? ${AMOUNT} hit points?`, 'i'),
+  // Auxílio: "Hit Point maximum and current Hit Points increase by 5"
+  new RegExp(`current hit points increase by ${AMOUNT}`, 'i'),
+  new RegExp(`recupera(?:m)? (?:uma quantidade de )?(?:pontos de vida|PV) (?:iguais? a|equivalentes? a) ${AMOUNT}${PLUS_MOD}`, 'i'),
+  new RegExp(`recupera(?:m)? ${AMOUNT} (?:pontos de vida|PV)`, 'i'),
+];
+const TEMP_RES: RegExp[] = [
+  new RegExp(`(?:gains?|bestows) ${AMOUNT} temporary hit points`, 'i'),
+  new RegExp(`(?:recebe|ganha)(?:m)? ${AMOUNT} (?:pontos de vida|PV) tempor[áa]rios`, 'i'),
+];
+
+// Cura ou PV temporários com valor (dados ou fixo) lidos do texto da magia.
+function healingFromText(text: string): Pick<SpellCombat, 'heal' | 'healMod' | 'tempHp'> | undefined {
+  for (const re of HEAL_RES) {
+    const m = re.exec(text);
+    if (m) return { heal: m[1].replace(/\s/g, ''), ...(m[2] ? { healMod: true } : {}) };
+  }
+  for (const re of TEMP_RES) {
+    const m = re.exec(text);
+    if (m) return { heal: m[1].replace(/\s/g, ''), tempHp: true };
+  }
+  return undefined;
+}
+
+export const hasSpellCombat = (c: SpellCombat) => !!(c.attack || c.save || c.damage || c.heal);
 
 // Truques ficam mais fortes nos níveis 5, 11 e 17 do personagem.
 export const cantripTier = (characterLevel: number) =>
@@ -433,4 +478,15 @@ export function spellDamage(spell: Spell, c: SpellCombat, characterLevel: number
   if (!c.damage) return '';
   if (spell.level === 0) return c.beams ? c.damage : scaleDice(c.damage, cantripTier(characterLevel));
   return c.upcast ? addDice(c.damage, c.upcast, slot - spell.level) : c.damage;
+}
+
+// Cura (ou PV temporários) da magia lançada no círculo `slot`, já com o modificador de conjuração.
+export function spellHealing(spell: Spell, c: SpellCombat, slot = spell.level, castingMod?: number): string {
+  if (!c.heal) return '';
+  // Sem dano, o aumento por círculo é da cura (Curar Ferimentos); com dano, só quando é
+  // valor fixo dos dois (Armadura de Agathys: PV temporários e dano sobem 5).
+  const up = c.upcast && (!c.damage || /^\d+$/.test(c.upcast)) ? c.upcast : '';
+  const base = up ? addDice(c.heal, up, slot - spell.level) : c.heal;
+  if (!c.healMod || !castingMod) return base;
+  return castingMod > 0 ? addDice(base, String(castingMod), 1) : `${base}${castingMod}`;
 }

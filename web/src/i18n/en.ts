@@ -1269,13 +1269,16 @@ export const EN: Record<string, string> = {
   'Outros bônus de CA': 'Other AC bonuses',
   guardada: 'stowed',
   equipar: 'equip',
-  'Magias de ataque': 'Spell attacks',
   'Vestindo armadura sem treinamento: não pode conjurar magias.': 'Wearing untrained armor: you can’t cast spells.',
   'Acerto ou CD': 'Hit or DC',
   '{n} raios': '{n} beams',
   'CD {dc}': 'DC {dc}',
-  'Magias preparadas e truques com ataque, salvaguarda ou dano. Truques ficam mais fortes nos níveis 5, 11 e 17.':
-    'Prepared spells and cantrips with an attack, save or damage. Cantrips get stronger at levels 5, 11 and 17.',
+  'Magias preparadas e truques com ataque, salvaguarda, dano ou cura. Truques ficam mais fortes nos níveis 5, 11 e 17.':
+    'Prepared spells and cantrips with an attack, save, damage or healing. Cantrips get stronger at levels 5, 11 and 17.',
+  'Dano ou cura': 'Damage or healing',
+  'Cura: {name}': 'Healing: {name}',
+  'PV temporários: {name}': 'Temporary HP: {name}',
+  'Valor fixo': 'Fixed value',
   Vestindo: 'Wearing',
   Equipada: 'Equipped',
   Equipar: 'Equip',
@@ -1333,7 +1336,7 @@ export const EN: Record<string, string> = {
   // ---- Resumo rápido da ficha ----
   'Resumo rápido': 'Quick summary',
   'ver ataques e magias': 'see attacks and spells',
-  'Nenhuma arma equipada nem magia de ataque preparada.': 'No weapon equipped and no attack spell prepared.',
+  'Nenhuma arma equipada nem magia de dano ou cura preparada.': 'No weapon equipped and no damage or healing spell prepared.',
   'Perícias com proficiência': 'Proficient skills',
   nenhuma: 'none',
 };
