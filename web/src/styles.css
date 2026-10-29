@@ -845,8 +845,15 @@ button.roll.dice.temp { color: var(--gold); }
 .fixed-amount.temp { color: var(--gold); }
 .quick-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; margin-left: auto; }
 /* Tabelas de ataques e magias: células alinhadas ao meio, dano ao lado do campo. */
-.attacks-table td, .spell-effects td { vertical-align: middle; }
-.attacks-table td.center, .attacks-table th:nth-child(3) { text-align: center; }
+.spell-effects td { vertical-align: middle; }
+/* Linhas com campos: tudo alinhado pelo topo do campo; o que não é campo (caixa, botão de
+   rolar, remover) desce para ficar no meio da altura do campo. O texto embaixo do nome
+   (detalhes da magia, "guardada") não empurra as outras células. */
+.table.align-top td { vertical-align: top; padding-top: 8px; padding-bottom: 8px; }
+.table.align-top td.cell-check, .table.align-top td.cell-roll, .table.align-top td.cell-remove { padding-top: 17px; }
+.table.align-top td.cell-roll button.roll { min-height: 22px; }
+.damage-cell { min-height: 38px; }
+.attacks-table td.cell-check, .attacks-table th:nth-child(3) { text-align: center; }
 .attacks-table td.cell-name { min-width: 150px; }
 .attacks-table td.cell-name > .muted { display: block; margin-top: 2px; }
 .damage-cell { display: flex; align-items: center; gap: 8px; }
@@ -861,11 +868,11 @@ button.roll.dice.temp { color: var(--gold); }
   .table.stack-sm thead { display: none; }
   .table.stack-sm tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 10px 0; border-top: 1px solid var(--line); }
   .table.stack-sm tbody tr:first-child { border-top: none; }
-  .table.stack-sm td { display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 0; border: none; min-width: 0; }
+  .table.stack-sm td, .table.stack-sm.align-top td, .table.stack-sm.align-top td.cell-check, .table.stack-sm.align-top td.cell-roll, .table.stack-sm.align-top td.cell-remove { display: flex; flex-direction: column; justify-content: flex-start; gap: 4px; align-self: start; padding: 0; border: none; min-width: 0; }
   .table.stack-sm td[data-label]::before { content: attr(data-label); font-size: 0.62rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
   .table.stack-sm td.cell-name { grid-column: 1 / -1; min-width: 0; }
   .table.stack-sm td.cell-damage { grid-column: 1 / -1; }
-  .table.stack-sm td.center { align-items: flex-start; }
+  .table.stack-sm td.cell-check { align-items: flex-start; }
   .table.stack-sm td.cell-remove { grid-column: -2 / -1; align-items: flex-end; }
   .table.stack-sm td.cell-remove:empty { display: none; }
   .table.stack-sm td.narrow input { width: 100%; }
@@ -892,7 +899,7 @@ button.roll.dice.temp { color: var(--gold); }
 .quick-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .quick h3 { margin-top: 0; }
 .quick-attacks { list-style: none; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
-.quick-attacks li { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name hit' 'dmg dmg'; gap: 8px 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card-2); }
+.quick-attacks li { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name hit' 'dmg dmg'; grid-template-rows: auto auto; gap: 8px 10px; align-items: center; align-content: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card-2); }
 .quick-name { grid-area: name; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .quick-level { margin-left: 4px; font-size: 0.72rem; font-weight: 500; color: var(--muted); }
 .quick-attacks li > button.roll, .quick-attacks li > .spell-save { grid-area: hit; justify-self: end; font-size: 1.1rem; }

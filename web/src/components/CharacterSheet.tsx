@@ -160,7 +160,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
           )}
           {have > limit && limit > 0 && <span className="muted small"> {t('acima do limite do nível')}</span>}
         </h4>
-        <table className="table spell-list stack-sm">
+        <table className="table spell-list align-top stack-sm">
           <thead>
             <tr>
               {!cantrips && <th>{t('Círculo')}</th>}
@@ -229,7 +229,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                       )}
                     </td>
                     {!cantrips && (
-                      <td data-label={t('Preparada')} className="center">
+                      <td data-label={t('Preparada')} className="cell-check">
                         <input
                           type="checkbox"
                           checked={sp.prepared}
@@ -831,7 +831,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
         <div className="sheet-grid">
           <section className="card span-all">
             <h3>{t('Armas e truques de dano')}</h3>
-            <table className="table attacks-table stack-sm">
+            <table className="table attacks-table align-top stack-sm">
               <thead>
                 <tr>
                   <th>{t('Nome')}</th>
@@ -882,7 +882,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                           ))}
                         </select>
                       </td>
-                      <td data-label={t('Prof.')} className="center">
+                      <td data-label={t('Prof.')} className="cell-check">
                         <input
                           type="checkbox"
                           checked={atk.proficient}
@@ -893,7 +893,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                       <td className="narrow" data-label={t('Bônus')}>
                         {num(atk.bonus, (n) => upd({ bonus: n }))}
                       </td>
-                      <td data-label={t('Ataque')}>
+                      <td data-label={t('Ataque')} className="cell-roll">
                         <RollButton
                           kind="attack"
                           label={t('Ataque: {name}', { name: term(atk.name, 'item') || t('arma') })}
