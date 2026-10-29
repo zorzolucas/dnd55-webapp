@@ -10,13 +10,6 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ## [Não lançado]
 
-### Adicionado
-
-- Criação de ficha: nas opções de equipamento inicial com **arma à escolha** ("uma arma
-  marcial", "duas armas simples", "qualquer arma simples corpo a corpo"), você escolhe a
-  arma da categoria certa numa lista do livro da edição. Ela entra no inventário já
-  equipada e vira ataque na ficha. Vale para 5.5 e 2014 e também na edição guiada da ficha.
-
 ### Alterado
 
 - Idioma: em português, **tudo que tem nome sai traduzido**, mesmo sem tradução oficial:
@@ -29,6 +22,12 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 ## 2026-10-29
 
 ### Adicionado
+
+- Criação de ficha: nas opções de equipamento inicial com **arma à escolha** ("uma arma
+  marcial", "duas armas simples", "qualquer arma simples corpo a corpo"), você escolhe a
+  arma da categoria certa numa lista do livro da edição. Ela entra no inventário já
+  equipada e vira ataque na ficha. Vale para 5.5 e 2014 e também na edição guiada da ficha.
+  ([#35](https://github.com/zorzolucas/dnd55-webapp/pull/35))
 
 - Rolagens: um **ícone de d20** marca tudo o que rola um teste (atributos, salvaguardas,
   perícias, iniciativa, ataques e magias na ficha; atributos, perícias, iniciativa e
