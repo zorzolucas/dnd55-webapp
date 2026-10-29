@@ -10,6 +10,13 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ## [Não lançado]
 
+### Adicionado
+
+- Rolagens: um **ícone de d20** marca tudo o que rola um teste (atributos, salvaguardas,
+  perícias, iniciativa, ataques e magias na ficha; atributos, perícias, iniciativa e
+  ataques no statblock dos monstros; e os botões de rolar iniciativa no combate). O ícone
+  fica discreto e acende ao passar o mouse.
+
 ### Alterado
 
 - Idioma: em português, **tudo que tem nome sai traduzido**, mesmo sem tradução oficial:

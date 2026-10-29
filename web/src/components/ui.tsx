@@ -198,6 +198,22 @@ export function DiceSettingsButton() {
   );
 }
 
+// Ícone de d20 (hexágono com a face triangular), em currentColor: marca o que rola um teste.
+export function D20Icon({ className = '' }: { className?: string }) {
+  return (
+    <svg className={`d20-icon ${className}`} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        d="M12 1.5 21.5 7v10L12 22.5 2.5 17V7Z M12 6.5 17.5 16h-11Z M12 1.5v5 M2.5 7l4 9 M21.5 7l-4 9 M2.5 17 6.5 16 M21.5 17 17.5 16 M6.5 16 12 22.5 17.5 16 M2.5 7 12 6.5 21.5 7"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 // Bônus que rola um d20 ao clicar. `disadvantage`: a regra impõe desvantagem (o motivo vai na dica).
 export function RollButton({
   label,
@@ -221,6 +237,7 @@ export function RollButton({
       title={t('Rolar {label}', { label }) + (disadvantage ? ` · ${t('desvantagem')}: ${disadvantage}` : '')}
       onClick={() => roll(label, bonus, disadvantage ? 'disadvantage' : 'normal', { ...source, kind })}
     >
+      <D20Icon />
       {formatModifier(bonus)}
     </button>
   );
