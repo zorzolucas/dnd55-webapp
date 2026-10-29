@@ -19,7 +19,7 @@ import {
   type MonsterSummary,
 } from '@dnd55/shared';
 import { MonsterStatblock } from '../components/MonsterStatblock';
-import { Avatar, RollSource } from '../components/ui';
+import { Avatar, D20Icon, RollSource } from '../components/ui';
 import { api } from '../lib/api';
 import { roll3d, type Die } from '../lib/dice3d';
 import { useFollowEdition } from '../lib/edition';
@@ -224,18 +224,21 @@ export function EncounterPage() {
           {dto.status === 'active' && <span className="round-badge">{t('Rodada {round}', { round: dto.round })}</span>}
           {dto.status !== 'active' && <span className="badge">{t(STATUS_LABEL[dto.status])}</span>}
           {gm && dto.status !== 'ended' && (
-            <select
-              value=""
-              onChange={(e) =>
-                e.target.value && act({ type: 'rollInitiative', scope: e.target.value as 'all' | 'monsters' | 'missing', ids: [] })
-              }
-              title={t('Rolar iniciativa')}
-            >
-              <option value="">{t('Rolar iniciativa…')}</option>
-              <option value="monsters">{t('Dos monstros')}</option>
-              <option value="missing">{t('De quem ainda não tem')}</option>
-              <option value="all">{t('De todos')}</option>
-            </select>
+            <span className="with-d20">
+              <D20Icon />
+              <select
+                value=""
+                onChange={(e) =>
+                  e.target.value && act({ type: 'rollInitiative', scope: e.target.value as 'all' | 'monsters' | 'missing', ids: [] })
+                }
+                title={t('Rolar iniciativa')}
+              >
+                <option value="">{t('Rolar iniciativa…')}</option>
+                <option value="monsters">{t('Dos monstros')}</option>
+                <option value="missing">{t('De quem ainda não tem')}</option>
+                <option value="all">{t('De todos')}</option>
+              </select>
+            </span>
           )}
           {gm && dto.status === 'preparing' && (
             <button className="primary" onClick={() => act({ type: 'start' })} disabled={!dto.combatants.length}>
@@ -553,7 +556,8 @@ function CombatantPanel({ c, gm, act, onClose }: { c: CombatantView; gm: boolean
 
         {c.canEdit && (
           <div className="row wrap">
-            <button onClick={() => act({ type: 'rollInitiative', scope: 'ids', ids: [c.id] })}>
+            <button className="with-d20" onClick={() => act({ type: 'rollInitiative', scope: 'ids', ids: [c.id] })}>
+              <D20Icon />
               {t('Rolar iniciativa ({initiativeBonus})', { initiativeBonus: formatModifier(c.initiativeBonus) })}
             </button>
             {c.kind === 'character' && c.refId && (

@@ -364,10 +364,17 @@ input:disabled[type='checkbox'] { opacity: 0.7; }
 button.roll {
   background: none; border: 1px solid transparent; padding: 0 4px; border-radius: 6px; font-weight: 700; color: inherit;
 }
+/* Ícone de d20 nos bônus que rolam: discreto, acende no hover. */
+button.roll:not(.dice) { display: inline-flex; align-items: center; gap: 0.18em; }
 button.roll:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
-button.roll.v { font-family: var(--serif); font-size: 1.45rem; display: block; margin: 0 auto; }
+button.roll.v { font-family: var(--serif); font-size: 1.45rem; display: flex; width: fit-content; margin: 0 auto; }
 button.roll.mod { grid-area: mod; justify-self: start; font-family: var(--serif); font-size: 1.7rem; padding: 0 4px; margin-left: -4px; }
-button.roll.bonus { width: 40px; text-align: right; }
+button.roll.bonus { width: 52px; justify-content: flex-end; }
+.d20-icon { width: clamp(11px, 0.7em, 18px); height: clamp(11px, 0.7em, 18px); flex: none; opacity: 0.5; transition: opacity 0.15s; }
+button.roll:hover .d20-icon, button.roll:focus-visible .d20-icon { opacity: 1; }
+/* Botões de rolar fora da ficha (iniciativa no combate). */
+.with-d20 { display: inline-flex; align-items: center; gap: 6px; }
+.with-d20 .d20-icon { width: 15px; height: 15px; opacity: 0.8; }
 .ability .save button.roll { font-size: 0.78rem; color: inherit; margin-left: 2px; }
 .roll-stack { position: fixed; right: 16px; bottom: 64px; display: flex; flex-direction: column; gap: 8px; z-index: 50; pointer-events: none; }
 .roll-toast {
@@ -519,7 +526,7 @@ button.roll.bonus { width: 40px; text-align: right; }
 .ability-rows .save-row { border-bottom: 1px solid var(--line); padding-bottom: 7px; margin-bottom: 4px; }
 .ability-rows .save-row strong { font-weight: 600; }
 .ability-rows .prof-mark { width: 20px; text-align: center; color: var(--accent); }
-.ability-rows button.roll.bonus { width: 38px; text-align: right; flex: none; }
+.ability-rows button.roll.bonus { width: 50px; flex: none; }
 
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; align-items: start; margin-bottom: 14px; }
 label.field { margin: 0; gap: 6px; min-width: 0; }
@@ -863,7 +870,7 @@ button.roll.dice.alt { font-weight: 500; font-size: 0.8rem; color: var(--muted);
 .skill-list li { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 0.9rem; color: var(--muted); break-inside: avoid; }
 .skill-list li.prof { color: var(--ink); }
 .skill-list .prof-toggle { width: 20px; flex: none; padding: 0; text-align: center; }
-.skill-list button.roll.bonus { width: 38px; flex: none; }
+.skill-list button.roll.bonus { width: 50px; flex: none; }
 .skill-ability { font-size: 0.68rem; letter-spacing: 0.08em; color: var(--faint); }
 
 /* Novidades (CHANGELOG.md) */

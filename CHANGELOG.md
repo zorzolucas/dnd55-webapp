@@ -23,6 +23,12 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ### Adicionado
 
+- Rolagens: um **ícone de d20** marca tudo o que rola um teste (atributos, salvaguardas,
+  perícias, iniciativa, ataques e magias na ficha; atributos, perícias, iniciativa e
+  ataques no statblock dos monstros; e os botões de rolar iniciativa no combate). O ícone
+  fica discreto e acende ao passar o mouse.
+  ([#31](https://github.com/zorzolucas/dnd55-webapp/pull/31))
+
 - Bestiário: **fichas de referência rápida para imprimir ou salvar em PDF**. Em "Fichas
   para impressão" você marca os monstros da sessão (a lista fica salva no navegador, por
   edição) e gera uma página só com todos eles: ND, XP, CA, PV, iniciativa, deslocamento,
