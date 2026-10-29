@@ -26,7 +26,7 @@ import {
   spellHealing,
   countsForClass,
   sheetSpellLists,
-  spellOnSheetLists,
+  spellAccess,
   spellToSheet,
   splitRollable,
   suggestedMaxHp,
@@ -42,6 +42,7 @@ import {
 } from '@dnd55/shared';
 import { Avatar, DiceButton, RollButton, RollModeToggle, Tile } from './ui';
 import { SpellNameInput } from './SpellNameInput';
+import { spellListNotes } from '../lib/spellLists';
 import { useCharacterCatalog, useSpellCatalog } from '../lib/catalog';
 import { classLabelText, feet, itemNotes, spellMeta, t, term, terms, tk } from '../lib/i18n';
 
@@ -81,14 +82,25 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
     [charCatalog, edition, JSON.stringify(sheet.classes), JSON.stringify(sheet.abilities)],
   );
   const maxCircle = Math.max(1, ...lists.map((l) => l.maxLevel));
+  // Magias da classe já na ficha, para descontar as escolhas limitadas (escola livre do
+  // Cavaleiro Arcano 2014, Segredos Mágicos 2014).
+  const classSpellsSig = JSON.stringify(sheet.spellcasting.spells.filter(countsForClass).map((sp) => [sp.name, sp.source]));
+  const access = useMemo(() => {
+    const chosen = sheet.spellcasting.spells
+      .filter(countsForClass)
+      .map((sp) => (spellCatalog ?? []).find((s) => s.name === sp.name && (!sp.source || s.source === sp.source)))
+      .filter((s): s is CatalogSpell => !!s);
+    return spellAccess(lists, chosen);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spellCatalog, lists, classSpellsSig]);
   const bookSpells = useMemo(
     () =>
       (spellCatalog ?? []).filter(
         (s) =>
           contentVisible(s, editionMode(edition, edition === '55')) &&
-          (anySpell ? s.level <= maxCircle : spellOnSheetLists(s, lists)),
+          (anySpell ? s.level <= maxCircle : access(s) === 'list' || access(s) === 'pick'),
       ),
-    [spellCatalog, edition, anySpell, maxCircle, lists],
+    [spellCatalog, edition, anySpell, maxCircle, access],
   );
   const d = deriveStats(sheet);
   // Com a CA automática, armorClass acompanha o equipamento e os atributos.
@@ -203,6 +215,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                           spells={options}
                           classIds={sheet.classes.map((c) => c.classId)}
                           known={sheet.spellcasting.spells.map((x) => x.name)}
+                          noteOf={(s) => (!anySpell && access(s) === 'pick' ? t('escolha fora da lista') : '')}
                           markLegacy={edition === '55'}
                           autoFocus={sp.id === newSpell}
                           emptyHint={
@@ -1108,9 +1121,10 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                           .map((l) => {
                             const id = l.listClass.split('|')[0].toLowerCase() as keyof typeof CLASSES;
                             const name = CLASSES[id] ? t(CLASSES[id].name) : l.listClass.split('|')[0];
-                            return l.maxLevel
+                            const base = l.maxLevel
                               ? t('{cls} até o {n}º círculo', { cls: name, n: l.maxLevel })
                               : t('{cls} (só truques)', { cls: name });
+                            return [base, ...spellListNotes(l)].join(' ');
                           })
                           .join(', '),
                       })}
