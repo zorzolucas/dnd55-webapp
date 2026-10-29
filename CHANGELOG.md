@@ -10,6 +10,15 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ## [Não lançado]
 
+### Adicionado
+
+- Ficha: ao acrescentar uma magia na aba Ataques e magias, o campo do nome **busca no
+  catálogo** (em português ou inglês) e, ao escolher, preenche círculo, escola, tempo de
+  conjuração, alcance, duração, descrição e dano como nas magias da criação. As magias
+  das classes da ficha aparecem primeiro. Segue a edição da ficha: na 5e só material
+  2014; na 5.5 entram também as magias antigas sem versão 5.5, marcadas "pré-5.5". Texto
+  livre continua valendo como magia personalizada.
+
 ### Alterado
 
 - Idioma: em português, **tudo que tem nome sai traduzido**, mesmo sem tradução oficial:

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   ABILITIES,
   ABILITY_ABBR,
@@ -12,6 +12,8 @@ import {
   SKILL_KEYS,
   cantripTier,
   classLabel,
+  contentVisible,
+  editionMode,
   critFormula,
   deriveStats,
   equipItem,
@@ -21,17 +23,21 @@ import {
   itemGear,
   spellCombat,
   spellDamage,
+  spellToSheet,
   splitRollable,
   suggestedMaxHp,
   withDerivedAc,
   type DerivedStats,
   type InventoryItem,
   type ItemArmor,
+  type CatalogSpell,
   type CharacterSheet as Sheet,
   type ProficiencyLevel,
   type TermKind,
 } from '@dnd55/shared';
 import { Avatar, DiceButton, RollButton, RollModeToggle, Tile } from './ui';
+import { SpellNameInput } from './SpellNameInput';
+import { useSpellCatalog } from '../lib/catalog';
 import { classLabelText, feet, itemNotes, spellMeta, t, term, terms, tk } from '../lib/i18n';
 
 interface Props {
@@ -52,6 +58,16 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
   const [tab, setTab] = useState<(typeof TABS)[number]>('Principal');
   const [hpDelta, setHpDelta] = useState('');
   const [castAt, setCastAt] = useState<Record<string, number>>({}); // círculo escolhido por magia
+  const [newSpell, setNewSpell] = useState(''); // linha recém-acrescentada, para focar o nome
+  // Catálogo de magias para sugerir ao acrescentar uma. Na 5.5 entram também as magias
+  // antigas que não ganharam versão 5.5 (modo compatível); na 2014, só as pré-5.5.
+  const { data: spellCatalog } = useSpellCatalog(!readOnly && tab === 'Ataques e magias');
+  const edition = sheet.edition ?? '55';
+  const pinned = (sp: { id: string; source?: string }) => Number(sp.id === newSpell && !sp.source);
+  const bookSpells = useMemo(
+    () => (spellCatalog ?? []).filter((s) => contentVisible(s, editionMode(edition, edition === '55'))),
+    [spellCatalog, edition],
+  );
   const d = deriveStats(sheet);
   // Com a CA automática, armorClass acompanha o equipamento e os atributos.
   const set = (patch: Partial<Sheet>) => !readOnly && onChange?.(withDerivedAc({ ...sheet, ...patch }));
@@ -916,7 +932,8 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
               </thead>
               <tbody>
                 {[...sheet.spellcasting.spells]
-                  .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name))
+                  // A linha nova fica no fim enquanto o nome é digitado, para não pular de lugar.
+                  .sort((a, b) => pinned(a) - pinned(b) || a.level - b.level || a.name.localeCompare(b.name))
                   .map((sp) => {
                     const upd = (p: Partial<typeof sp>) =>
                       set({
@@ -931,7 +948,23 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                           {num(sp.level, (n) => upd({ level: Math.max(0, Math.min(9, n)) }), { min: 0, max: 9 })}
                         </td>
                         <td>
-                          {named(sp.name, (s) => upd({ name: s }), 'spell')}
+                          {sp.source || readOnly ? (
+                            named(sp.name, (s) => upd({ name: s }), 'spell')
+                          ) : (
+                            <SpellNameInput
+                              value={sp.name}
+                              onChange={(s) => upd({ name: s })}
+                              onPick={(s: CatalogSpell) => {
+                                const book = spellToSheet(s);
+                                upd({ ...book, id: sp.id, notes: [sp.notes, book.notes].filter(Boolean).join(' · ').slice(0, 500) });
+                              }}
+                              spells={bookSpells}
+                              classIds={sheet.classes.map((c) => c.classId)}
+                              known={sheet.spellcasting.spells.map((x) => x.name)}
+                              markLegacy={edition === '55'}
+                              autoFocus={sp.id === newSpell}
+                            />
+                          )}
                           {sp.description && (
                             <details className="rules-text spell-details">
                               <summary>
@@ -990,17 +1023,16 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
             {!readOnly && (
               <button
                 className="link"
-                onClick={() =>
+                onClick={() => {
+                  const id = uid();
+                  setNewSpell(id);
                   set({
                     spellcasting: {
                       ...sheet.spellcasting,
-                      spells: [
-                        ...sheet.spellcasting.spells,
-                        { id: uid(), name: '', level: 0, prepared: false, notes: '' },
-                      ],
+                      spells: [...sheet.spellcasting.spells, { id, name: '', level: 0, prepared: false, notes: '' }],
                     },
-                  })
-                }
+                  });
+                }}
               >
                 {t('+ magia')}
               </button>

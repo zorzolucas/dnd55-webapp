@@ -86,7 +86,8 @@ const uid = () =>
 // Traços de espécie que já viram campos da ficha ou são só descritivos.
 const SKIP_TRAITS = /^(age|alignment|size|speed|languages?|creature type)$/i;
 
-function spellToSheet(s: CatalogSpell, notes = '') {
+// Magia do catálogo no formato da ficha (também usada ao acrescentar magias na ficha pronta).
+export function spellToSheet(s: CatalogSpell, notes = '') {
   return {
     id: uid(),
     name: s.name.slice(0, 80),
