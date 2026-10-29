@@ -338,6 +338,7 @@ td.narrow input { width: 64px; }
 .slot { display: flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; background: var(--card-2); }
 .slot input { width: 48px; }
 .feature { border-bottom: 1px solid var(--line); padding: 10px 0; }
+.feature-dice { margin: 6px 0 0; }
 .share { max-width: 600px; margin-left: auto; }
 .share input[readonly] { flex: 1; }
 .chip:disabled, .prof-toggle:disabled, .pips button:disabled { opacity: 1; }

@@ -608,6 +608,7 @@ export const EN: Record<string, string> = {
     '{blocking} required item(s) missing to create the sheet.',
   'Há itens opcionais em aberto, mas já dá para criar.': 'Some optional items are open, but you can already create it.',
   Personagem: 'Character',
+  'Característica': 'Feature',
   'Características e talentos': 'Features & feats',
   Itens: 'Items',
   'Estatísticas derivadas': 'Derived stats',

@@ -328,6 +328,8 @@ export const SUBCLASS_FEATURE_GRANTS: Record<string, FeatureGrant[]> = {
       expertiseFrom: KNOWLEDGE_SKILLS,
     },
   ],
+  // Homebrew (homebrew.ts): Ferramentas de Pedreiro; se já tiver, a repetida vira escolha livre.
+  'Caravaneer|PoTavern': [{ level: 3, label: 'Tool Proficiency', grants: { fixed: ["tool:Mason's Tools"], choices: [] } }],
   'Nature Domain|PHB': [
     { level: 1, label: 'Acolyte of Nature', grants: { fixed: [], choices: [{ from: keys('skill', ['animalHandling', 'nature', 'survival']), count: 1 }] } },
   ],

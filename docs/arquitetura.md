@@ -168,6 +168,11 @@ permissões ficam em tabelas normais.
   descrição), espaços de magia, maestrias, inventário, PO, ataques das armas e CA da
   melhor armadura. Os textos ficam em inglês, como no 5etools.
 - Artífice entrou em `CLASSES` (fora do SRD) para as fichas que vêm do catálogo.
+- Conteúdo próprio (homebrew) fica em `shared/src/homebrew.ts`, no formato JSON do 5etools,
+  e `withHomebrew` junta as subclasses aos arquivos de classe antes de montar o catálogo, então
+  valem as mesmas regras de edição. Fonte sem data conta como pré-5.5; uma subclasse escrita
+  para a classe 2014 ganha uma cópia ligada à classe 5.5 (modo compatível), como o 5etools faz
+  com as do Tasha. Os textos já vão em português. Hoje: Caravaneer (Artífice, Po's Tavern).
 
 ### Combate (iniciativa e batalha)
 

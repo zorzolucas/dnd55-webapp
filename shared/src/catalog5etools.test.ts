@@ -262,6 +262,40 @@ describe('catálogo de criação do 5etools', () => {
     expect(contentVisible(champion, 'compat')).toBe(false);
   });
 
+  it('homebrew: Caravaneer no Artífice 2014 e, adaptado, no modo compatível do 2024', () => {
+    const artificer = (source: string, edition: string) => ({
+      ...fighterFile.class[0],
+      name: 'Artificer',
+      source,
+      edition,
+      classFeatures: [{ classFeature: `Artificer Specialist|Artificer|${source}|3`, gainSubclassFeature: true }],
+    });
+    const { catalog: cat, details: det } = buildCharacterCatalog({
+      ...files,
+      classFiles: [{ class: [artificer('TCE', 'classic'), artificer('EFA', 'one')] }],
+    });
+    const caravaneer = (source: string) =>
+      cat.classes.find((c) => c.source === source)!.subclasses.find((s) => s.name === 'Caravaneer')!;
+    expect(contentVisible(caravaneer('TCE'), '2014')).toBe(true);
+    expect(caravaneer('EFA')).toMatchObject({ legacy: true, adapted: true });
+    expect(contentVisible(caravaneer('EFA'), '55')).toBe(false);
+    expect(contentVisible(caravaneer('EFA'), 'compat')).toBe(true);
+    expect(cat.books.PoTavern).toBe("Po's Tavern Homebrew");
+    const sub = det.get('Artificer|TCE')!.subclasses['Caravaneer|PoTavern'];
+    expect(sub.features.map((f) => [f.level, f.name])).toEqual([
+      [3, 'Tool Proficiency'],
+      [3, 'Caravaneer Spells'],
+      [3, 'Arcane Caravan'],
+      [3, 'Sentient Host'],
+      [5, 'Zone of Hospitality'],
+      [9, 'Improved Arcane Caravan'],
+      [15, 'Superior Arcane Caravan'],
+    ]);
+    expect(sub.features[2].text).toContain('2d4 + 2');
+    expect(sub.spells.map((s) => s.level)).toEqual([3, 5, 9, 13, 17]);
+    expect(sub.spells[0].spells).toEqual(['Fire Bolt', 'Fog Cloud', 'Healing Word']);
+  });
+
   it('antecedente 2024 com atributos, talento e perícias', () => {
     expect(catalog.backgrounds[0]).toMatchObject({
       abilities: ['con', 'int', 'wis'],

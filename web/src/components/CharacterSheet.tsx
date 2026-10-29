@@ -21,6 +21,7 @@ import {
   itemGear,
   spellCombat,
   spellDamage,
+  splitRollable,
   suggestedMaxHp,
   withDerivedAc,
   type DerivedStats,
@@ -1158,6 +1159,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                     )}
                   </div>
                   {area(f.description, (s) => upd({ description: s }), 3)}
+                  <FeatureDice name={f.name} text={f.description} />
                 </div>
               );
             })}
@@ -1368,6 +1370,22 @@ function ArmorSummary({ d, edition }: { d: DerivedStats; edition: Sheet['edition
           {t('A armadura pede Força {n}: deslocamento −{feet}.', { n: a.strengthRequired, feet: feet(a.speedPenalty) })}
         </p>
       )}
+    </div>
+  );
+}
+
+// Dados que aparecem no texto de uma característica ("2d4 + 2", "1d12") viram botões.
+function FeatureDice({ name, text }: { name: string; text: string }) {
+  const formulas = [
+    ...new Set(splitRollable(text).flatMap((p) => ('dice' in p ? [p.dice.replace(/\s+/g, ' ').replace(/^d/i, '1d')] : []))),
+  ];
+  if (!formulas.length) return null;
+  const label = term(name, 'feature') || t('Característica');
+  return (
+    <div className="chips feature-dice">
+      {formulas.slice(0, 8).map((f) => (
+        <DiceButton key={f} label={label} formula={f} kind="other" />
+      ))}
     </div>
   );
 }
