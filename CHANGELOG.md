@@ -10,6 +10,17 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ## [Não lançado]
 
+### Adicionado
+
+- Bestiário: **fichas de referência rápida para imprimir ou salvar em PDF**. Em "Fichas
+  para impressão" você marca os monstros da sessão (a lista fica salva no navegador, por
+  edição) e gera uma página só com todos eles: ND, XP, CA, PV, iniciativa, deslocamento,
+  atributos com modificadores e salvaguardas, perícias, resistências e imunidades,
+  sentidos, idiomas e o texto de traços e ações, em uma ou duas colunas no A4, com
+  espaço para anotar PV e condições e, se quiser, as notas do mestre. Segue o idioma da
+  tela e a edição de cada monstro. A página de um monstro e o combate (só para o mestre)
+  também têm o botão de imprimir.
+
 ### Alterado
 
 - Idioma: em português, **tudo que tem nome sai traduzido**, mesmo sem tradução oficial:
