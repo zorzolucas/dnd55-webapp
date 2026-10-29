@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import type { CampaignDto, Monster, MonsterDto } from '@dnd55/shared';
 import { MonsterEditor } from '../components/MonsterEditor';
 import { MonsterStatblock } from '../components/MonsterStatblock';
@@ -126,6 +126,9 @@ export function MonsterPage() {
           {editing ? t('Ver ficha') : t('Editar')}
         </button>
         <button onClick={duplicate}>{t('Duplicar')}</button>
+        <Link className="button" to={`/monstros/imprimir?ids=${id}`}>
+          {t('Imprimir')}
+        </Link>
         {isOwner && (
           <button
             className="danger"
