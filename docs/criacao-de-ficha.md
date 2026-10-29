@@ -99,6 +99,16 @@ armadura. Uma escolha que deixa de valer sai sozinha. Só um talento de categori
 exclusiva (marcas de dragão); talento não repetível já escolhido fica bloqueado. Cada
 truque, magia, invocação e talento tem o botão ⓘ com a descrição.
 
+A lista de magias de cada classe vem de `spellListFor` (shared/src/catalogSheet.ts),
+a mesma que o seletor da ficha pronta usa: a lista da classe até o círculo do nível,
+mais o `additionalSpells` do 5etools da classe e da subclasse. Nomes em
+prepared/known/innate ficam sempre preparados; `expanded` e os filtros `all` entram na
+lista; filtros `choose` são escolhas fora da lista em número limitado (Segredos Mágicos
+2014). Cada bloco de `additionalSpells` é uma opção (Afinidade da Alma Divina, Gênio,
+terreno), escolhida no passo Classe e guardada em `classes[].spellOption`. As escolas do
+Cavaleiro Místico e do Trapaceiro Arcano 2014 ficam em `SCHOOL_LIMITS`
+(shared/src/catalog5etools.ts), porque o 5etools não as marca.
+
 ### Multiclasse
 
 Na etapa Classe dá para somar outras classes, cada uma com nível e subclasse (nível de

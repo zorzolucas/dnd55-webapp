@@ -9,6 +9,7 @@ import type {
   CatalogSpell,
   CatalogSubclass,
   EquipmentItem,
+  SpellListExtra,
 } from './catalog5etools';
 import { catalogKey, contentVisible, editionMode } from './catalog5etools';
 import type { CharacterSheet } from './character';
@@ -75,23 +76,78 @@ export function catalogSpellcasting(
     spells: sc.spells?.[i] ?? prepared,
     slots,
     maxLevel,
-    // Cavaleiro Arcano e Trapaceiro Arcano usam a lista do Mago.
-    listClass: own ? catalogKey(cls) : `Wizard|${cls.legacy ? 'PHB' : 'XPHB'}`,
+    // Subclasse conjuradora: a lista que ela expande inteira (Cavaleiro Arcano e
+    // Trapaceiro Arcano usam a do Mago; o Guerreiro das Artes Místicas, a do Feiticeiro).
+    listClass: own ? catalogKey(cls) : `${subclassListName(subclass)}|${cls.legacy ? 'PHB' : 'XPHB'}`,
   };
 }
 
+const baseListExtra = (e: SpellListExtra) =>
+  !e.count && !e.names.length && !e.schools.length && !e.sources.length && e.classes.length === 1;
+
+function subclassListName(sub: CatalogSubclass | undefined) {
+  const e = sub?.spellAccess?.[0]?.extras.find(baseListExtra);
+  return e ? e.classes[0].replace(/^./, (c) => c.toUpperCase()) : 'Wizard';
+}
+
 // Listas de magias que as classes da ficha liberam no nível atual: a lista de cada
-// classe (ou da subclasse, como o Cavaleiro Arcano) até o círculo que ela alcança.
+// classe (ou da subclasse, como o Cavaleiro Arcano) até o círculo que ela alcança,
+// com o que a classe e a subclasse acrescentam (listas expandidas, Segredos Mágicos).
 // Classe ou subclasse fora do catálogo (digitada à mão) não libera lista.
 export interface SheetSpellList {
   listClass: string; // "Wizard|XPHB"
   maxLevel: number;
   cantrips: number; // truques que a classe conhece no nível
   spells: number; // magias preparadas (ou conhecidas, nas classes 2014 que conhecem)
+  schools?: string[]; // magias de 1º círculo ou mais da lista só destas escolas (2014)
+  freeSchool?: number; // ... menos estas, de qualquer escola
+  extras?: SpellListExtra[]; // já no nível da classe
 }
 
+type ListClassEntry = { classId: string; subclass: string; level: number; spellOption?: string };
+
+type SpellAccessList = CatalogClass['spellAccess'];
+
+// Acesso de uma classe (do catálogo) no nível: usado na ficha pronta e na criação.
+// option: a opção de magias da subclasse (Gênio: Dao, Djinni...); sem ela, todas valem.
+export function spellListFor(
+  cls: CatalogClass,
+  sub: CatalogSubclass | undefined,
+  level: number,
+  scores?: Partial<Record<Ability, number>>,
+  option?: string,
+): SheetSpellList | undefined {
+  const sc = catalogSpellcasting(cls, sub, level, scores);
+  if (!sc?.listClass) return undefined;
+  const out: SheetSpellList = { listClass: sc.listClass, maxLevel: sc.maxLevel, cantrips: sc.cantrips, spells: sc.spells };
+  const listName = sc.listClass.split('|')[0].toLowerCase();
+  // Sem opção escolhida, vale a união das opções; o que se repete entre elas (as cinco
+  // Afinidades da Alma Divina têm a mesma lista) entra uma vez.
+  const opts = (o: SpellAccessList) => {
+    const chosen = o?.filter((x) => x.name === option);
+    const keys = new Set<string>();
+    return (chosen?.length ? chosen : (o ?? [])).flatMap((x) => {
+      const n = new Map<string, number>();
+      return x.extras.filter((e) => {
+        const k = JSON.stringify(e);
+        n.set(k, (n.get(k) ?? 0) + 1);
+        const key = `${k}#${n.get(k)}`;
+        return !keys.has(key) && !!keys.add(key);
+      });
+    });
+  };
+  const extras = [...opts(cls.spellAccess), ...opts(sub?.spellAccess)].filter(
+    (e) => e.atLevel <= level && !(baseListExtra(e) && e.classes[0] === listName),
+  );
+  if (extras.length) out.extras = extras;
+  if (sub?.schoolLimit) {
+    out.schools = sub.schoolLimit.schools;
+    out.freeSchool = sub.schoolLimit.freeAt.filter((l) => l <= level).length;
+  }
+  return out;
+}
 export function sheetSpellLists(
-  sheet: Pick<CharacterSheet, 'edition' | 'classes' | 'abilities'>,
+  sheet: Pick<CharacterSheet, 'edition' | 'abilities'> & { classes: ListClassEntry[] },
   classes: CatalogClass[],
 ): SheetSpellList[] {
   const mode = editionMode(sheet.edition ?? '55', sheet.edition !== '2014');
@@ -104,16 +160,63 @@ export function sheetSpellLists(
     if (!cls) return [];
     const subs = k.subclass ? cls.subclasses.filter((x) => [lc(x.name), lc(x.shortName)].includes(lc(k.subclass))) : [];
     const sub = subs.find((x) => contentVisible(x, mode)) ?? subs[0];
-    const sc = catalogSpellcasting(cls, sub, k.level, sheet.abilities);
-    return sc?.listClass
-      ? [{ listClass: sc.listClass, maxLevel: sc.maxLevel, cantrips: sc.cantrips, spells: sc.spells }]
-      : [];
+    const l = spellListFor(cls, sub, k.level, sheet.abilities, k.spellOption);
+    return l ? [l] : [];
   });
 }
 
+type SpellLike = Pick<CatalogSpell, 'name' | 'classes' | 'level' | 'school' | 'source'>;
+
+const circleOk = (s: SpellLike, l: SheetSpellList) => (s.level === 0 ? l.cantrips > 0 : s.level <= l.maxLevel);
+const onClassList = (s: SpellLike, l: SheetSpellList) => s.classes.includes(l.listClass);
+
+export const extraMatches = (s: SpellLike, e: SpellListExtra) =>
+  (!e.names.length || e.names.includes(s.name.toLowerCase())) &&
+  (!e.levels.length || e.levels.includes(s.level)) &&
+  (!e.classes.length || s.classes.some((c) => e.classes.includes(c.split('|')[0].toLowerCase()))) &&
+  (!e.schools.length || e.schools.includes(s.school)) &&
+  (!e.sources.length || e.sources.includes(s.source.toUpperCase()));
+
+// Na lista (sem gastar escolha limitada)?
+const inList = (s: SpellLike, l: SheetSpellList) =>
+  circleOk(s, l) &&
+  ((onClassList(s, l) && (s.level === 0 || !l.schools || l.schools.includes(s.school))) ||
+    (l.extras ?? []).some((e) => !e.count && extraMatches(s, e)));
+
 // Magia da lista de alguma classe da ficha, num círculo que ela já alcança.
-export const spellOnSheetLists = (s: Pick<CatalogSpell, 'classes' | 'level'>, lists: SheetSpellList[]) =>
-  lists.some((l) => s.classes.includes(l.listClass) && (s.level === 0 ? l.cantrips > 0 : s.level <= l.maxLevel));
+export const spellOnSheetLists = (s: SpellLike, lists: SheetSpellList[]) => lists.some((l) => inList(s, l));
+
+// Escolhas limitadas fora da lista: magias de qualquer escola do Cavaleiro Arcano 2014,
+// Segredos Mágicos 2014 (qualquer lista), truques de Mago do Domínio Arcano.
+function limitedPicks(lists: SheetSpellList[]) {
+  return lists.flatMap((l) => [
+    ...(l.freeSchool
+      ? [{ count: l.freeSchool, match: (s: SpellLike) => s.level > 0 && circleOk(s, l) && onClassList(s, l) }]
+      : []),
+    ...(l.extras ?? [])
+      .filter((e) => e.count)
+      .map((e) => ({ count: e.count!, match: (s: SpellLike) => circleOk(s, l) && extraMatches(s, e) })),
+  ]);
+}
+
+// Acesso de cada magia, descontando as escolhas limitadas que as já escolhidas usam:
+// "list" (na lista), "pick" (fora dela, ainda cabe numa escolha), "full" (cabia, mas as
+// escolhas acabaram) ou undefined (fora de tudo).
+export type SpellAccess = 'list' | 'pick' | 'full' | undefined;
+export function spellAccess(lists: SheetSpellList[], chosen: SpellLike[]): (s: SpellLike) => SpellAccess {
+  const picks = limitedPicks(lists).map((p) => ({ ...p, left: p.count }));
+  for (const s of chosen) {
+    if (spellOnSheetLists(s, lists)) continue;
+    const p = picks.find((x) => x.left > 0 && x.match(s));
+    if (p) p.left--;
+  }
+  return (s) => {
+    if (spellOnSheetLists(s, lists)) return 'list';
+    const m = picks.filter((p) => p.match(s));
+    if (!m.length) return undefined;
+    return m.some((p) => p.left > 0) ? 'pick' : 'full';
+  };
+}
 
 // A magia conta no limite da classe? As que vêm da espécie, de talentos ou da subclasse
 // (sempre preparada) levam a origem nas notas; as escolhidas da classe só têm

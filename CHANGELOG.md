@@ -19,6 +19,26 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
   conjuração e listas de magias) também saem em português; a prosa própria de cada
   monstro continua no original.
 
+### Corrigido
+
+- Magias: o seletor da ficha e a criação de personagem agora seguem o que **cada classe e
+  subclasse libera**, nas três edições (5.5, 2014 e compatível):
+  - Cavaleiro Místico e Trapaceiro Arcano do PHB 2014 só aprendem magias de Abjuração e
+    Evocação (ou Encantamento e Ilusão), com uma de qualquer escola no 3º, 8º, 14º e 20º
+    nível. Na 5.5 a escolha continua livre.
+  - Listas expandidas entram na lista da classe: patronos do Bruxo 2014 (Corruptor, Gênio,
+    Celestial…), Alma Divina (lista do Clérigo), Cronurgia e Graviturgia (dunamancia),
+    Guerreiro das Artes Místicas (lista do Feiticeiro) e os Segredos Mágicos do Bardo 5.5
+    (Clérigo, Druida e Mago).
+  - Escolhas fora da lista em número limitado aparecem marcadas "escolha fora da lista" e
+    se esgotam: Segredos Mágicos do Bardo 2014, Segredos Mágicos Adicionais do Colégio do
+    Conhecimento e os truques de Mago do Domínio Arcano.
+  - Subclasses com opções de magias pedem a escolha na criação: Afinidade da Alma Divina,
+    tipo de Gênio, terreno do Círculo da Terra, Patrono Vestígio, Arqueiro Arcano e Trilha
+    do Gigante. Antes valia sempre a primeira.
+  - Magias sempre preparadas da própria classe também entram (Destruição Divina e Convocar
+    Montaria do Paladino 5.5, Marca do Caçador do Patrulheiro 5.5, entre outras).
+
 ## 2026-10-29
 
 ### Adicionado

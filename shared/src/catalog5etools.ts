@@ -121,10 +121,34 @@ export interface CatalogSpellcasting {
   preparedDivisor?: number; // 2014: prepara nível ÷ divisor + mod. do atributo (Clérigo 1, Paladino 2)
 }
 
+// Magias que a classe ou subclasse acrescenta à lista dela (listas expandidas do Bruxo
+// 2014, Alma Divina, Segredos Mágicos 5.5) ou, com count, deixa escolher fora dela em
+// número limitado (Segredos Mágicos 2014, Segredos Mágicos Adicionais).
+export interface SpellListExtra {
+  atLevel: number; // nível na classe
+  names: string[]; // minúsculas; vazio = vale o filtro
+  levels: number[];
+  classes: string[]; // minúsculas, em inglês; vazio = qualquer lista
+  schools: string[]; // nome da escola como na magia ("Evocação")
+  sources: string[]; // livros (Cronurgia: as magias do EGW)
+  count?: number;
+}
+
+// Opções de magias da subclasse (Afinidade da Alma Divina, tipo de Gênio, terreno do
+// Círculo da Terra). Quase sempre só uma, sem nome.
+export interface SpellAccessOption {
+  name: string;
+  extras: SpellListExtra[];
+}
+
 export interface CatalogSubclass extends CatalogOrigin {
   shortName: string;
   spellcasting?: CatalogSpellcasting;
   picks: CatalogPick[];
+  spellAccess?: SpellAccessOption[];
+  // 2014: Cavaleiro Arcano e Trapaceiro Arcano só aprendem magias destas escolas, menos
+  // uma por nível de freeAt (3, 8, 14 e 20), que pode ser de qualquer escola.
+  schoolLimit?: { schools: string[]; freeAt: number[] };
 }
 
 export interface CatalogClass extends CatalogOrigin {
@@ -140,6 +164,7 @@ export interface CatalogClass extends CatalogOrigin {
   subclassLevel: number;
   subclassTitle: string;
   spellcasting?: CatalogSpellcasting;
+  spellAccess?: SpellAccessOption[]; // Segredos Mágicos do Bardo
   masteries?: number[];
   picks: CatalogPick[];
   equipment: EquipmentOption[][];
@@ -150,11 +175,13 @@ export interface CatalogClass extends CatalogOrigin {
 export interface CatalogSubclassDetail {
   features: CatalogFeature[];
   spells: { level: number; spells: string[] }[]; // magias sempre preparadas
+  spellOptions?: { name: string; spells: { level: number; spells: string[] }[] }[]; // uma à escolha
   conflicts: string[]; // características pré-5.5 com o mesmo nome de uma da classe 5.5
 }
 
 export interface CatalogClassDetail {
   features: CatalogFeature[];
+  spells?: { level: number; spells: string[] }[]; // sempre preparadas (Destruição Divina do Paladino 5.5)
   subclasses: Record<string, CatalogSubclassDetail>; // chave: catalogKey da subclasse
 }
 
@@ -1097,22 +1124,64 @@ function collectFeature(f: Json, cf: ClassFile, out: CatalogFeature[], minLevel 
   for (const n of nested) collectFeature(n, cf, out, minLevel, depth + 1);
 }
 
-function additionalSpells(sc: Json, minLevel: number): CatalogSubclassDetail['spells'] {
-  const out = new Map<number, string[]>();
-  for (const block of asArray(sc.additionalSpells).slice(0, 1)) {
-    for (const kind of ['prepared', 'known', 'innate']) {
-      for (const [lvl, list] of Object.entries<Json>(block?.[kind] ?? {})) {
-        if (lvl.startsWith('s')) continue; // por círculo de magia (listas expandidas), fica de fora
-        const level = Math.max(minLevel, parseLevel(lvl));
-        const names = (Array.isArray(list) ? list : Object.values(list ?? {}).flat())
-          .filter((s: Json) => typeof s === 'string')
-          .map((s: string) => titleCase(s.split('|')[0].split('#')[0]));
-        if (names.length) out.set(level, [...(out.get(level) ?? []), ...names]);
+interface SpellBlock {
+  name: string;
+  spells: CatalogSubclassDetail['spells'];
+  extras: SpellListExtra[];
+}
+
+function spellListExtra(filter: string, atLevel: number, count?: number): SpellListExtra {
+  const out: SpellListExtra = { atLevel, names: [], levels: [], classes: [], schools: [], sources: [] };
+  for (const part of filter.split('|')) {
+    const [k, v = ''] = part.split('=');
+    const vals = v.split(';').filter((x) => x && !x.startsWith('!'));
+    if (lc(k) === 'level') out.levels = vals.map(Number).filter((n) => !isNaN(n));
+    else if (lc(k) === 'class') out.classes = vals.map(lc);
+    else if (lc(k) === 'school') out.schools = vals.map((x) => SCHOOLS[x.toUpperCase()] ?? x);
+    else if (lc(k) === 'source') out.sources = vals.map((x) => x.toUpperCase());
+  }
+  if (count !== undefined) out.count = count;
+  return out;
+}
+
+// additionalSpells do 5etools: cada bloco é uma opção (Alma Divina tem cinco). Nomes em
+// prepared/known/innate ficam sempre preparados; "expanded" e os filtros (all/choose)
+// viram acesso extra à lista. Chave "s1" é por círculo de magia; as demais, nível na classe.
+function spellBlocks(list: Json, minLevel: number): SpellBlock[] {
+  const blocks = asArray(list).filter((b: Json) => b && typeof b === 'object');
+  return blocks.map((block: Json) => {
+    const fixed = new Map<number, string[]>();
+    const extras: SpellListExtra[] = [];
+    for (const kind of ['prepared', 'known', 'innate', 'expanded']) {
+      for (const [key, val] of Object.entries<Json>(block[kind] ?? {})) {
+        const byCircle = key.startsWith('s');
+        const level = Math.max(minLevel, byCircle ? 1 : parseLevel(key));
+        const items = Array.isArray(val) ? val : Object.values(val ?? {}).flat();
+        const names: string[] = [];
+        for (const it of items) {
+          if (typeof it === 'string') names.push(titleCase(it.split('|')[0].split('#')[0]));
+          else if (typeof it?.all === 'string') extras.push(spellListExtra(it.all, level));
+          else if (typeof it?.choose === 'string') extras.push(spellListExtra(it.choose, level, Number(it.count) || 1));
+        }
+        if (!names.length) continue;
+        if (kind === 'expanded' || byCircle) extras.push({ ...spellListExtra('', level), names: names.map(lc) });
+        else fixed.set(level, [...(fixed.get(level) ?? []), ...names]);
       }
     }
-  }
-  return [...out.entries()].sort((a, b) => a[0] - b[0]).map(([level, spells]) => ({ level, spells: unique(spells) }));
+    const spells = [...fixed.entries()].sort((a, b) => a[0] - b[0]).map(([level, spells]) => ({ level, spells: unique(spells) }));
+    const name = stripTags(String(block.name ?? '')) || spells.flatMap((s) => s.spells).join(', ');
+    return { name, spells, extras };
+  });
 }
+
+const accessFrom = (blocks: SpellBlock[]): SpellAccessOption[] | undefined =>
+  blocks.some((b) => b.extras.length) ? blocks.map((b) => ({ name: b.name, extras: b.extras })) : undefined;
+
+// Escolas do Cavaleiro Arcano e do Trapaceiro Arcano no PHB 2014 (na 5.5 a escolha é livre).
+const SCHOOL_LIMITS: Record<string, CatalogSubclass['schoolLimit']> = {
+  'eldritch knight|phb': { schools: ['Abjuração', 'Evocação'], freeAt: [3, 8, 14, 20] },
+  'arcane trickster|phb': { schools: ['Encantamento', 'Ilusão'], freeAt: [3, 8, 14, 20] },
+};
 
 export interface ClassBuild {
   summary: CatalogClass;
@@ -1171,21 +1240,27 @@ function buildClasses(files: Json[], published: Published, idx: ItemIndex): Clas
               conflicts.push(f.name);
               f.text = `[Compatibilidade 5.5] A classe 5.5 também tem "${f.name}": onde as regras divergirem (usos, recarga, nível), vale a da classe; o que esta subclasse acrescenta continua valendo.\n\n${f.text}`;
             }
+        const blocks = spellBlocks(sc.additionalSpells, minLevel);
+        const schoolLimit = SCHOOL_LIMITS[lc(`${sc.shortName ?? sc.name}|${sc.source}`)];
         const summary: CatalogSubclass = {
           ...so,
           adapted,
           shortName: sc.shortName ?? sc.name,
           spellcasting: spellcastingFrom(sc, sc.subclassTableGroups),
           picks: picksFrom(sc),
+          ...(accessFrom(blocks) ? { spellAccess: accessFrom(blocks) } : {}),
+          ...(schoolLimit ? { schoolLimit } : {}),
         };
         subclasses.push(summary);
         subDetails[catalogKey(summary)] = {
           features: sfeatures,
-          spells: additionalSpells(sc, minLevel),
+          spells: blocks[0]?.spells ?? [],
+          ...(blocks.length > 1 ? { spellOptions: blocks.map((b) => ({ name: b.name, spells: b.spells })) } : {}),
           conflicts: unique(conflicts),
         };
       }
 
+      const classBlocks = spellBlocks(c.additionalSpells, 0);
       out.push({
         summary: {
           ...base,
@@ -1203,13 +1278,14 @@ function buildClasses(files: Json[], published: Published, idx: ItemIndex): Clas
           subclassLevel: base.legacy ? subclassLevel : 3,
           subclassTitle: c.subclassTitle ?? 'Subclasse',
           spellcasting: spellcastingFrom(c, c.classTableGroups),
+          ...(accessFrom(classBlocks) ? { spellAccess: accessFrom(classBlocks) } : {}),
           masteries: c.itemMasteriesProgression ? masteryTotals(c.itemMasteriesProgression) : undefined,
           picks,
           equipment: equipmentGroups(c.startingEquipment?.defaultData, idx),
           equipmentText: text(c.startingEquipment?.entries ?? c.startingEquipment?.default),
           subclasses: subclasses.sort((a, b) => a.name.localeCompare(b.name)),
         },
-        detail: { features, subclasses: subDetails },
+        detail: { features, spells: classBlocks[0]?.spells ?? [], subclasses: subDetails },
       });
     }
   }

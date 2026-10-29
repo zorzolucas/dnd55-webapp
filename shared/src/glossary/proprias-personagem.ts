@@ -472,6 +472,24 @@ Fierce = Feroz
 Graceful = Gracioso
 Natural Tracker = Rastreador Nato
 
+# Opções de magias de subclasse (terreno do Círculo da Terra, Afinidade da Alma Divina)
+Arctic = Ártico
+Coast = Costa
+Forest = Floresta
+Grassland = Pradaria
+Mountain = Montanha
+Swamp = Pântano
+Underdark = Subterrâneo
+Arid Land = Terra Árida
+Polar Land = Terra Polar
+Temperate Land = Terra Temperada
+Tropical Land = Terra Tropical
+Good = Bem
+Evil = Mal
+Law = Ordem
+Chaos = Caos
+Neutrality = Neutralidade
+
 # Características de classe e subclasse
 Caravaneer Spells = Magias do Caravaneiro
 Arcane Caravan = Caravana Arcana

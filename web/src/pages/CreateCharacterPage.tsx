@@ -48,6 +48,8 @@ import {
   applyCatalogChoices,
   catalogKey,
   catalogSpellcasting,
+  spellAccess,
+  spellListFor,
   contentVisible,
   editionMode,
   deriveStats,
@@ -90,6 +92,7 @@ import {
 import { CatalogList, RulesText, SourceTag } from '../components/CatalogList';
 import { FeatChoices, spellDetails } from '../components/FeatChoices';
 import { SectionHead, Tile } from '../components/ui';
+import { spellListNotes } from '../lib/spellLists';
 import { api } from '../lib/api';
 import { roll3d, type Die } from '../lib/dice3d';
 import { defaultWizardState, type Method, type Scores, type WizardState } from '../lib/characterWizard';
@@ -307,6 +310,7 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
   const [customBg, setCustomBg] = useState(init.customBg);
   const [masteries, setMasteries] = useState(init.masteries);
   const [spellSel, setSpellSel] = useState(init.spellSel); // por classe
+  const [spellOpt, setSpellOpt] = useState(init.spellOpt);
   const [multi, setMulti] = useState(init.multi);
   const [allSpells, setAllSpells] = useState(init.allSpells);
   const [equipSel, setEquipSel] = useState(init.equipSel);
@@ -394,7 +398,14 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
   const bonusAbilities: readonly Ability[] = background?.abilities.length ? background.abilities : ABILITIES;
 
   const casters = allClasses
-    .map((k) => ({ ...k, sc: catalogSpellcasting(k.cls, k.subclass, k.level, applyBonus(partialBase, bonus))! }))
+    .map((k) => {
+      const scores = applyBonus(partialBase, bonus);
+      return {
+        ...k,
+        sc: catalogSpellcasting(k.cls, k.subclass, k.level, scores)!,
+        list: spellListFor(k.cls, k.subclass, k.level, scores, spellOpt[k.key]),
+      };
+    })
     .filter((k) => k.sc);
   const { data: spellCatalog } = useSpellCatalog(
     !!cat && (visited.has('magic') || visited.has('review') || visited.has('prof') || !!find(cat?.species, pick.species)?.spells),
@@ -432,16 +443,17 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
     [itemCatalog],
   );
 
-  // Lista de magias de cada classe conjuradora, até o círculo que ela alcança sozinha.
-  const casterSig = casters.map((k) => `${k.key}:${k.sc.listClass}:${k.sc.maxLevel}`).join(',');
+  // Lista de magias de cada classe conjuradora, até o círculo que ela alcança sozinha,
+  // com o que a classe e a subclasse acrescentam. As magias fora da lista que cabem numa
+  // escolha limitada (escola livre do Cavaleiro Arcano 2014, Segredos Mágicos 2014)
+  // aparecem também; acabadas as escolhas, ficam desabilitadas.
+  const casterSig = casters.map((k) => `${k.key}:${JSON.stringify(k.list)}`).join(',');
   const spellLists = useMemo(() => {
     const out: Record<string, CatalogSpell[]> = {};
-    for (const k of casters)
-      out[k.key] = (spellCatalog ?? []).filter(
-        (s) =>
-          contentVisible(s, mode) &&
-          (allSpells || (s.classes.includes(k.sc.listClass ?? '') && s.level <= Math.max(k.sc.maxLevel, 0))),
-      );
+    for (const k of casters) {
+      const acc = spellAccess(k.list ? [k.list] : [], []);
+      out[k.key] = (spellCatalog ?? []).filter((s) => contentVisible(s, mode) && (allSpells || !!acc(s)));
+    }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spellCatalog, casterSig, mode, allSpells]);
@@ -449,12 +461,29 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
   const chosenSpells = (spellCatalog ?? []).filter((s) =>
     casters.some((k) => (spellSel[k.key] ?? []).includes(catalogKey(s))),
   );
-  const prepSig = allClasses.map((k) => `${k.key}:${k.subclass?.name}:${k.level}:${!!k.detail}`).join(',');
+  // Opções de magias da subclasse (Afinidade da Alma Divina, terreno do Círculo da Terra…).
+  const spellOptionsOf = (k: ClassEntry) => (k.subclass && k.detail?.subclasses[catalogKey(k.subclass)]?.spellOptions) || [];
+  const subSpellOption = (k: ClassEntry) => {
+    const opts = spellOptionsOf(k);
+    return opts.find((o) => o.name === spellOpt[k.key]) ?? opts[0];
+  };
+  // Nome da opção: terreno, Afinidade, tipo de Gênio ou, sem nome, as magias dela.
+  const optionLabel = (o: { name: string }) =>
+    o.name
+      .split(', ')
+      .map((n) => (term(n) !== n ? term(n) : term(n, 'spell')))
+      .join(', ');
+  const prepSig = allClasses
+    .map((k) => `${k.key}:${k.subclass?.name}:${k.level}:${!!k.detail}:${spellOpt[k.key] ?? ''}`)
+    .join(',');
   const alwaysPrepared: CatalogSpell[] = useMemo(() => {
     if (!spellCatalog) return [];
     const names = allClasses.flatMap((k) => {
       const sd = k.subclass && k.detail?.subclasses[catalogKey(k.subclass)];
-      return (sd?.spells ?? []).filter((s) => s.level <= k.level).flatMap((s) => s.spells.map((n) => n.toLowerCase()));
+      const sub = subSpellOption(k)?.spells ?? sd?.spells ?? [];
+      return [...(k.detail?.spells ?? []), ...sub]
+        .filter((s) => s.level <= k.level)
+        .flatMap((s) => s.spells.map((n) => n.toLowerCase()));
     });
     return [...new Set(names)]
       .map((n) => {
@@ -806,6 +835,7 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
       customBg,
       masteries,
       spellSel,
+      spellOpt,
       multi,
       allSpells,
       equipSel,
@@ -839,6 +869,12 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
     return sheet;
   }
 
+  // A ficha guarda a opção para o seletor de magias saber qual lista expandida vale.
+  const chosenOption = (k: ClassEntry | undefined) => {
+    const o = k && spellOptionsOf(k).length ? subSpellOption(k) : undefined;
+    return o ? { spellOption: o.name.slice(0, 80) } : {};
+  };
+
   function buildChoices(scores: Scores): CharacterSheet {
     const sheet = newCharacterSheet(concept.name.trim() || t('Personagem sem nome'), classId, edition);
     sheet.playerName = concept.playerName;
@@ -848,8 +884,13 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
     sheet.alignment = concept.alignment;
     sheet.trinket = concept.trinket;
     sheet.classes = [
-      { classId, subclass: subclassName.slice(0, 80), level: concept.level },
-      ...extraClasses.map((e) => ({ classId: e.cls.classId, subclass: (e.subclass?.name ?? '').slice(0, 80), level: e.level })),
+      { classId, subclass: subclassName.slice(0, 80), level: concept.level, ...chosenOption(allClasses[0]) },
+      ...extraClasses.map((e) => ({
+        classId: e.cls.classId,
+        subclass: (e.subclass?.name ?? '').slice(0, 80),
+        level: e.level,
+        ...chosenOption(e),
+      })),
     ];
     sheet.abilities = withFeatBonus(applyBonus(scores, bonus));
     sheet.abilityCreation = { method, base: scores, backgroundBonus: bonus };
@@ -1519,7 +1560,26 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
                     }}
                     describe={(s) => (s.adapted ? t('Pré-5.5, adaptada às regras 5.5') : '')}
                   />
+                  {allClasses
+                    .filter((k) => spellOptionsOf(k).length > 1)
+                    .map((k) => (
+                      <label key={`spell-opt-${k.key}`}>
+                        <span className="field-label">
+                          {t('Magias de {name}', { name: term(k.subclass!.name) })}
+                        </span>
+                        <select
+                          value={subSpellOption(k)?.name ?? ''}
+                          onChange={(e) => setSpellOpt({ ...spellOpt, [k.key]: e.target.value })}
+                        >
+                          {spellOptionsOf(k).map((o) => (
+                            <option key={o.name} value={o.name}>
+                              {optionLabel(o)}
+                            </option>
+                          ))}
                   {multiclassEditor}
+                        </select>
+                      </label>
+                    ))}
                   <SectionHead
                     icon="📘"
                     title={
@@ -2415,6 +2475,9 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
                 const list = spellLists[k.key] ?? [];
                 const sel = spellSel[k.key] ?? [];
                 const mine = chosenFor(k.key);
+                const acc = spellAccess(k.list ? [k.list] : [], mine);
+                const offList = (x: CatalogSpell) => !allSpells && !sel.includes(catalogKey(x)) && acc(x) === 'full';
+                const pickNote = (x: CatalogSpell) => (!allSpells && acc(x) !== 'list' ? ` · ${t('escolha fora da lista')}` : '');
                 const setSel = (next: string[]) => setSpellSel({ ...spellSel, [k.key]: next });
                 return (
                   <div key={k.key}>
@@ -2430,6 +2493,7 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
                         k.sc.spells ? t('Magias: {n}', { n: k.sc.spells }) : '',
                         k.sc.maxLevel ? t('até o {n}º círculo', { n: k.sc.maxLevel }) : t('ainda sem espaços de magia'),
                         k.sc.ability ? t('atributo {name}', { name: t(ABILITY_NAMES[k.sc.ability]) }) : '',
+                        ...(k.list ? spellListNotes(k.list) : []),
                       ]
                         .filter(Boolean)
                         .join(' · ')}
@@ -2462,9 +2526,11 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
                               items={list.filter((x) => x.level === 0)}
                               books={books}
                               selected={sel}
-                              describe={(x) => term(x.school)}
+                              describe={(x) => `${term(x.school)}${pickNote(x)}`}
                               details={spellDetails}
-                              disabled={() => !allSpells && mine.filter((x) => x.level === 0).length >= k.sc.cantrips}
+                              disabled={(x) =>
+                                offList(x) || (!allSpells && mine.filter((y) => y.level === 0).length >= k.sc.cantrips)
+                              }
                               onToggle={(x) => setSel(toggle(sel, catalogKey(x)))}
                             />
                           </>
@@ -2480,10 +2546,13 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
                           books={books}
                           selected={sel}
                           describe={(x) =>
-                            `${circle(x.level)} · ${term(x.school)}${x.concentration ? ' · C' : ''}${x.ritual ? ' · R' : ''}`
+                            `${circle(x.level)} · ${term(x.school)}${x.concentration ? ' · C' : ''}${x.ritual ? ' · R' : ''}${pickNote(x)}`
                           }
                           details={spellDetails}
-                          disabled={() => !allSpells && k.sc.spells > 0 && mine.filter((x) => x.level > 0).length >= k.sc.spells}
+                          disabled={(x) =>
+                            offList(x) ||
+                            (!allSpells && k.sc.spells > 0 && mine.filter((y) => y.level > 0).length >= k.sc.spells)
+                          }
                           onToggle={(x) => setSel(toggle(sel, catalogKey(x)))}
                         />
                         {mine.map((x) => (
