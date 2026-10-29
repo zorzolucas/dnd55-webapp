@@ -12,6 +12,7 @@ import {
   type GrantSet,
   type ProfKind,
 } from './proficiencies';
+import type { ItemBonuses } from './character';
 import type { SkillChoice } from './skillChoice';
 import { HOMEBREW_BOOKS, withHomebrew } from './homebrew';
 import { entriesToText, stripTags, type EntryHook } from './import5etools';
@@ -89,6 +90,8 @@ export interface ItemStats {
   value: number; // em PC
   weapon?: WeaponStats;
   armor?: ArmorStats;
+  bonuses?: ItemBonuses; // anel de proteção, amuleto da saúde, varinha do mago de guerra...
+  attunement?: boolean; // requer sintonização
   notes: string;
 }
 
@@ -934,8 +937,45 @@ function itemStats(x: Json): ItemStats {
         : `CA ${x.ac}${code === 'LA' ? ' + DES' : code === 'MA' ? ' + DES (máx. 2)' : ''}, armadura ${ARMOR_NAMES[out.armor.kind]}${x.strength ? `, FOR ${x.strength}` : ''}${x.stealth ? ', desvantagem em Furtividade' : ''}`,
     );
   }
+  const bonuses = itemBonusesOf(x);
+  if (bonuses) out.bonuses = bonuses;
+  if (x.reqAttune) out.attunement = true;
   out.notes = notes.join('; ');
   return out;
+}
+
+// Bônus de item maravilhoso, anel, foco... (bonusAc, bonusSavingThrow, ability...). O +N
+// de armas e armaduras fica em weapon.bonus e armor.bonus. Manuais e tomos sobem o
+// atributo de vez (o jogador muda na ficha), então ficam de fora.
+function itemBonusesOf(x: Json): ItemBonuses | undefined {
+  const n = (v: unknown) => parseInt(String(v ?? ''), 10) || 0;
+  const b: ItemBonuses = {};
+  const isArmor = !!ARMOR_KIND[typeCode(x.type)];
+  if (n(x.bonusAc) && !isArmor) b.ac = n(x.bonusAc);
+  if (n(x.bonusSavingThrow)) b.save = n(x.bonusSavingThrow);
+  if (n(x.bonusAbilityCheck)) b.check = n(x.bonusAbilityCheck);
+  if (n(x.bonusProficiencyBonus)) b.proficiency = n(x.bonusProficiencyBonus);
+  if (n(x.bonusSpellAttack)) b.spellAttack = n(x.bonusSpellAttack);
+  if (n(x.bonusSpellSaveDc)) b.spellDc = n(x.bonusSpellSaveDc);
+  // Numa arma, valem só para ela (raro; fica de fora). Em braceletes e estandartes, para todas.
+  const isWeapon = !!(x.weapon || ['M', 'R'].includes(typeCode(x.type)));
+  if (n(x.bonusWeaponAttack) && !isWeapon) b.weaponAttack = n(x.bonusWeaponAttack);
+  if (n(x.bonusWeaponDamage) && !isWeapon) b.weaponDamage = n(x.bonusWeaponDamage);
+  // Sem armadura nem escudo / só armas à distância: o 5etools só diz no texto.
+  if (b.ac && /bracers of defense/i.test(x.name)) b.unarmored = true;
+  if (/bracers of archery/i.test(x.name)) b.rangedOnly = true;
+  const ab = x.ability;
+  if (ab && !/^(manual|tome) /i.test(x.name)) {
+    for (const a of ABILITIES) {
+      const set = Number(ab.static?.[a]);
+      if (set > 0) (b.abilitySet ??= {})[a] = Math.min(30, set);
+      const add = Number(ab[a]);
+      if (add) (b.abilityAdd ??= {})[a] = Math.max(-5, Math.min(10, add));
+    }
+  }
+  for (const k of ['ac', 'save', 'check', 'proficiency', 'spellAttack', 'spellDc', 'weaponAttack', 'weaponDamage'] as const)
+    if (b[k] !== undefined) b[k] = Math.max(-5, Math.min(10, b[k]!));
+  return Object.keys(b).some((k) => k !== 'unarmored' && k !== 'rangedOnly') ? b : undefined;
 }
 
 type ItemIndex = Map<string, Json>;
@@ -1806,9 +1846,44 @@ const RARITY: Record<string, string> = {
   'unknown (magic)': 'mágico',
 };
 
-export function buildItemCatalog(f: { items: Json; itemsBase: Json; books: Json; adventures: Json }): CatalogItem[] {
+// Armas, armaduras e escudos +1, +2 e +3: variantes genéricas do DMG (sobre o PHB 2014) e
+// do DMG 2024 (sobre o PHB 2024), uma por item base. O preço sai da raridade.
+const GENERIC_VARIANT = /^\+[123] (Weapon|Armor|Shield)( \(\*\))?$/;
+const VARIANT_BASE: Record<string, string> = { dmg: 'phb', xdmg: 'xphb' };
+
+export function magicVariantItems(magicVariants: Json, bases: Json[]): Json[] {
+  const out: Json[] = [];
+  for (const v of asArray(magicVariants?.magicvariant)) {
+    const kind = GENERIC_VARIANT.exec(v?.name ?? '')?.[1];
+    const inh = v?.inherits;
+    const baseSource = VARIANT_BASE[lc(inh?.source)];
+    if (!kind || !baseSource) continue;
+    const { namePrefix, entries, ...rest } = inh;
+    for (const b of bases) {
+      if (lc(b?.source) !== baseSource || b._isItemGroup) continue;
+      const code = typeCode(b.type);
+      const fits =
+        kind === 'Weapon'
+          ? (code === 'M' || code === 'R') && !!b.dmg1 && lc(b.name) !== 'net'
+          : kind === 'Armor'
+            ? code === 'LA' || code === 'MA' || code === 'HA'
+            : code === 'S';
+      if (!fits) continue;
+      const filled = JSON.stringify(asArray(entries)).replace(/\{=(\w+)[^}]*\}/g, (_, k: string) => String(inh[k] ?? b[k] ?? ''));
+      out.push({ ...b, ...rest, name: `${namePrefix ?? ''}${b.name}`, value: 0, entries: JSON.parse(filled) });
+    }
+  }
+  return out;
+}
+
+export function buildItemCatalog(f: { items: Json; itemsBase: Json; magicVariants?: Json; books: Json; adventures: Json }): CatalogItem[] {
   const { published } = publishedDates(f.books, f.adventures);
-  return allItems(f.items, f.itemsBase)
+  const base = allItems(f.items, f.itemsBase);
+  const known = new Set(base.map((x) => `${lc(x?.name)}|${lc(x?.source)}`));
+  const variants = magicVariantItems(f.magicVariants, asArray(f.itemsBase?.baseitem)).filter(
+    (x) => !known.has(`${lc(x.name)}|${lc(x.source)}`),
+  );
+  return [...base, ...variants]
     .filter((x) => x?.name && !x._isItemGroup)
     .map((x) => ({
       ...origin(x, published),

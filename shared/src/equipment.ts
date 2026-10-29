@@ -1,6 +1,6 @@
-import type { Attack, CharacterSheet, InventoryItem, ItemArmor, ItemWeapon, Spell } from './character';
+import type { Attack, CharacterSheet, InventoryItem, ItemArmor, ItemBonuses, ItemWeapon, Spell } from './character';
 import { termEn, termPt } from './glossary';
-import type { Ability, Edition } from './data';
+import { ABILITIES, type Ability, type Edition } from './data';
 
 // Equipamento na ficha: armaduras e escudos definem a CA e, sem treinamento, dão
 // desvantagem e impedem conjuração; armas equipadas viram ataques. Vale para as
@@ -136,6 +136,170 @@ export const isGear = (item: InventoryItem, edition: Edition = '55') => {
   return !!(g.armor || g.weapon);
 };
 
+// ---- Itens que dão bônus ----
+// Anéis, mantos, amuletos, focos de conjuração... Os do catálogo trazem os bônus
+// gravados; os digitados usam esta tabela pelo nome (português ou inglês).
+
+type BonusRow = [name: string, bonuses: ItemBonuses];
+const BONUS_TABLE: BonusRow[] = [
+  ['Ring of Protection', { ac: 1, save: 1 }],
+  ['Cloak of Protection', { ac: 1, save: 1 }],
+  ['Bracers of Defense', { ac: 2, unarmored: true }],
+  ['Bracers of Archery', { weaponDamage: 2, rangedOnly: true }],
+  ['Stone of Good Luck', { save: 1, check: 1 }],
+  ['Luckstone', { save: 1, check: 1 }],
+  ['Staff of Power', { ac: 2, save: 2, spellAttack: 2 }],
+  ['Robe of the Archmagi', { spellAttack: 2, spellDc: 2 }],
+  ['Amulet of Health', { abilitySet: { con: 19 } }],
+  ['Gauntlets of Ogre Power', { abilitySet: { str: 19 } }],
+  ['Headband of Intellect', { abilitySet: { int: 19 } }],
+  ['Belt of Hill Giant Strength', { abilitySet: { str: 21 } }],
+  ['Belt of Frost Giant Strength', { abilitySet: { str: 23 } }],
+  ['Belt of Stone Giant Strength', { abilitySet: { str: 23 } }],
+  ['Belt of Fire Giant Strength', { abilitySet: { str: 25 } }],
+  ['Belt of Cloud Giant Strength', { abilitySet: { str: 27 } }],
+  ['Belt of Storm Giant Strength', { abilitySet: { str: 29 } }],
+  ['Belt of Dwarvenkind', { abilityAdd: { con: 2 } }],
+  ['Ioun Stone, Agility', { abilityAdd: { dex: 2 } }],
+  ['Ioun Stone, Fortitude', { abilityAdd: { con: 2 } }],
+  ['Ioun Stone, Insight', { abilityAdd: { wis: 2 } }],
+  ['Ioun Stone, Intellect', { abilityAdd: { int: 2 } }],
+  ['Ioun Stone, Leadership', { abilityAdd: { cha: 2 } }],
+  ['Ioun Stone, Strength', { abilityAdd: { str: 2 } }],
+  ['Ioun Stone, Protection', { ac: 1 }],
+  ['Ioun Stone, Mastery', { proficiency: 1 }],
+];
+// Focos +1/+2/+3: o número do nome vale para o ataque de magia (e a CD, se dc).
+const FOCUS_TABLE: [name: string, dc: boolean][] = [
+  ['Wand of the War Mage', false],
+  ['Rod of the Pact Keeper', true],
+  ['Amulet of the Devout', true],
+  ['Arcane Grimoire', true],
+  ['Bloodwell Vial', true],
+  ['All-Purpose Tool', true],
+  ['Moon Sickle', false],
+  ['Rhythm-Maker\'s Drum', true],
+];
+const BONUS_BY_KEY = new Map(BONUS_TABLE.map(([n, b]) => [baseName(n).key, b]));
+const FOCUS_BY_KEY = new Map(FOCUS_TABLE.map(([n, dc]) => [baseName(n).key, dc]));
+
+// Todos estes pedem sintonização.
+export function lookupBonuses(name: string): ItemBonuses | undefined {
+  const { key, bonus } = baseName(name);
+  const row = BONUS_BY_KEY.get(key);
+  if (row) return row;
+  const dc = FOCUS_BY_KEY.get(key);
+  if (dc === undefined || !bonus) return undefined;
+  return { spellAttack: bonus, ...(dc ? { spellDc: bonus } : {}) };
+}
+
+// O que o item dá e se pede sintonização. Itens do catálogo gravados antes desta
+// versão só têm "requer sintonização" nas notas.
+export function itemMagic(item: Pick<InventoryItem, 'name' | 'notes' | 'bonuses' | 'attunement'>) {
+  const looked = item.bonuses ? undefined : lookupBonuses(item.name);
+  const bonuses = item.bonuses ?? looked;
+  const attunement = item.attunement ?? (looked ? true : /requer sintoniza|requires attunement/i.test(item.notes));
+  return { bonuses, attunement };
+}
+
+// Bônus de item só contam com ele equipado e, se pedir, sintonizado.
+export const itemWorking = (item: InventoryItem) =>
+  item.equipped && item.quantity > 0 && (!itemMagic(item).attunement || item.attuned);
+
+const hasMagic = (item: InventoryItem, edition: Edition) => {
+  const g = itemGear(item, edition);
+  const b = itemMagic(item).bonuses;
+  return !!((b && describeBonuses(b).length) || g.armor?.bonus || g.weapon?.bonus);
+};
+
+export interface ItemTotals {
+  ac: number;
+  acUnarmored: number; // só sem armadura nem escudo
+  save: number;
+  check: number;
+  proficiency: number;
+  spellAttack: number;
+  spellDc: number;
+  weaponAttack: number;
+  weaponDamage: number;
+  rangedAttack: number; // só armas à distância
+  rangedDamage: number;
+  sources: { item: InventoryItem; bonuses: ItemBonuses }[]; // itens que estão dando bônus
+  unattuned: InventoryItem[]; // equipados com bônus, mas sem a sintonização que pedem
+}
+
+// Soma os bônus dos itens em uso. Dois itens iguais (dois Anéis de Proteção) não acumulam.
+export function itemTotals(sheet: Pick<CharacterSheet, 'inventory' | 'edition'>): ItemTotals {
+  const t: ItemTotals = {
+    ac: 0, acUnarmored: 0, save: 0, check: 0, proficiency: 0, spellAttack: 0, spellDc: 0,
+    weaponAttack: 0, weaponDamage: 0, rangedAttack: 0, rangedDamage: 0, sources: [], unattuned: [],
+  };
+  const seen = new Set<string>();
+  for (const item of sheet.inventory) {
+    if (!item.equipped || item.quantity <= 0) continue;
+    if (!itemWorking(item)) {
+      if (hasMagic(item, sheet.edition)) t.unattuned.push(item);
+      continue;
+    }
+    const b = itemMagic(item).bonuses;
+    const key = baseName(item.name).key;
+    if (!b || seen.has(key)) continue;
+    seen.add(key);
+    t.sources.push({ item, bonuses: b });
+    if (b.unarmored) t.acUnarmored += b.ac ?? 0;
+    else t.ac += b.ac ?? 0;
+    t.save += b.save ?? 0;
+    t.check += b.check ?? 0;
+    t.proficiency += b.proficiency ?? 0;
+    t.spellAttack += b.spellAttack ?? 0;
+    t.spellDc += b.spellDc ?? 0;
+    if (b.rangedOnly) {
+      t.rangedAttack += b.weaponAttack ?? 0;
+      t.rangedDamage += b.weaponDamage ?? 0;
+    } else {
+      t.weaponAttack += b.weaponAttack ?? 0;
+      t.weaponDamage += b.weaponDamage ?? 0;
+    }
+  }
+  return t;
+}
+
+// Atributos com os itens: os que somam (Pedra Ioun, até 20) e depois os que fixam um
+// valor (Amuleto da Saúde: CON 19), que não fazem nada se o valor já for maior.
+export function effectiveAbilities(sheet: Pick<CharacterSheet, 'abilities' | 'inventory' | 'edition'>): Record<Ability, number> {
+  const out = { ...sheet.abilities };
+  const sources = itemTotals(sheet).sources.map((s) => s.bonuses);
+  for (const b of sources)
+    for (const a of ABILITIES) {
+      const add = b.abilityAdd?.[a];
+      if (add) out[a] = add > 0 ? Math.max(out[a], Math.min(20, out[a] + add)) : out[a] + add;
+    }
+  for (const b of sources)
+    for (const a of ABILITIES) {
+      const set = b.abilitySet?.[a];
+      if (set) out[a] = Math.max(out[a], set);
+    }
+  return out;
+}
+
+// Resumo do que o item dá, para mostrar na ficha ("+1 CA, +1 salvaguardas").
+export function describeBonuses(b: ItemBonuses): { key: string; n?: number; ability?: Ability }[] {
+  const out: { key: string; n?: number; ability?: Ability }[] = [];
+  if (b.ac) out.push({ key: b.unarmored ? 'acUnarmored' : 'ac', n: b.ac });
+  if (b.save) out.push({ key: 'save', n: b.save });
+  if (b.check) out.push({ key: 'check', n: b.check });
+  if (b.proficiency) out.push({ key: 'proficiency', n: b.proficiency });
+  if (b.spellAttack) out.push({ key: 'spellAttack', n: b.spellAttack });
+  if (b.spellDc) out.push({ key: 'spellDc', n: b.spellDc });
+  if (b.weaponAttack) out.push({ key: b.rangedOnly ? 'rangedAttack' : 'weaponAttack', n: b.weaponAttack });
+  if (b.weaponDamage) out.push({ key: b.rangedOnly ? 'rangedDamage' : 'weaponDamage', n: b.weaponDamage });
+  for (const a of ABILITIES) {
+    if (b.abilityAdd?.[a]) out.push({ key: 'abilityAdd', n: b.abilityAdd[a], ability: a });
+    if (b.abilitySet?.[a]) out.push({ key: 'abilitySet', n: b.abilitySet[a], ability: a });
+  }
+  return out;
+}
+
 // ---- Proficiências ----
 
 const trainingKey = (kind: ItemArmor['kind']) => (kind === 'shield' ? 'shields' : kind);
@@ -193,6 +357,8 @@ export interface ArmorEffects {
   strengthRequired?: number; // FOR da armadura pesada que o personagem não tem
   speedPenalty: number;
   defenseStyle: boolean;
+  itemAc: number; // anéis, mantos, braceletes... (fora a armadura e o escudo)
+  items: ItemTotals;
 }
 
 const hasFeature = (sheet: CharacterSheet, re: RegExp) =>
@@ -214,7 +380,11 @@ export function wornGear(sheet: CharacterSheet): { armor?: WornGear; shield?: Wo
 export function armorEffects(sheet: CharacterSheet): ArmorEffects {
   const old = sheet.edition === '2014';
   const { armor, shield } = wornGear(sheet);
-  const m = (a: Ability) => mod(sheet.abilities[a]);
+  const abilities = effectiveAbilities(sheet);
+  const items = itemTotals(sheet);
+  const m = (a: Ability) => mod(abilities[a]);
+  // Armadura ou escudo que pede sintonização só dá o +N sintonizado.
+  const magic = (g: WornGear) => (itemMagic(g.item).attunement && !g.item.attuned ? 0 : (g.armor.bonus ?? 0));
   const untrained = [armor, shield].filter((g): g is WornGear => !!g && !armorTrained(sheet, g.armor.kind)).map((g) => g.armor.kind);
   const armorUntrained = !!armor && untrained.includes(armor.armor.kind);
   const shieldUntrained = untrained.includes('shield');
@@ -227,7 +397,7 @@ export function armorEffects(sheet: CharacterSheet): ArmorEffects {
   if (armor) {
     const a = armor.armor;
     const dex = a.kind === 'light' ? m('dex') : a.kind === 'medium' ? Math.min(m('dex'), 2) : 0;
-    ac = a.ac + dex + (a.bonus ?? 0);
+    ac = a.ac + dex + magic(armor);
   } else {
     const classes = new Set(sheet.classes.map((k) => k.classId));
     const options: [ArmorEffects['base'], number][] = [['unarmored', 10 + m('dex')]];
@@ -237,14 +407,16 @@ export function armorEffects(sheet: CharacterSheet): ArmorEffects {
       options.push(['draconic', old ? 13 + m('dex') : 10 + m('dex') + m('cha')]);
     [base, ac] = options.reduce((best, o) => (o[1] > best[1] ? o : best));
   }
-  if (shield && !shieldIgnored) ac += shield.armor.ac + (shield.armor.bonus ?? 0);
+  if (shield && !shieldIgnored) ac += shield.armor.ac + magic(shield);
+  const itemAc = items.ac + (armor || shield ? 0 : items.acUnarmored);
+  ac += itemAc;
   const defenseStyle = !!armor && hasFeature(sheet, /^(fighting style:\s*)?(defense|defesa)$/i);
   if (defenseStyle) ac += 1;
   ac += sheet.acBonus;
 
   // Armadura pesada sem a FOR pedida: −3 m (10 pés). Anões 2014 não perdem deslocamento.
   const dwarf2014 = old && /an[aã]o|dwarf/i.test(sheet.species);
-  const strengthRequired = armor?.armor.strength && sheet.abilities.str < armor.armor.strength ? armor.armor.strength : undefined;
+  const strengthRequired = armor?.armor.strength && abilities.str < armor.armor.strength ? armor.armor.strength : undefined;
   return {
     armorClass: Math.max(0, ac),
     armor,
@@ -258,6 +430,8 @@ export function armorEffects(sheet: CharacterSheet): ArmorEffects {
     strengthRequired,
     speedPenalty: strengthRequired && !dwarf2014 ? 10 : 0,
     defenseStyle,
+    itemAc,
+    items,
   };
 }
 
@@ -279,7 +453,8 @@ export function weaponAttack(sheet: CharacterSheet, item: Pick<InventoryItem, 'i
     name: item.name.slice(0, 80),
     ability: attackAbilityFor(sheet, w),
     proficient: weaponProficient(sheet, item.name, w),
-    bonus: w.bonus ?? 0,
+    bonus: 0,
+    itemBonus: true,
     damage: w.damage.slice(0, 40),
     damageType: w.damageType.slice(0, 30),
     mastery:
@@ -319,11 +494,57 @@ export function equipItem(sheet: CharacterSheet, itemId: string, on: boolean): C
   return withDerivedAc(out);
 }
 
+// Propriedades editáveis de um item (itens customizados ou ajustes do jogador).
+export type ItemProps = Pick<InventoryItem, 'weapon' | 'armor' | 'bonuses' | 'attunement'>;
+
+// Grava dano, CA e bônus de um item. Os ataques ligados a ele passam a usar o dano e o
+// tipo novos (e o atributo, se seguia a arma); arma equipada sem ataque ganha um.
+export function setItemProps(sheet: CharacterSheet, itemId: string, props: ItemProps): CharacterSheet {
+  const item = sheet.inventory.find((x) => x.id === itemId);
+  if (!item) return sheet;
+  const oldWeapon = itemGear(item, sheet.edition).weapon;
+  const next: InventoryItem = { ...item };
+  for (const k of ['weapon', 'armor', 'bonuses', 'attunement'] as const) {
+    if (props[k] === undefined) delete next[k];
+    else (next as Record<string, unknown>)[k] = props[k];
+  }
+  const out: CharacterSheet = { ...sheet, inventory: sheet.inventory.map((x) => (x.id === itemId ? next : x)) };
+  const w = props.weapon;
+  if (w) {
+    const oldAbility = oldWeapon && attackAbilityFor(sheet, oldWeapon);
+    out.attacks = sheet.attacks.map((a) =>
+      a.itemId === itemId
+        ? {
+            ...a,
+            damage: w.damage.slice(0, 40),
+            damageType: w.damageType.slice(0, 30),
+            ability: !oldAbility || a.ability === oldAbility ? attackAbilityFor(sheet, w) : a.ability,
+          }
+        : a,
+    );
+  }
+  return next.equipped && (w || props.armor) ? equipItem(out, itemId, true) : withDerivedAc(out);
+}
+
 // Com a CA automática, guarda o valor calculado em armorClass (usado no combate e em fichas antigas).
 export function withDerivedAc(sheet: CharacterSheet): CharacterSheet {
+  sheet = withItemBonusAttacks(sheet);
   if (sheet.acMode !== 'auto') return sheet;
   const ac = armorEffects(sheet).armorClass;
   return ac === sheet.armorClass ? sheet : { ...sheet, armorClass: Math.min(40, ac) };
+}
+
+// Ataques ligados a armas gravados antes de itemBonus têm o +N da arma dentro de bonus.
+// Passam a tirá-lo do item (o acerto não muda) e a acompanhar o item dali em diante.
+function withItemBonusAttacks(sheet: CharacterSheet): CharacterSheet {
+  if (!sheet.attacks.some((a) => a.itemId && !a.itemBonus)) return sheet;
+  const attacks = sheet.attacks.map((a) => {
+    const item = a.itemId && !a.itemBonus ? sheet.inventory.find((x) => x.id === a.itemId) : undefined;
+    if (!item) return a;
+    const wb = itemGear(item, sheet.edition).weapon?.bonus ?? 0;
+    return a.bonus >= wb ? { ...a, bonus: a.bonus - wb, itemBonus: true } : a;
+  });
+  return { ...sheet, attacks };
 }
 
 // ---- Dados de dano ----

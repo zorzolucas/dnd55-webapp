@@ -1,5 +1,5 @@
 import type { CatalogItem } from './catalog5etools';
-import { itemGearFields, itemToEquipment } from './catalogSheet';
+import { itemGearFields, itemToEquipment, type GearFields } from './catalogSheet';
 import { attackForItem, weaponAttack } from './equipment';
 import type { CharacterSheet } from './character';
 
@@ -78,6 +78,7 @@ export interface NewItem {
   quantity: number;
   weight: number;
   notes: string;
+  gear?: GearFields; // item customizado com dano, CA ou bônus
 }
 
 // Põe o item no inventário (somando a um igual) e cobra price. Armas do
@@ -92,7 +93,7 @@ export function addToInventory(
   if (!currency) return null;
   const out: CharacterSheet = { ...sheet, currency };
   const same = sheet.inventory.find((x) => x.name === item.name && x.notes === item.notes);
-  const gear = catalogItem ? itemGearFields(catalogItem) : {};
+  const gear = catalogItem ? itemGearFields(catalogItem) : (item.gear ?? {});
   const added = same
     ? { ...same, quantity: same.quantity + item.quantity }
     : {

@@ -1,6 +1,6 @@
 import type { CharacterSheet } from './character';
 import type { RaceAbilityOption } from './catalog5etools';
-import { armorEffects, critFormula, itemGear, type ArmorEffects } from './equipment';
+import { armorEffects, critFormula, effectiveAbilities, itemGear, itemMagic, type ArmorEffects } from './equipment';
 import { ABILITIES, ABILITY_ABBR, CLASSES, SKILLS, SKILL_KEYS, type Ability, type ClassId, type ClassInfo, type Skill } from './data';
 
 export const abilityModifier = (score: number) => Math.floor((score - 10) / 2);
@@ -34,7 +34,7 @@ export function spellcastingAbility(c: CharacterSheet): Ability | undefined {
 // Pontos de vida máximos sugeridos: máximo do dado no 1º nível da primeira
 // classe, média fixa (arredondada para cima) nos demais, + mod. CON por nível.
 export function suggestedMaxHp(c: CharacterSheet): number {
-  const con = abilityModifier(c.abilities.con);
+  const con = abilityModifier(effectiveAbilities(c).con);
   let hp = 0;
   c.classes.forEach((k, i) => {
     const die = CLASSES[k.classId as ClassId].hitDie;
@@ -57,7 +57,9 @@ export function hitDice(c: CharacterSheet): Record<string, number> {
 export interface DerivedStats {
   level: number;
   proficiencyBonus: number;
+  abilities: Record<Ability, number>; // com os itens (Amuleto da Saúde, Manoplas de Força do Ogro...)
   modifiers: Record<Ability, number>;
+  checkBonus: number; // itens que somam em testes de atributo (Pedra da Boa Sorte)
   saves: Record<Ability, { bonus: number; proficient: boolean; disadvantage: boolean }>;
   skills: Record<Skill, { bonus: number; level: 'none' | 'proficient' | 'expertise'; disadvantage: boolean }>;
   checkDisadvantage: Record<Ability, boolean>; // testes de atributo (armadura sem treinamento)
@@ -69,6 +71,7 @@ export interface DerivedStats {
   passiveInvestigation: number;
   spellSaveDc?: number;
   spellAttack?: number;
+  spellcastingModifier?: number;
   d20Penalty: number; // Exaustão 2024: -2 por nível em testes de d20 (0 na 2014)
   speed: number; // Exaustão 2024: -5 pés por nível; 2014: metade no nível 2, zero no 5
   exhaustionEffects: string; // resumo dos efeitos da exaustão atual
@@ -83,6 +86,7 @@ export interface DerivedAttack {
   crit: string; // dados dobrados
   versatile: string; // com duas mãos, se a arma for Versátil
   equipped: boolean; // false: arma guardada no inventário
+  itemBonus: number; // parte do acerto que vem de itens (+N da arma, braceletes...), fora atk.bonus
   disadvantage: string[]; // motivos (armadura sem treinamento, arma Pesada...)
 }
 
@@ -104,15 +108,18 @@ export function exhaustionEffects(c: Pick<CharacterSheet, 'edition' | 'exhaustio
 
 export function deriveStats(c: CharacterSheet): DerivedStats {
   const level = totalLevel(c);
-  const pb = proficiencyBonus(level);
+  // Armadura, escudo e itens equipados (os bônus dos itens vêm em armor.items).
+  const armor = armorEffects(c);
+  const items = armor.items;
+  const pb = proficiencyBonus(level) + items.proficiency;
   const old = c.edition === '2014';
   const d20Penalty = old ? 0 : -2 * c.exhaustion;
+  const abilities = effectiveAbilities(c);
   const modifiers = Object.fromEntries(
-    ABILITIES.map((a) => [a, abilityModifier(c.abilities[a])]),
+    ABILITIES.map((a) => [a, abilityModifier(abilities[a])]),
   ) as Record<Ability, number>;
 
   // Armadura sem treinamento: desvantagem em testes de d20 de FOR e DES (as duas edições).
-  const armor = armorEffects(c);
   const strDex = (a: Ability) => armor.disadvantageStrDex && (a === 'str' || a === 'dex');
   const checkDisadvantage = Object.fromEntries(ABILITIES.map((a) => [a, strDex(a)])) as Record<Ability, boolean>;
 
@@ -120,14 +127,14 @@ export function deriveStats(c: CharacterSheet): DerivedStats {
   const saves = Object.fromEntries(
     ABILITIES.map((a) => {
       const proficient = saveProfs.includes(a);
-      return [a, { proficient, bonus: modifiers[a] + (proficient ? pb : 0) + d20Penalty, disadvantage: strDex(a) }];
+      return [a, { proficient, bonus: modifiers[a] + (proficient ? pb : 0) + items.save + d20Penalty, disadvantage: strDex(a) }];
     }),
   ) as DerivedStats['saves'];
 
   const skills = Object.fromEntries(
     SKILL_KEYS.map((s) => {
       const lvl = c.skills[s] ?? 'none';
-      const bonus = modifiers[SKILLS[s].ability] + pb * profMultiplier[lvl] + d20Penalty;
+      const bonus = modifiers[SKILLS[s].ability] + pb * profMultiplier[lvl] + items.check + d20Penalty;
       const disadvantage = strDex(SKILLS[s].ability) || (s === 'stealth' && armor.stealthDisadvantage);
       return [s, { bonus, level: lvl, disadvantage }];
     }),
@@ -141,18 +148,21 @@ export function deriveStats(c: CharacterSheet): DerivedStats {
   return {
     level,
     proficiencyBonus: pb,
+    abilities,
     modifiers,
+    checkBonus: items.check,
     saves,
     skills,
     checkDisadvantage,
     armorClass: c.acMode === 'auto' ? armor.armorClass : c.armorClass,
     armor,
-    initiative: modifiers.dex + c.initiativeBonus + d20Penalty,
+    initiative: modifiers.dex + c.initiativeBonus + items.check + d20Penalty,
     passivePerception: passive('perception'),
     passiveInsight: passive('insight'),
     passiveInvestigation: passive('investigation'),
-    spellSaveDc: castAbility ? 8 + pb + modifiers[castAbility] : undefined,
-    spellAttack: castAbility ? pb + modifiers[castAbility] + d20Penalty : undefined,
+    spellSaveDc: castAbility ? 8 + pb + modifiers[castAbility] + items.spellDc : undefined,
+    spellAttack: castAbility ? pb + modifiers[castAbility] + items.spellAttack + d20Penalty : undefined,
+    spellcastingModifier: castAbility ? modifiers[castAbility] : undefined,
     d20Penalty,
     speed: old
       ? c.exhaustion >= 5
@@ -162,27 +172,32 @@ export function deriveStats(c: CharacterSheet): DerivedStats {
           : Math.max(0, c.speed - armor.speedPenalty)
       : Math.max(0, c.speed - armor.speedPenalty - 5 * c.exhaustion),
     exhaustionEffects: exhaustionEffects(c),
-    carryingCapacity: c.abilities.str * 15 * (c.size === 'Large' ? 2 : c.size === 'Tiny' ? 0.5 : 1),
+    carryingCapacity: abilities.str * 15 * (c.size === 'Large' ? 2 : c.size === 'Tiny' ? 0.5 : 1),
     attacks: c.attacks.map((atk) => {
       const mod = modifiers[atk.ability];
       const item = atk.itemId ? c.inventory.find((x) => x.id === atk.itemId) : undefined;
       const weapon = item && itemGear(item, c.edition).weapon;
-      const withMod = (dice: string) => (dice ? `${dice}${mod + atk.bonus ? formatModifier(mod + atk.bonus) : ''}` : '');
+      // +N da própria arma (sintonizada, se pedir) e itens como os Braceletes de Arquearia.
+      const own = atk.itemBonus && item && weapon?.bonus && (!itemMagic(item).attunement || item.attuned) ? weapon.bonus : 0;
+      const hit = atk.bonus + own + (weapon ? items.weaponAttack + (weapon.ranged ? items.rangedAttack : 0) : 0);
+      const dmg = atk.bonus + own + (weapon ? items.weaponDamage + (weapon.ranged ? items.rangedDamage : 0) : 0);
+      const withMod = (dice: string) => (dice ? `${dice}${mod + dmg ? formatModifier(mod + dmg) : ''}` : '');
       const damage = withMod(atk.damage);
       const disadvantage: string[] = [];
       if (strDex(atk.ability)) disadvantage.push('armadura sem treinamento');
       // Propriedade Pesada: 5.5 pede FOR 13 (corpo a corpo) ou DES 13 (distância); 2014, criaturas Pequenas.
       if (weapon?.properties.includes('Pesada')) {
-        if (old ? c.size === 'Small' || c.size === 'Tiny' : c.abilities[weapon.ranged ? 'dex' : 'str'] < 13)
+        if (old ? c.size === 'Small' || c.size === 'Tiny' : abilities[weapon.ranged ? 'dex' : 'str'] < 13)
           disadvantage.push('arma Pesada');
       }
       return {
         id: atk.id,
-        toHit: mod + (atk.proficient ? pb : 0) + atk.bonus + d20Penalty,
+        toHit: mod + (atk.proficient ? pb : 0) + hit + d20Penalty,
         damage,
         crit: critFormula(damage),
         versatile: weapon?.versatile ? withMod(weapon.versatile) : '',
         equipped: item ? item.equipped : true,
+        itemBonus: hit - atk.bonus,
         disadvantage,
       };
     }),

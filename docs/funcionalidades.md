@@ -67,6 +67,10 @@ Um assistente passo a passo seguindo o Livro do Jogador:
 - Penalidades de **treinamento em armaduras** e de armadura pesada (desvantagem,
   Furtividade, deslocamento).
 - Armas equipadas viram ataques com botão de dano, **crítico** e **Versátil**.
+- **Itens mágicos que dão bônus** contam na ficha quando equipados (e sintonizados, se
+  pedirem): armas +N no acerto e no dano, armaduras e escudos +N na CA, Anel e Manto de
+  Proteção, Braceletes de Defesa e de Arquearia, Pedra da Boa Sorte, Pedras Ioun, Amuleto
+  da Saúde, Cinturões da Força de Gigante, focos como a Varinha do Mago de Guerra etc.
 - **Magias** com acerto, CD, dano ou cura (dados ou valor fixo, como Cura Completa e
   Armadura de Agathys), inclusive truques que escalam por nível e magias em círculo maior.
 - **Vantagem e desvantagem** nas rolagens, escolhidas pelo jogador ou impostas pela regra.
@@ -86,6 +90,7 @@ Um assistente passo a passo seguindo o Livro do Jogador:
 - Compra de itens do catálogo com as moedas da ficha; o troco volta para a bolsa e a
   compra pode ser desfeita.
 - **Itens customizados**: presentes, tesouros ou itens da mesa, com ou sem pagar.
+- Armas, armaduras e escudos **+1, +2 e +3** no catálogo, um para cada item base.
 - **Itens mágicos** só o mestre entrega ou vende, com preço sugerido pela raridade (Livro do
   Mestre 2024) ou de graça; o jogador vê o item e o aviso para pedir ao mestre.
 

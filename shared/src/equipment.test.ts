@@ -4,8 +4,11 @@ import {
   addDice,
   armorEffects,
   critFormula,
+  effectiveAbilities,
   equipItem,
   lookupArmor,
+  setItemProps,
+  withDerivedAc,
   lookupWeapon,
   spellCombat,
   spellDamage,
@@ -13,7 +16,8 @@ import {
   weaponProficient,
 } from './equipment';
 import { deriveStats } from './rules';
-import { buildSpellCatalog } from './catalog5etools';
+import { buildItemCatalog, buildSpellCatalog } from './catalog5etools';
+import { itemGearFields } from './catalogSheet';
 
 const item = (name: string, p: Partial<InventoryItem> = {}): InventoryItem => ({
   id: name,
@@ -288,5 +292,175 @@ describe('magias de ataque', () => {
     });
     expect(fireBolt).toMatchObject({ attack: 'ranged', damage: '1d10', damageType: 'Fogo' });
     expect(fireball).toMatchObject({ save: 'dex', damage: '8d6', damageType: 'Fogo', upcast: '1d6' });
+  });
+});
+
+describe('itens que dão bônus', () => {
+  const worn = (name: string, p: Partial<InventoryItem> = {}) => item(name, { equipped: true, attuned: true, ...p });
+
+  it('Anel de Proteção: +1 CA e salvaguardas, só equipado e sintonizado', () => {
+    const base = deriveStats(hero({ inventory: [item('Chain Mail', { equipped: true })] }));
+    const ring = deriveStats(hero({ inventory: [item('Chain Mail', { equipped: true }), worn('Anel de Proteção')] }));
+    expect(ring.armorClass).toBe(base.armorClass + 1);
+    expect(ring.saves.wis.bonus).toBe(base.saves.wis.bonus + 1);
+    expect(ring.skills.perception.bonus).toBe(base.skills.perception.bonus);
+    const unattuned = hero({ inventory: [worn('Ring of Protection', { attuned: false })] });
+    expect(armorEffects(unattuned)).toMatchObject({ itemAc: 0 });
+    expect(armorEffects(unattuned).items.unattuned.map((x) => x.name)).toEqual(['Ring of Protection']);
+    // Guardado no inventário não conta; dois anéis iguais não acumulam.
+    expect(armorEffects(hero({ inventory: [item('Ring of Protection', { attuned: true })] })).itemAc).toBe(0);
+    expect(armorEffects(hero({ inventory: [worn('Ring of Protection'), { ...worn('Ring of Protection'), id: 'r2' }] })).itemAc).toBe(1);
+  });
+
+  it('Braceletes de Defesa só sem armadura nem escudo; Manto soma com eles', () => {
+    expect(armorEffects(hero({ inventory: [worn('Bracers of Defense')] })).armorClass).toBe(14);
+    expect(armorEffects(hero({ inventory: [worn('Bracers of Defense'), item('Shield', { equipped: true })] })).armorClass).toBe(14);
+    expect(armorEffects(hero({ inventory: [worn('Bracers of Defense'), worn('Manto de Proteção')] })).armorClass).toBe(15);
+  });
+
+  it('atributos: Amuleto da Saúde fixa CON 19, Pedra Ioun soma até 20', () => {
+    const s = hero({ inventory: [worn('Amulet of Health'), worn('Ioun Stone, Strength')] });
+    expect(effectiveAbilities(s)).toMatchObject({ con: 19, str: 18 });
+    const d = deriveStats(s);
+    expect(d.modifiers.con).toBe(4);
+    expect(d.saves.con.bonus).toBe(6); // guerreiro: proficiente em CON
+    expect(effectiveAbilities(hero({ abilities: { ...hero().abilities, str: 19 }, inventory: [worn('Ioun Stone, Strength')] })).str).toBe(20);
+    // Manoplas não fazem nada com FOR maior.
+    expect(effectiveAbilities(hero({ abilities: { ...hero().abilities, str: 20 }, inventory: [worn('Gauntlets of Ogre Power')] })).str).toBe(20);
+  });
+
+  it('Pedra da Boa Sorte soma em testes, perícias, iniciativa e salvaguardas', () => {
+    const base = deriveStats(hero());
+    const d = deriveStats(hero({ inventory: [worn('Pedra da Boa Sorte')] }));
+    expect(d.checkBonus).toBe(1);
+    expect(d.skills.athletics.bonus).toBe(base.skills.athletics.bonus + 1);
+    expect(d.initiative).toBe(base.initiative + 1);
+    expect(d.saves.dex.bonus).toBe(base.saves.dex.bonus + 1);
+    expect(d.passivePerception).toBe(base.passivePerception + 1);
+  });
+
+  it('focos +N somam no ataque de magia (e na CD, se o item diz)', () => {
+    const wizard = (inv: InventoryItem[]) =>
+      deriveStats({ ...hero({ inventory: inv }), classes: [{ classId: 'wizard', subclass: '', level: 1 }] });
+    const base = wizard([]);
+    const wand = wizard([worn('+2 Wand of the War Mage')]);
+    expect(wand.spellAttack).toBe(base.spellAttack! + 2);
+    expect(wand.spellSaveDc).toBe(base.spellSaveDc);
+    expect(wand.spellcastingModifier).toBe(base.spellcastingModifier);
+    const rod = wizard([worn('Rod of the Pact Keeper +1')]);
+    expect(rod.spellSaveDc).toBe(base.spellSaveDc! + 1);
+  });
+
+  it('arma +N: o bônus vem do item e acompanha o nome', () => {
+    let s = hero({ weaponProficiencies: 'Armas simples e marciais', inventory: [item('Espada Longa +1')] });
+    s = equipItem(s, 'Espada Longa +1', true);
+    expect(s.attacks[0]).toMatchObject({ bonus: 0, itemBonus: true });
+    let atk = deriveStats(s).attacks[0];
+    expect(atk.toHit).toBe(3 + 2 + 1);
+    expect(atk.damage).toBe('1d8+4');
+    expect(atk.itemBonus).toBe(1);
+    s = { ...s, inventory: s.inventory.map((x) => ({ ...x, name: 'Espada Longa +2' })) };
+    atk = deriveStats(s).attacks[0];
+    expect(atk.toHit).toBe(7);
+    expect(atk.damage).toBe('1d8+5');
+  });
+
+  it('Braceletes de Arquearia: +2 no dano só das armas à distância', () => {
+    let s = hero({ inventory: [item('Longbow'), item('Longsword'), worn('Bracers of Archery')] });
+    s = equipItem(equipItem(s, 'Longbow', true), 'Longsword', true);
+    const [bow, sword] = deriveStats(s).attacks;
+    expect(bow.damage).toBe('1d8+4');
+    expect(sword.damage).toBe('1d8+3');
+  });
+
+  it('ataques antigos com o +N dentro do bônus passam a ler do item sem mudar o acerto', () => {
+    const s = hero({
+      inventory: [item('w', { name: 'Longsword +1', equipped: true })],
+      attacks: [{ id: 'a', itemId: 'w', name: 'Longsword +1', ability: 'str', proficient: true, bonus: 1, damage: '1d8', damageType: '', mastery: '', notes: '' }],
+    });
+    const before = deriveStats(s).attacks[0].toHit;
+    const after = withDerivedAc(s);
+    expect(after.attacks[0]).toMatchObject({ bonus: 0, itemBonus: true });
+    expect(deriveStats(after).attacks[0].toHit).toBe(before);
+  });
+
+  it('armadura que pede sintonização só dá o +N sintonizada', () => {
+    const scale = (attuned: boolean) =>
+      armorEffects(hero({ inventory: [item('Dragon Scale', { equipped: true, attuned, attunement: true, armor: { kind: 'medium', ac: 14, bonus: 1 } })] })).armorClass;
+    expect(scale(true)).toBe(17);
+    expect(scale(false)).toBe(16);
+  });
+});
+
+describe('itens mágicos do catálogo', () => {
+  const catalog = buildItemCatalog({
+    items: {
+      item: [
+        { name: 'Ring of Protection', source: 'XDMG', type: 'RG|XDMG', rarity: 'rare', reqAttune: true, bonusAc: '+1', bonusSavingThrow: '+1' },
+        { name: 'Amulet of Health', source: 'XDMG', wondrous: true, rarity: 'rare', reqAttune: true, ability: { static: { con: 19 } } },
+        { name: 'Manual of Bodily Health', source: 'XDMG', wondrous: true, rarity: 'very rare', ability: { con: 2 } },
+      ],
+    },
+    itemsBase: {
+      baseitem: [
+        { name: 'Longsword', source: 'XPHB', type: 'M|XPHB', weapon: true, weaponCategory: 'martial', dmg1: '1d8', dmgType: 'S', dmg2: '1d10', property: ['V|XPHB'], value: 1500, weight: 3 },
+        { name: 'Chain Mail', source: 'XPHB', type: 'HA|XPHB', armor: true, ac: 16, strength: '13', stealth: true, value: 7500, weight: 55 },
+        { name: 'Net', source: 'XPHB', type: 'R|XPHB', weapon: true, weaponCategory: 'martial' },
+      ],
+    },
+    magicVariants: {
+      magicvariant: [
+        { name: '+2 Weapon', requires: [{ weapon: true }], inherits: { namePrefix: '+2 ', source: 'XDMG', rarity: 'rare', bonusWeapon: '+2', entries: ['You have a {=bonusWeapon} bonus to attack and damage rolls.'] } },
+        { name: '+1 Armor', requires: [{ type: 'HA|XPHB' }], inherits: { namePrefix: '+1 ', source: 'XDMG', rarity: 'rare', bonusAc: '+1', entries: ['You have a {=bonusAc} bonus to AC.'] } },
+        { name: 'Flame Tongue', requires: [{ weapon: true }], inherits: { namePrefix: '', nameSuffix: ' of Flame', source: 'XDMG', rarity: 'rare' } },
+      ],
+    },
+    books: {},
+    adventures: {},
+  });
+  const byName = (n: string) => catalog.find((x) => x.name === n)!;
+
+  it('lê os bônus do 5etools (manuais ficam de fora, porque mudam o atributo de vez)', () => {
+    expect(byName('Ring of Protection')).toMatchObject({ bonuses: { ac: 1, save: 1 }, attunement: true });
+    expect(byName('Amulet of Health').bonuses).toEqual({ abilitySet: { con: 19 } });
+    expect(byName('Manual of Bodily Health').bonuses).toBeUndefined();
+    expect(itemGearFields(byName('Ring of Protection'))).toEqual({ bonuses: { ac: 1, save: 1 }, attunement: true });
+  });
+
+  it('cria armas e armaduras +N a partir dos itens base, com preço pela raridade', () => {
+    const sword = byName('+2 Longsword');
+    expect(sword).toMatchObject({ value: 0, rarity: 'raro', weapon: { damage: '1d8', bonus: 2 } });
+    expect(sword.text).toContain('+2 bonus');
+    expect(byName('+1 Chain Mail')).toMatchObject({ armor: { kind: 'heavy', ac: 16, bonus: 1 } });
+    expect(catalog.find((x) => x.name === '+2 Net')).toBeUndefined();
+    expect(catalog.find((x) => /Flame/.test(x.name))).toBeUndefined();
+  });
+});
+
+describe('itens customizados', () => {
+  it('dano, CA e bônus editados valem na ficha e levam o dano novo ao ataque', () => {
+    let s = hero({ weaponProficiencies: 'Armas simples e marciais', inventory: [item('x', { name: 'Lâmina do Vovô' })] });
+    s = setItemProps(s, 'x', {
+      weapon: { damage: '1d10', damageType: 'Cortante', ranged: false, finesse: false, category: 'martial', mastery: '', properties: [], bonus: 1 },
+      bonuses: { save: 1 },
+    });
+    expect(s.attacks).toHaveLength(0); // guardada: ainda sem ataque
+    s = equipItem(s, 'x', true);
+    let atk = deriveStats(s).attacks[0];
+    expect(atk).toMatchObject({ toHit: 3 + 2 + 1, damage: '1d10+4' });
+    expect(deriveStats(s).saves.wis.bonus).toBe(deriveStats(hero()).saves.wis.bonus + 1);
+    s = setItemProps(s, 'x', { ...s.inventory[0], weapon: { ...s.inventory[0].weapon!, damage: '2d6', ranged: true } });
+    expect(s.attacks[0]).toMatchObject({ damage: '2d6', ability: 'dex' });
+    atk = deriveStats(s).attacks[0];
+    expect(atk.damage).toBe('2d6+3');
+  });
+
+  it('armadura customizada vestida muda a CA', () => {
+    let s = hero({ inventory: [item('x', { name: 'Couraça de Osso', equipped: true })] });
+    s = setItemProps(s, 'x', { armor: { kind: 'medium', ac: 15, bonus: 1 }, bonuses: { save: 1 }, attunement: true });
+    expect(s.acMode).toBe('auto');
+    expect(armorEffects(s).armorClass).toBe(15 + 2); // sem sintonização: só a CA base
+    s = { ...s, inventory: s.inventory.map((x) => ({ ...x, attuned: true })) };
+    expect(armorEffects(s).armorClass).toBe(15 + 2 + 1);
   });
 });

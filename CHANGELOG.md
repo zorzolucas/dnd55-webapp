@@ -10,6 +10,32 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ## [Não lançado]
 
+### Adicionado
+
+- Ficha: **itens mágicos que dão bônus entram nas contas** quando estão equipados (e
+  sintonizados, se o item pedir). Armas +1/+2/+3 somam no acerto e no dano; armaduras e
+  escudos +N, na CA; Anel e Manto de Proteção dão +1 na CA e nas salvaguardas; Braceletes
+  de Defesa, +2 na CA sem armadura nem escudo; Braceletes de Arquearia, +2 no dano à
+  distância; Pedra da Boa Sorte, +1 em testes, perícias, iniciativa e salvaguardas; Pedras
+  Ioun e o Cinturão do Povo Anão somam no atributo (até 20); Amuleto da Saúde, Manoplas de
+  Força do Ogro, Tiara do Intelecto e os Cinturões da Força de Gigante fixam o valor; a
+  Pedra Ioun da Maestria aumenta o bônus de proficiência; focos como a Varinha do Mago de
+  Guerra, o Bastão do Guardião do Pacto e o Amuleto do Devoto somam no ataque e na CD de
+  magia. Vale nas duas edições, para itens do catálogo e para os digitados pelo nome (em
+  português ou inglês). O inventário mostra o que cada item dá e avisa quando falta
+  sintonizar; o card de Combate lista os bônus em uso, o atributo mostra o valor com os
+  itens e o ataque mostra a parte que vem de itens. Se você tinha posto o Anel de Proteção
+  em "Outros bônus de CA", zere esse campo para não contar duas vezes.
+- Mercado: armas, armaduras e escudos **+1, +2 e +3** de cada item base (Espada Longa +1,
+  Cota de Malha +2...), com preço pela raridade.
+- Inventário: em cada item, **"dano, CA e bônus"** abre as propriedades para editar: tipo
+  (arma, armadura leve/média/pesada ou escudo), dano, tipo de dano, Versátil, bônus mágico
+  +N, CA base, FOR mínima, os bônus enquanto equipado (CA, salvaguardas, testes, ataque e
+  CD de magia, ataque e dano de armas, bônus de proficiência, atributos que somam ou fixam
+  o valor) e se requer sintonização. Vale para itens customizados e para ajustar os do
+  catálogo; o ataque ligado à arma acompanha o dano novo. O item customizado do mercado
+  também pode nascer com essas propriedades.
+
 ### Alterado
 
 - Idioma: em português, **tudo que tem nome sai traduzido**, mesmo sem tradução oficial:

@@ -101,8 +101,14 @@ const spellCatalog = memo<CatalogSpell[]>(async () => {
 });
 
 const itemCatalog = memo<CatalogItem[]>(async () => {
-  const [items, itemsBase, m] = await Promise.all([readJson('items.json'), readJson('items-base.json'), meta()]);
-  return buildItemCatalog({ items, itemsBase, ...m });
+  const [items, itemsBase, magicVariants, m] = await Promise.all([
+    readJson('items.json'),
+    readJson('items-base.json'),
+    // Armas e armaduras +1, +2, +3; pastas baixadas antes não têm o arquivo.
+    readJson('magicvariants.json').catch(() => null),
+    meta(),
+  ]);
+  return buildItemCatalog({ items, itemsBase, magicVariants, ...m });
 });
 
 // Todos os monstros (~4.500, ~12 MB de bestiários), com _copy resolvido entre livros.

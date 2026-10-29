@@ -13,8 +13,10 @@ import {
   type CatalogItem,
   type CharacterDto,
   type CharacterSheet,
+  type ItemProps,
 } from '@dnd55/shared';
 import { CatalogList, RulesText } from '../components/CatalogList';
+import { ItemPropsEditor } from '../components/ItemPropsEditor';
 import { SectionHead } from '../components/ui';
 import { ApiError, api } from '../lib/api';
 import { useCharacterCatalog, useItemCatalog } from '../lib/catalog';
@@ -53,6 +55,7 @@ export function MarketPage() {
   const [magicPrice, setMagicPrice] = useState('');
 
   const [custom, setCustom] = useState({ name: '', quantity: 1, price: '', weight: 0, notes: '' });
+  const [customProps, setCustomProps] = useState<ItemProps>({});
 
   const { data: items, error: itemsError } = useItemCatalog(true);
   const { data: cat } = useCharacterCatalog();
@@ -139,7 +142,7 @@ export function MarketPage() {
     commit(
       addToInventory(
         sheet,
-        { name, quantity: custom.quantity, weight: custom.weight, notes: custom.notes.trim() },
+        { name, quantity: custom.quantity, weight: custom.weight, notes: custom.notes.trim(), gear: customProps },
         price,
       ),
       price
@@ -147,6 +150,7 @@ export function MarketPage() {
         : t('{item} adicionado ao inventário.', { item: name }),
     );
     setCustom({ name: '', quantity: 1, price: '', weight: 0, notes: '' });
+    setCustomProps({});
   }
 
   return (
@@ -308,6 +312,10 @@ export function MarketPage() {
                 onChange={(e) => setCustom({ ...custom, notes: e.target.value })}
               />
             </label>
+            <details>
+              <summary>{t('Dano, CA e bônus (opcional)')}</summary>
+              <ItemPropsEditor value={customProps} onChange={setCustomProps} readOnly={readOnly} />
+            </details>
             <div className="row">
               {toCp(custom.price) > 0 && (
                 <button

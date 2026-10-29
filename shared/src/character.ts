@@ -32,6 +32,8 @@ export const attackSchema = z.object({
   ability: z.enum(ABILITIES),
   proficient: z.boolean().default(true),
   bonus: z.number().int().default(0), // bônus mágico, etc.
+  // true: o +N da arma vem do item ligado (não está em bonus) e só conta com ela equipada.
+  itemBonus: z.boolean().optional(),
   damage: z.string().max(40).default(''), // ex.: "1d8"
   damageType: z.string().max(30).default(''),
   mastery: z.string().max(30).default(''), // Weapon Mastery 2024 (Cleave, Vex...)
@@ -63,6 +65,26 @@ export const itemWeaponSchema = z.object({
 });
 export type ItemWeapon = z.infer<typeof itemWeaponSchema>;
 
+// Bônus que um item dá enquanto equipado (e sintonizado, se pedir): Anel de Proteção,
+// Pedra da Boa Sorte, Amuleto da Saúde, Varinha do Mago de Guerra... Vêm do catálogo do
+// 5etools; itens digitados usam a tabela de equipment.ts pelo nome.
+const smallBonus = z.number().int().min(-5).max(10).optional();
+export const itemBonusesSchema = z.object({
+  ac: smallBonus,
+  save: smallBonus, // todas as salvaguardas
+  check: smallBonus, // testes de atributo (perícias e iniciativa também)
+  proficiency: smallBonus,
+  spellAttack: smallBonus,
+  spellDc: smallBonus,
+  weaponAttack: smallBonus, // ataques com arma
+  weaponDamage: smallBonus,
+  rangedOnly: z.boolean().optional(), // ataque e dano só com armas à distância (Braceletes de Arquearia)
+  unarmored: z.boolean().optional(), // CA só sem armadura nem escudo (Braceletes de Defesa)
+  abilitySet: z.partialRecord(z.enum(ABILITIES), z.number().int().min(1).max(30)).optional(), // "sua CON é 19"
+  abilityAdd: z.partialRecord(z.enum(ABILITIES), z.number().int().min(-5).max(10)).optional(), // +2, até 20
+});
+export type ItemBonuses = z.infer<typeof itemBonusesSchema>;
+
 export const itemSchema = z.object({
   id: z.string(),
   name: z.string().max(80),
@@ -73,6 +95,8 @@ export const itemSchema = z.object({
   notes: z.string().max(500).default(''),
   armor: itemArmorSchema.optional(),
   weapon: itemWeaponSchema.optional(),
+  bonuses: itemBonusesSchema.optional(),
+  attunement: z.boolean().optional(), // requer sintonização (sem isso, os bônus não contam)
 });
 export type InventoryItem = z.infer<typeof itemSchema>;
 
