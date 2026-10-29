@@ -43,6 +43,7 @@ export function defaultWizardState() {
     customBg: { on: false, name: '', description: '', base: '', featureName: '', featureText: '' },
     masteries: [] as string[],
     spellSel: {} as Record<string, string[]>, // por classe
+    spellOpt: {} as Record<string, string>, // opção de magias da subclasse, por classe (Gênio: Dao...)
     multi: [] as { cls: string; sub: string; level: number }[],
     allSpells: false,
     equipSel: {} as Record<string, string>,

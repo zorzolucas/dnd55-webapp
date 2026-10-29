@@ -13,6 +13,7 @@ interface Props {
   spells: CatalogSpell[]; // já filtradas pela edição e pelo que a ficha libera
   classIds: string[]; // classes da ficha: as magias delas vêm primeiro
   known: string[]; // nomes das magias que a ficha já tem
+  noteOf?: (spell: CatalogSpell) => string; // ex.: "escolha fora da lista"
   markLegacy?: boolean; // ficha 5.5: marca as magias pré-5.5
   emptyHint?: string; // mostrado quando nada combina
   disabled?: boolean;
@@ -26,7 +27,7 @@ const norm = (s: string) =>
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '');
 
-export function SpellNameInput({ value, onChange, onPick, spells, classIds, known, markLegacy, emptyHint, disabled, autoFocus }: Props) {
+export function SpellNameInput({ value, onChange, onPick, spells, classIds, known, noteOf, markLegacy, emptyHint, disabled, autoFocus }: Props) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const locale = getLocale();
@@ -115,6 +116,7 @@ export function SpellNameInput({ value, onChange, onPick, spells, classIds, know
                   term(s.school),
                   spellMeta(s.castingTime),
                   s.source + (markLegacy && s.legacy ? t(' · pré-5.5') : ''),
+                  noteOf?.(s),
                   known.includes(s.name) && t('já está na ficha'),
                 ]
                   .filter(Boolean)

@@ -19,6 +19,8 @@ export const classEntrySchema = z.object({
   classId: z.enum(CLASS_IDS as [string, ...string[]]),
   subclass: z.string().max(80).default(''),
   level: z.number().int().min(1).max(20),
+  // Opção de magias da subclasse (Afinidade da Alma Divina, tipo de Gênio, terreno).
+  spellOption: z.string().max(80).optional(),
 });
 export type ClassEntry = z.infer<typeof classEntrySchema>;
 
