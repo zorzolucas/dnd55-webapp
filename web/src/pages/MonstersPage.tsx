@@ -18,14 +18,25 @@ import { api } from '../lib/api';
 import { useEdition } from '../lib/edition';
 import { getLocale, t, term, terms, tk } from '../lib/i18n';
 
-export function MonsterList({ items, campaigns = [] }: { items: MonsterSummary[]; campaigns?: CampaignDto[] }) {
+// Com `selected`, os cartões viram caixas de seleção (lista para imprimir).
+export function MonsterList({
+  items,
+  campaigns = [],
+  selected,
+  onToggle,
+}: {
+  items: MonsterSummary[];
+  campaigns?: CampaignDto[];
+  selected?: string[];
+  onToggle?: (id: string) => void;
+}) {
   if (!items.length) return <div className="empty-state">{t('Nenhum monstro ainda.')}</div>;
   const campaignName = (id: string | null) => campaigns.find((c) => c.id === id)?.name;
   return (
     <ul className="char-grid">
-      {items.map((m) => (
-        <li key={m.id}>
-          <Link to={`/monstros/${m.id}`} className="char-card">
+      {items.map((m) => {
+        const content = (
+          <>
             <Avatar name={term(m.name, 'monster')} />
             <span className="grow">
               <strong>{term(m.name, 'monster')}</strong>
@@ -43,9 +54,23 @@ export function MonsterList({ items, campaigns = [] }: { items: MonsterSummary[]
                 {m.access === 'edit' && <span className="tag">{m.ownerName}</span>}
               </span>
             </span>
-          </Link>
-        </li>
-      ))}
+          </>
+        );
+        return (
+          <li key={m.id}>
+            {selected ? (
+              <label className={`char-card selectable ${selected.includes(m.id) ? 'on' : ''}`}>
+                <input type="checkbox" checked={selected.includes(m.id)} onChange={() => onToggle?.(m.id)} />
+                {content}
+              </label>
+            ) : (
+              <Link to={`/monstros/${m.id}`} className="char-card">
+                {content}
+              </Link>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -108,6 +133,16 @@ function loadFilters(): Filters {
   }
 }
 
+// Monstros escolhidos para a sessão (fichas de impressão), por edição. Ficam salvos no navegador.
+const PRINT_KEY = 'dnd55.printSelection';
+function loadSelection(): Record<string, string[]> {
+  try {
+    return JSON.parse(localStorage.getItem(PRINT_KEY) ?? '') ?? {};
+  } catch {
+    return {};
+  }
+}
+
 const toggled = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
 export function MonstersPage() {
@@ -123,6 +158,11 @@ export function MonstersPage() {
   // Campanha salva no filtro pode ser da outra edição: aí vale "todas".
   const campaign = f.campaign === 'none' || campaigns.some((c) => c.id === f.campaign) ? f.campaign : '';
   const [showFilters, setShowFilters] = useState(false);
+  const [selecting, setSelecting] = useState(false);
+  const [selection, setSelection] = useState(loadSelection);
+  // Só os que ainda existem no bestiário desta edição.
+  const picked = (selection[edition] ?? []).filter((id) => !monsters || monsters.some((m) => m.id === id));
+  const setPicked = (ids: string[]) => setSelection((prev) => ({ ...prev, [edition]: ids }));
 
   useEffect(() => {
     api<MonsterSummary[]>('GET', '/monsters').then(setMonsters);
@@ -136,6 +176,14 @@ export function MonstersPage() {
       // sem armazenamento local: os filtros só não ficam salvos
     }
   }, [f]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(PRINT_KEY, JSON.stringify(selection));
+    } catch {
+      // sem armazenamento local: a seleção só não fica salva
+    }
+  }, [selection]);
 
   const shown = useMemo(() => {
     const q = norm(f.query.trim());
@@ -199,6 +247,10 @@ export function MonstersPage() {
           <p className="muted">{t('Seus monstros e os das campanhas em que você é mestre. Jogadores não veem.')}</p>
         </div>
         <div className="row">
+          <button className={selecting ? 'primary' : ''} onClick={() => setSelecting(!selecting)}>
+            {t('Fichas para impressão')}
+            {picked.length ? ` (${picked.length})` : ''}
+          </button>
           <Link className="button" to="/encontros/gerar">
             {t('Gerar encontro')}
           </Link>
@@ -213,6 +265,46 @@ export function MonstersPage() {
           </button>
         </div>
       </div>
+      {selecting && (
+        <section className="card print-pick">
+          <div className="row wrap">
+            <p className="grow">
+              <strong>{t('Lista da sessão')}</strong>
+              <span className="muted small">
+                {' · '}
+                {t('Marque os monstros e gere um PDF com a ficha de referência rápida de todos eles.')}
+              </span>
+            </p>
+            <button onClick={() => setPicked([...new Set([...picked, ...shown.map((m) => m.id)])])}>
+              {t('Marcar os mostrados')}
+            </button>
+            <button onClick={() => setPicked([])} disabled={!picked.length}>
+              {t('Limpar seleção')}
+            </button>
+            {picked.length ? (
+              <Link className="button primary" to={`/monstros/imprimir?ids=${picked.join(',')}`}>
+                {t('Gerar PDF ({n})', { n: picked.length })}
+              </Link>
+            ) : (
+              <button className="primary" disabled>
+                {t('Gerar PDF ({n})', { n: 0 })}
+              </button>
+            )}
+          </div>
+          {picked.length > 0 && monsters && (
+            <div className="chips">
+              {picked.map((id) => {
+                const m = monsters.find((x) => x.id === id)!;
+                return (
+                  <button key={id} className="chip on" title={t('Tirar da lista')} onClick={() => setPicked(toggled(picked, id))}>
+                    {term(m.name, 'monster')} ×
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
       <section className="card">
         <div className="row wrap filters">
           <input
@@ -341,7 +433,12 @@ export function MonstersPage() {
         ) : monsters.length && !shown.length ? (
           <div className="empty-state">{t('Nenhum monstro com esses filtros.')}</div>
         ) : (
-          <MonsterList items={shown} campaigns={campaigns} />
+          <MonsterList
+            items={shown}
+            campaigns={campaigns}
+            selected={selecting ? picked : undefined}
+            onToggle={(id) => setPicked(toggled(picked, id))}
+          />
         )}
         {monsters && monsters.length > 0 && (
           <p className="muted small">

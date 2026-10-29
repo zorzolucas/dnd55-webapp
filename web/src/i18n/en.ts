@@ -952,6 +952,27 @@ export const EN: Record<string, string> = {
   Origem: 'Origin',
   'limpar filtros': 'clear filters',
   '{shown} de {total} monstros': '{shown} of {total} monsters',
+  // Fichas de referência rápida (impressão)
+  'Referência rápida': 'Quick reference',
+  '{n} monstros': '{n} monsters',
+  'Nenhum monstro selecionado.': 'No monsters selected.',
+  'Fichas compactas para levar à mesa. Use "Salvar como PDF" na janela de impressão para gerar o arquivo.':
+    'Compact stat cards to bring to the table. Choose "Save as PDF" in the print dialog to get the file.',
+  'Imprimir / salvar PDF': 'Print / save PDF',
+  'Colunas por página': 'Columns per page',
+  'Espaço para anotar PV e condições': 'Space to track HP and conditions',
+  'Incluir notas do mestre': 'Include DM notes',
+  'Fichas para impressão': 'Printable cards',
+  'Lista da sessão': 'Session list',
+  'Marque os monstros e gere um PDF com a ficha de referência rápida de todos eles.':
+    'Check the monsters and generate one PDF with a quick reference card for each.',
+  'Marcar os mostrados': 'Check all shown',
+  'Limpar seleção': 'Clear selection',
+  'Gerar PDF ({n})': 'Generate PDF ({n})',
+  'Tirar da lista': 'Remove from list',
+  Imprimir: 'Print',
+  'Imprimir monstros': 'Print monsters',
+  'Fichas de referência rápida dos monstros deste combate': 'Quick reference cards for the monsters in this combat',
   'Ficha de {ownerName}, compartilhada por link (só leitura).': '{ownerName}’s sheet, shared by link (read-only).',
 
   // ==== Constantes de shared mostradas com t() ====

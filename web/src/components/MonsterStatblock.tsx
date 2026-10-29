@@ -159,7 +159,7 @@ export function MonsterStatblock({ monster: m }: { monster: Monster }) {
 }
 
 // Texto do 5etools com a frase que a importação acrescenta em português.
-const legendaryIntro = (text: string) =>
+export const legendaryIntro = (text: string) =>
   text.replace(/Usos de ações lendárias: (\d+) \((\d+) no covil\)\./, (_, n: string, lair: string) =>
     t('Usos de ações lendárias: {n} ({lair} no covil).', { n, lair }),
   );

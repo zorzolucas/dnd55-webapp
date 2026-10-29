@@ -212,6 +212,15 @@ export function EncounterPage() {
           )}
         </div>
         <div className="combat-controls">
+          {gm && dto.combatants.some((c) => c.kind === 'monster' && c.refId) && (
+            <Link
+              className="button"
+              to={`/monstros/imprimir?ids=${[...new Set(dto.combatants.flatMap((c) => (c.kind === 'monster' && c.refId ? [c.refId] : [])))].join(',')}`}
+              title={t('Fichas de referência rápida dos monstros deste combate')}
+            >
+              {t('Imprimir monstros')}
+            </Link>
+          )}
           {dto.status === 'active' && <span className="round-badge">{t('Rodada {round}', { round: dto.round })}</span>}
           {dto.status !== 'active' && <span className="badge">{t(STATUS_LABEL[dto.status])}</span>}
           {gm && dto.status !== 'ended' && (
