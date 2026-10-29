@@ -67,8 +67,8 @@ Um assistente passo a passo seguindo o Livro do Jogador:
 - Penalidades de **treinamento em armaduras** e de armadura pesada (desvantagem,
   Furtividade, deslocamento).
 - Armas equipadas viram ataques com botão de dano, **crítico** e **Versátil**.
-- **Magias de ataque** com acerto, CD e dano, inclusive truques que escalam por nível e
-  magias em círculo maior.
+- **Magias** com acerto, CD, dano ou cura (dados ou valor fixo, como Cura Completa e
+  Armadura de Agathys), inclusive truques que escalam por nível e magias em círculo maior.
 - **Vantagem e desvantagem** nas rolagens, escolhidas pelo jogador ou impostas pela regra.
 - **Histórico de rolagens** numa janela no canto da tela, que abre e minimiza como uma
   conversa do antigo MSN. Cada rolagem mostra o tipo (ataque, dano, teste, salvaguarda,
@@ -77,7 +77,7 @@ Um assistente passo a passo seguindo o Livro do Jogador:
   campanha ou combate, a aba **Mesa** mostra as rolagens de todos da campanha (o mestre vê
   as dos jogadores; as dos monstros no combate ficam só para o mestre). Dá para desligar o
   compartilhamento na própria janela.
-- **Resumo rápido** no topo da ficha: armas e magias de ataque com acerto e dano
+- **Resumo rápido** no topo da ficha: armas e magias com acerto, dano e cura
   clicáveis, salvaguardas, perícias proficientes e CD de magia.
 - Atributos em cards e perícias num card próprio, em ordem alfabética, com as passivas.
 

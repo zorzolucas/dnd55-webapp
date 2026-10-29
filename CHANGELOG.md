@@ -70,6 +70,26 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
   o resto é escolhido de novo.
   ([#28](https://github.com/zorzolucas/dnd55-webapp/pull/28))
 
+### Alterado
+
+- Ficha: **layout revisado** no resumo rápido, no combate e na aba de ataques. O tipo de
+  dano e a maestria viram etiquetas separadas do dano, o crítico ganhou um botão próprio, as
+  colunas das tabelas ficam alinhadas e o dano aparece ao lado do campo. No celular, as
+  tabelas de armas e magias viram cartões com rótulos, sem rolagem lateral.
+  ([#32](https://github.com/zorzolucas/dnd55-webapp/pull/32))
+
+- Ficha: a seção "Magias de ataque" passa a se chamar **Magias** e inclui as magias que
+  curam ou dão PV temporários (Curar Ferimentos, Palavra Curativa, Auxílio, Vida Falsa) e as
+  de valor fixo (Cura Completa: 70, Defensor da Fé: 20, Armadura de Agathys: 5), com a
+  cura já somando o modificador de conjuração e subindo com o círculo.
+  ([#32](https://github.com/zorzolucas/dnd55-webapp/pull/32))
+
+### Corrigido
+
+- Ficha: os campos de **espaços de magia** (gastos / total) cortavam os números; agora
+  mostram os dígitos inteiros, sem as setinhas.
+  ([#32](https://github.com/zorzolucas/dnd55-webapp/pull/32))
+
 ## 2026-10-28
 
 ### Adicionado

@@ -52,8 +52,8 @@ Para testar o build localmente: `vercel build`; para rodar os dois serviços jun
   pesada, escudo, Defesa sem Armadura, estilo Defesa); sem treinamento, desvantagem em testes,
   salvaguardas e ataques de FOR/DES e sem conjuração (5.5: escudo sem treinamento só perde a CA;
   2014: dá desvantagem); desvantagem em Furtividade e −10 pés sem a FOR da armadura pesada.
-- Magias de ataque: truques e magias preparadas com ataque, CD de salvaguarda e dano (truques pelo
-  nível, círculos maiores somam dados).
+- Magias: truques e magias preparadas com ataque, CD de salvaguarda, dano ou cura, inclusive
+  valores fixos (truques pelo nível, círculos maiores somam dados).
 - Campanhas com código de convite; mestre edita as fichas da campanha, jogadores veem.
 - Link público só leitura, revogável.
 - Bestiário do mestre: monstros no formato do statblock 2024, com editor, prévia ao vivo

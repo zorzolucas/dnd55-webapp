@@ -23,6 +23,7 @@ import {
   itemGear,
   spellCombat,
   spellDamage,
+  spellHealing,
   countsForClass,
   sheetSpellLists,
   spellOnSheetLists,
@@ -36,6 +37,7 @@ import {
   type CatalogSpell,
   type CharacterSheet as Sheet,
   type ProficiencyLevel,
+  type SpellCombat,
   type TermKind,
 } from '@dnd55/shared';
 import { Avatar, DiceButton, RollButton, RollModeToggle, Tile } from './ui';
@@ -95,6 +97,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
   const armorReason = t('armadura sem treinamento');
   const stealthReason = t('armadura com desvantagem em Furtividade');
   const castable = d.spellSaveDc !== undefined;
+  const castingMod = castable ? d.spellSaveDc! - 8 - d.proficiencyBonus : undefined;
   const spellAttacks = [...sheet.spellcasting.spells]
     .filter((sp) => sp.level === 0 || sp.prepared)
     .map((sp) => ({ sp, combat: spellCombat(sp) }))
@@ -157,7 +160,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
           )}
           {have > limit && limit > 0 && <span className="muted small"> {t('acima do limite do nível')}</span>}
         </h4>
-        <table className="table">
+        <table className="table spell-list align-top stack-sm">
           <thead>
             <tr>
               {!cantrips && <th>{t('Círculo')}</th>}
@@ -182,11 +185,11 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                 return (
                   <tr key={sp.id}>
                     {!cantrips && (
-                      <td className="narrow">
+                      <td className="narrow" data-label={t('Círculo')}>
                         {num(sp.level, (n) => upd({ level: Math.max(1, Math.min(9, n)) }), { min: 1, max: 9 })}
                       </td>
                     )}
-                    <td>
+                    <td className="cell-name">
                       {sp.source || readOnly ? (
                         named(sp.name, (s) => upd({ name: s }), 'spell')
                       ) : (
@@ -226,7 +229,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                       )}
                     </td>
                     {!cantrips && (
-                      <td>
+                      <td data-label={t('Preparada')} className="cell-check">
                         <input
                           type="checkbox"
                           checked={sp.prepared}
@@ -235,8 +238,10 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                         />
                       </td>
                     )}
-                    <td>{named(sp.notes, (s) => upd({ notes: s }))}</td>
-                    <td>
+                    <td data-label={t('Notas')} className="cell-notes">
+                      {named(sp.notes, (s) => upd({ notes: s }))}
+                    </td>
+                    <td className="cell-remove">
                       {!readOnly && (
                         <button
                           className="link"
@@ -376,7 +381,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
               </button>
             </div>
             {quickAttacks.length === 0 && spellAttacks.length === 0 ? (
-              <p className="muted small">{t('Nenhuma arma equipada nem magia de ataque preparada.')}</p>
+              <p className="muted small">{t('Nenhuma arma equipada nem magia de dano ou cura preparada.')}</p>
             ) : (
               <ul className="quick-attacks">
                 {quickAttacks.map(({ atk, derived }) => {
@@ -395,10 +400,15 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                         {derived.damage ? (
                           <DamageButtons name={name} damage={derived.damage} crit={derived.crit} versatile={derived.versatile} />
                         ) : (
-                          '—'
+                          <span className="muted">—</span>
                         )}
-                        <span className="muted small">
-                          {[term(atk.damageType), sheet.edition !== '2014' && term(atk.mastery)].filter(Boolean).join(' · ')}
+                        <span className="quick-tags">
+                          {atk.damageType && <span className="tag">{term(atk.damageType)}</span>}
+                          {sheet.edition !== '2014' && atk.mastery && (
+                            <span className="tag" title={t('Maestria')}>
+                              {term(atk.mastery)}
+                            </span>
+                          )}
                         </span>
                       </span>
                     </li>
@@ -406,11 +416,12 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                 })}
                 {spellAttacks.map(({ sp, combat }) => {
                   const damage = spellDamage(sp, combat, d.level, sp.level);
+                  const heal = spellHealing(sp, combat, sp.level, castingMod);
                   const name = term(sp.name, 'spell') || t('Magia');
                   return (
                     <li key={sp.id} className="spell">
                       <span className="quick-name">
-                        {name} <span className="muted small">{sp.level === 0 ? t('Truque') : t('{n}º', { n: sp.level })}</span>
+                        {name} <span className="quick-level">{sp.level === 0 ? t('Truque') : t('{n}º', { n: sp.level })}</span>
                       </span>
                       {combat.attack && castable ? (
                         <RollButton
@@ -420,18 +431,15 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                           className="strong"
                           disadvantage={d.armor.noSpellcasting ? armorReason : undefined}
                         />
-                      ) : (
+                      ) : combat.save ? (
                         <span className="spell-save">
-                          {combat.save ? `${castable ? t('CD {dc}', { dc: d.spellSaveDc! }) : ''} ${t(ABILITY_ABBR[combat.save])}` : '—'}
+                          {castable && t('CD {dc}', { dc: d.spellSaveDc! })} {t(ABILITY_ABBR[combat.save])}
                         </span>
+                      ) : (
+                        <span className="spell-save" />
                       )}
                       <span className="quick-damage">
-                        {damage ? (
-                          <DamageButtons name={name} damage={damage} crit={combat.attack ? critFormula(damage) : ''} />
-                        ) : (
-                          '—'
-                        )}
-                        <span className="muted small">{term(combat.damageType)}</span>
+                        <SpellEffect name={name} combat={combat} damage={damage} heal={heal} />
                       </span>
                     </li>
                   );
@@ -823,7 +831,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
         <div className="sheet-grid">
           <section className="card span-all">
             <h3>{t('Armas e truques de dano')}</h3>
-            <table className="table">
+            <table className="table attacks-table align-top stack-sm">
               <thead>
                 <tr>
                   <th>{t('Nome')}</th>
@@ -845,7 +853,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                   const item = atk.itemId ? sheet.inventory.find((x) => x.id === atk.itemId) : undefined;
                   return (
                     <tr key={atk.id} className={derived.equipped ? '' : 'stowed'}>
-                      <td>
+                      <td className="cell-name">
                         {named(atk.name, (s) => upd({ name: s }), 'item')}
                         {item && !derived.equipped && (
                           <span className="muted small">
@@ -861,7 +869,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                           </span>
                         )}
                       </td>
-                      <td>
+                      <td data-label={t('Atributo')}>
                         <select
                           value={atk.ability}
                           disabled={readOnly}
@@ -874,7 +882,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                           ))}
                         </select>
                       </td>
-                      <td>
+                      <td data-label={t('Prof.')} className="cell-check">
                         <input
                           type="checkbox"
                           checked={atk.proficient}
@@ -882,8 +890,10 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                           onChange={(e) => upd({ proficient: e.target.checked })}
                         />
                       </td>
-                      <td className="narrow">{num(atk.bonus, (n) => upd({ bonus: n }))}</td>
-                      <td>
+                      <td className="narrow" data-label={t('Bônus')}>
+                        {num(atk.bonus, (n) => upd({ bonus: n }))}
+                      </td>
+                      <td data-label={t('Ataque')} className="cell-roll">
                         <RollButton
                           kind="attack"
                           label={t('Ataque: {name}', { name: term(atk.name, 'item') || t('arma') })}
@@ -892,20 +902,24 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                           disadvantage={derived.disadvantage.map((r) => t(r)).join(', ') || undefined}
                         />
                       </td>
-                      <td>
-                        {text(atk.damage, (s) => upd({ damage: s }), '1d8')}
-                        {derived.damage && (
-                          <DamageButtons
-                            name={term(atk.name, 'item') || t('arma')}
-                            damage={derived.damage}
-                            crit={derived.crit}
-                            versatile={derived.versatile}
-                          />
-                        )}
+                      <td data-label={t('Dano')} className="cell-damage">
+                        <div className="damage-cell">
+                          {text(atk.damage, (s) => upd({ damage: s }), '1d8')}
+                          {derived.damage && (
+                            <DamageButtons
+                              name={term(atk.name, 'item') || t('arma')}
+                              damage={derived.damage}
+                              crit={derived.crit}
+                              versatile={derived.versatile}
+                            />
+                          )}
+                        </div>
                       </td>
-                      <td>{named(atk.damageType, (s) => upd({ damageType: s }))}</td>
-                      {sheet.edition !== '2014' && <td>{named(atk.mastery, (s) => upd({ mastery: s }))}</td>}
-                      <td>
+                      <td data-label={t('Tipo')}>{named(atk.damageType, (s) => upd({ damageType: s }))}</td>
+                      {sheet.edition !== '2014' && (
+                        <td data-label={t('Maestria')}>{named(atk.mastery, (s) => upd({ mastery: s }))}</td>
+                      )}
+                      <td className="cell-remove">
                         {!readOnly && (
                           <button
                             className="link"
@@ -949,24 +963,24 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
 
           {spellAttacks.length > 0 && (
             <section className="card span-all">
-              <h3>{t('Magias de ataque')}</h3>
+              <h3>{t('Magias')}</h3>
               {d.armor.noSpellcasting && (
                 <p className="warn-line">{t('Vestindo armadura sem treinamento: não pode conjurar magias.')}</p>
               )}
-              <table className="table">
+              <table className="table spell-effects stack-sm">
                 <thead>
                   <tr>
                     <th>{t('Magia')}</th>
                     <th>{t('Círculo')}</th>
                     <th>{t('Acerto ou CD')}</th>
-                    <th>{t('Dano')}</th>
-                    <th>{t('Tipo')}</th>
+                    <th>{t('Dano ou cura')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {spellAttacks.map(({ sp, combat }) => {
                     const slot = Math.max(sp.level, castAt[sp.id] ?? sp.level);
                     const damage = spellDamage(sp, combat, d.level, slot);
+                    const heal = spellHealing(sp, combat, slot, castingMod);
                     const name = term(sp.name, 'spell') || t('Magia');
                     const levels = combat.upcast
                       ? Array.from({ length: 10 - sp.level }, (_, k) => sp.level + k).filter(
@@ -975,13 +989,13 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                       : [];
                     return (
                       <tr key={sp.id}>
-                        <td>
+                        <td className="cell-name">
                           <strong>{name}</strong>
                           {combat.beams && d.level >= 5 && (
                             <span className="muted small"> {t('{n} raios', { n: cantripTier(d.level) })}</span>
                           )}
                         </td>
-                        <td className="narrow">
+                        <td className="narrow" data-label={t('Círculo')}>
                           {sp.level === 0 ? (
                             t('Truque')
                           ) : levels.length > 1 ? (
@@ -996,7 +1010,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                             t('{n}º', { n: sp.level })
                           )}
                         </td>
-                        <td>
+                        <td data-label={t('Acerto ou CD')}>
                           {combat.attack && castable && (
                             <RollButton
                               kind="attack"
@@ -1011,23 +1025,18 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                               {castable && t('CD {dc}', { dc: d.spellSaveDc! })} {t(ABILITY_ABBR[combat.save])}
                             </span>
                           )}
-                          {!castable && !combat.save && '—'}
+                          {(!combat.attack || !castable) && !combat.save && <span className="muted">—</span>}
                         </td>
-                        <td>
-                          {damage ? (
-                            <DamageButtons name={name} damage={damage} crit={combat.attack ? critFormula(damage) : ''} />
-                          ) : (
-                            '—'
-                          )}
+                        <td data-label={t('Dano ou cura')} className="cell-effect">
+                          <SpellEffect name={name} combat={combat} damage={damage} heal={heal} />
                         </td>
-                        <td>{term(combat.damageType)}</td>
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
               <p className="muted small">
-                {t('Magias preparadas e truques com ataque, salvaguarda ou dano. Truques ficam mais fortes nos níveis 5, 11 e 17.')}
+                {t('Magias preparadas e truques com ataque, salvaguarda, dano ou cura. Truques ficam mais fortes nos níveis 5, 11 e 17.')}
               </p>
             </section>
           )}
@@ -1077,7 +1086,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
             </div>
             <div className="slots">
               {sheet.spellcasting.slots.map((slot, i) => (
-                <div key={i} className="slot">
+                <div key={i} className={`slot ${slot.max ? '' : 'empty'}`}>
                   <span className="muted small">{t('{n}º', { n: i + 1 })}</span>
                   {num(slot.used, (n) => updSlot(i, { used: Math.max(0, Math.min(slot.max, n)) }), { min: 0 })}
                   <span>/</span>
@@ -1410,6 +1419,47 @@ function DamageButtons({ name, damage, crit, versatile }: { name: string; damage
           crit
           title={t('Crítico: {formula}', { formula: crit })}
         />
+      )}
+    </span>
+  );
+}
+
+// Dano e cura de uma magia, cada valor com o seu tipo ao lado: dados viram botões; valor
+// fixo (Cura Completa: 70) só aparece.
+function SpellEffect({ name, combat, damage, heal }: { name: string; combat: SpellCombat; damage: string; heal: string }) {
+  if (!damage && !heal) return <span className="muted">—</span>;
+  const fixed = (v: string) => /^\d+$/.test(v);
+  const temp = !!combat.tempHp;
+  return (
+    <span className="spell-effect">
+      {damage && (
+        <span className="effect-part">
+          {fixed(damage) ? (
+            <span className="fixed-amount" title={t('Valor fixo')}>
+              {damage}
+            </span>
+          ) : (
+            <DamageButtons name={name} damage={damage} crit={combat.attack ? critFormula(damage) : ''} />
+          )}
+          {combat.damageType && <span className="tag">{term(combat.damageType)}</span>}
+        </span>
+      )}
+      {heal && (
+        <span className="effect-part">
+          {fixed(heal) ? (
+            <span className={`fixed-amount ${temp ? 'temp' : 'heal'}`} title={t('Valor fixo')}>
+              {heal}
+            </span>
+          ) : (
+            <DiceButton
+              label={temp ? t('PV temporários: {name}', { name }) : t('Cura: {name}', { name })}
+              formula={heal}
+              kind="hp"
+              className={temp ? 'temp' : 'heal'}
+            />
+          )}
+          <span className={`tag ${temp ? 'gold' : 'ok'}`}>{temp ? t('PV temporários') : t('Cura')}</span>
+        </span>
       )}
     </span>
   );
