@@ -56,6 +56,19 @@ describe('tabela de equipamento', () => {
     expect(weaponProficient(rogue, 'Greatsword', greatsword)).toBe(false);
     expect(weaponProficient({ weaponProficiencies: 'Adagas, dardos, fundas' }, 'Dagger', dagger)).toBe(true);
     expect(weaponProficient({ weaponProficiencies: 'Adagas, dardos, fundas' }, 'Mace', lookupWeapon('Mace')!)).toBe(false);
+    // Subclasses: Artilheiro (marciais à distância) e Lâmina Cantante 2024 (corpo a corpo sem Duas Mãos nem Pesada).
+    const longbow = lookupWeapon('Longbow')!;
+    const longsword = lookupWeapon('Longsword')!;
+    const artillerist = { weaponProficiencies: 'Armas simples, Armas marciais à distância' };
+    expect(weaponProficient(artillerist, 'Longbow', longbow)).toBe(true);
+    expect(weaponProficient(artillerist, 'Longsword', longsword)).toBe(false);
+    const bladesinger = { weaponProficiencies: 'Armas simples, Armas marciais corpo a corpo sem Duas Mãos nem Pesada' };
+    expect(weaponProficient(bladesinger, 'Longsword', longsword)).toBe(true);
+    expect(weaponProficient(bladesinger, 'Greatsword', greatsword)).toBe(false);
+    expect(weaponProficient(bladesinger, 'Longbow', longbow)).toBe(false);
+    // Ladino 2024 com Lâmina Maldita (multiclasse): o trecho sem limite vale para todas.
+    const hexRogue = { weaponProficiencies: 'Armas simples, Armas marciais com a propriedade Acuidade ou Leve, Armas marciais' };
+    expect(weaponProficient(hexRogue, 'Greatsword', greatsword)).toBe(true);
   });
 });
 

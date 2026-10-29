@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest';
 import {
   allocate,
   allocateExpertise,
+  CLASS_ORDERS,
   grantSources,
   grantsFrom,
   ORIGIN_LANGUAGES,
   resolveAbilityGrant,
   resolveSpellGrant,
   spellGrantsFrom,
+  SUBCLASS_FEATURE_GRANTS,
+  subclassGrants,
   TOOL_GROUP_KEYS,
   type CatalogSpell,
   type ProfSource,
@@ -122,5 +125,33 @@ describe('dados do 5etools: proficiências, magias e atributos de talentos', () 
     expect(resolveAbilityGrant(alts, { alt: 0, abilities: ['dex', 'con'] }).bonus).toEqual({ dex: 2 });
     expect(resolveAbilityGrant(alts, { alt: 1, abilities: ['dex', 'con'] }).bonus).toEqual({ dex: 1, con: 1 });
     expect(resolveAbilityGrant(alts, { alt: 1, abilities: ['dex'] }).missing).toBe(1);
+  });
+});
+
+describe('características de classe e subclasse que dão treinamento', () => {
+  it('Lâmina Maldita: armas marciais, armadura média e escudos (nível 1 na 2014, 3 no modo compatível)', () => {
+    const [hex] = subclassGrants('The Hexblade|XGE', 1);
+    expect(hex).toMatchObject({ level: 1, weapons: ['Armas marciais'], armor: ['medium', 'shields'] });
+    expect(subclassGrants('The Hexblade|XGE', 3)[0].level).toBe(3);
+    expect(subclassGrants('Bladesinging|TCE', 3)[0].level).toBe(3);
+    expect(subclassGrants(undefined, 3)).toEqual([]);
+  });
+
+  it('domínios, colégios e especializações com armas e armaduras', () => {
+    const training = (key: string) => {
+      const fs = SUBCLASS_FEATURE_GRANTS[key];
+      return { weapons: fs.flatMap((f) => f.weapons ?? []), armor: fs.flatMap((f) => f.armor ?? []) };
+    };
+    expect(training('War Domain|PHB')).toEqual({ weapons: ['Armas marciais'], armor: ['heavy'] });
+    expect(training('Life Domain|PHB')).toEqual({ weapons: [], armor: ['heavy'] });
+    expect(training('Nature Domain|PHB').armor).toEqual(['heavy']);
+    expect(training('College of Valor|XPHB')).toEqual({ weapons: ['Armas marciais'], armor: ['medium', 'shields'] });
+    expect(training('College of Swords|XGE')).toEqual({ weapons: ['Cimitarra'], armor: ['medium'] });
+    expect(training('Bladesinging|TCE').armor).toEqual(['light']);
+    expect(training('Battle Smith|TCE').weapons).toEqual(['Armas marciais']);
+    // 2024: Vida e Guerra não dão armadura pesada (vem da Ordem Divina: Protetor).
+    expect(SUBCLASS_FEATURE_GRANTS['Life Domain|XPHB']).toBeUndefined();
+    expect(CLASS_ORDERS.cleric?.options.find((o) => o.name === 'Protector')?.grant).toMatchObject({ weapons: ['Armas marciais'], armor: ['heavy'] });
+    expect(CLASS_ORDERS.druid?.options.find((o) => o.name === 'Warden')?.grant).toMatchObject({ armor: ['medium'] });
   });
 });

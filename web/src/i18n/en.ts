@@ -430,6 +430,8 @@ export const EN: Record<string, string> = {
   'Ex.: Caçador de recompensas': 'E.g. Bounty hunter',
   'Característica e equipamento de': 'Feature and equipment from',
   'Nenhum antecedente': 'No background',
+  'Escolha…': 'Choose…',
+  'Escolha: {feature}.': 'Choose: {feature}.',
   'Quem o personagem era antes de se aventurar.': 'Who the character was before adventuring.',
   'Característica própria (opcional, combine com o mestre)': 'Your own feature (optional, agree with the DM)',
   'Nome da característica': 'Feature name',
