@@ -10,7 +10,7 @@ import type {
   CatalogSubclass,
   EquipmentItem,
 } from './catalog5etools';
-import { catalogKey } from './catalog5etools';
+import { catalogKey, contentVisible, editionMode } from './catalog5etools';
 import type { CharacterSheet } from './character';
 import { CLASSES, type Ability } from './data';
 import { multiclassSlots } from './multiclass';
@@ -80,13 +80,56 @@ export function catalogSpellcasting(
   };
 }
 
+// Listas de magias que as classes da ficha liberam no nível atual: a lista de cada
+// classe (ou da subclasse, como o Cavaleiro Arcano) até o círculo que ela alcança.
+// Classe ou subclasse fora do catálogo (digitada à mão) não libera lista.
+export interface SheetSpellList {
+  listClass: string; // "Wizard|XPHB"
+  maxLevel: number;
+  cantrips: number; // truques que a classe conhece no nível
+  spells: number; // magias preparadas (ou conhecidas, nas classes 2014 que conhecem)
+}
+
+export function sheetSpellLists(
+  sheet: Pick<CharacterSheet, 'edition' | 'classes' | 'abilities'>,
+  classes: CatalogClass[],
+): SheetSpellList[] {
+  const mode = editionMode(sheet.edition ?? '55', sheet.edition !== '2014');
+  const lc = (x: string) => x.trim().toLowerCase();
+  return sheet.classes.flatMap((k) => {
+    const options = classes.filter((c) => c.classId === k.classId);
+    const cls =
+      options.find((c) => contentVisible(c, editionMode(sheet.edition ?? '55'))) ??
+      options.find((c) => contentVisible(c, mode));
+    if (!cls) return [];
+    const subs = k.subclass ? cls.subclasses.filter((x) => [lc(x.name), lc(x.shortName)].includes(lc(k.subclass))) : [];
+    const sub = subs.find((x) => contentVisible(x, mode)) ?? subs[0];
+    const sc = catalogSpellcasting(cls, sub, k.level, sheet.abilities);
+    return sc?.listClass
+      ? [{ listClass: sc.listClass, maxLevel: sc.maxLevel, cantrips: sc.cantrips, spells: sc.spells }]
+      : [];
+  });
+}
+
+// Magia da lista de alguma classe da ficha, num círculo que ela já alcança.
+export const spellOnSheetLists = (s: Pick<CatalogSpell, 'classes' | 'level'>, lists: SheetSpellList[]) =>
+  lists.some((l) => s.classes.includes(l.listClass) && (s.level === 0 ? l.cantrips > 0 : s.level <= l.maxLevel));
+
+// A magia conta no limite da classe? As que vêm da espécie, de talentos ou da subclasse
+// (sempre preparada) levam a origem nas notas; as escolhidas da classe só têm
+// Concentração/Ritual (ou nada).
+const CLASS_NOTES = new Set(['', 'Concentração', 'Ritual']);
+export const countsForClass = (sp: { notes: string }) =>
+  sp.notes.split(' · ').every((n) => CLASS_NOTES.has(n.trim()));
+
 const uid = () =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : Math.random().toString(36).slice(2);
 
 // Traços de espécie que já viram campos da ficha ou são só descritivos.
 const SKIP_TRAITS = /^(age|alignment|size|speed|languages?|creature type)$/i;
 
-function spellToSheet(s: CatalogSpell, notes = '') {
+// Magia do catálogo no formato da ficha (também usada ao acrescentar magias na ficha pronta).
+export function spellToSheet(s: CatalogSpell, notes = '') {
   return {
     id: uid(),
     name: s.name.slice(0, 80),

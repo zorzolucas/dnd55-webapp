@@ -23,6 +23,18 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ### Adicionado
 
+- Ficha: ao acrescentar uma magia na aba Ataques e magias, o campo do nome **busca no
+  catálogo** (em português ou inglês) e, ao escolher, preenche círculo, escola, tempo de
+  conjuração, alcance, duração, descrição e dano como nas magias da criação. Por padrão
+  aparecem só as magias da lista que a classe ou subclasse libera (Cavaleiro Arcano e
+  Trapaceiro Arcano usam a do Mago), até o círculo que ela alcança no nível atual; a
+  opção "Qualquer magia" abre o livro todo, com o mesmo limite de círculo. Segue a edição
+  da ficha (na 5.5 entram também as magias antigas sem versão 5.5, marcadas "pré-5.5").
+  Truques e magias ficam em tabelas separadas, cada uma com o limite do nível (truques
+  conhecidos e magias preparadas); magias de espécie, talento e subclasse não contam.
+  Texto livre continua valendo como magia personalizada.
+  ([#29](https://github.com/zorzolucas/dnd55-webapp/pull/29))
+
 - Ficha: subclasse **Caravaneiro** (Caravaneer, homebrew do Po's Tavern) para o Artífice,
   com a Caravana Arcana, magias sempre preparadas, Ferramentas de Pedreiro, Zona de
   Hospitalidade e as melhorias do 9º e 15º nível, tudo em português. Foi escrita para o

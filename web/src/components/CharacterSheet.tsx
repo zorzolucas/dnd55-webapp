@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   ABILITIES,
   ABILITY_ABBR,
@@ -12,6 +12,8 @@ import {
   SKILL_KEYS,
   cantripTier,
   classLabel,
+  contentVisible,
+  editionMode,
   critFormula,
   deriveStats,
   equipItem,
@@ -21,17 +23,24 @@ import {
   itemGear,
   spellCombat,
   spellDamage,
+  countsForClass,
+  sheetSpellLists,
+  spellOnSheetLists,
+  spellToSheet,
   splitRollable,
   suggestedMaxHp,
   withDerivedAc,
   type DerivedStats,
   type InventoryItem,
   type ItemArmor,
+  type CatalogSpell,
   type CharacterSheet as Sheet,
   type ProficiencyLevel,
   type TermKind,
 } from '@dnd55/shared';
 import { Avatar, DiceButton, RollButton, RollModeToggle, Tile } from './ui';
+import { SpellNameInput } from './SpellNameInput';
+import { useCharacterCatalog, useSpellCatalog } from '../lib/catalog';
 import { classLabelText, feet, itemNotes, spellMeta, t, term, terms, tk } from '../lib/i18n';
 
 interface Props {
@@ -52,6 +61,33 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
   const [tab, setTab] = useState<(typeof TABS)[number]>('Principal');
   const [hpDelta, setHpDelta] = useState('');
   const [castAt, setCastAt] = useState<Record<string, number>>({}); // círculo escolhido por magia
+  const [newSpell, setNewSpell] = useState(''); // linha recém-acrescentada, para focar o nome
+  // Catálogo de magias para sugerir ao acrescentar uma. Na 5.5 entram também as magias
+  // antigas que não ganharam versão 5.5 (modo compatível); na 2014, só as pré-5.5.
+  // Por padrão só as listas que a classe/subclasse libera; "Qualquer magia" abre o livro
+  // todo. Nos dois casos, até o maior círculo que as classes alcançam no nível atual
+  // (no mínimo o 1º, para magias de talentos como Iniciado em Magia).
+  const [anySpell, setAnySpell] = useState(false);
+  const spellTab = !readOnly && tab === 'Ataques e magias';
+  const { data: spellCatalog } = useSpellCatalog(spellTab);
+  const { data: charCatalog } = useCharacterCatalog(spellTab);
+  const edition = sheet.edition ?? '55';
+  const pinned = (sp: { id: string; source?: string }) => Number(sp.id === newSpell && !sp.source);
+  const lists = useMemo(
+    () => sheetSpellLists(sheet, charCatalog?.available ? charCatalog.classes : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [charCatalog, edition, JSON.stringify(sheet.classes), JSON.stringify(sheet.abilities)],
+  );
+  const maxCircle = Math.max(1, ...lists.map((l) => l.maxLevel));
+  const bookSpells = useMemo(
+    () =>
+      (spellCatalog ?? []).filter(
+        (s) =>
+          contentVisible(s, editionMode(edition, edition === '55')) &&
+          (anySpell ? s.level <= maxCircle : spellOnSheetLists(s, lists)),
+      ),
+    [spellCatalog, edition, anySpell, maxCircle, lists],
+  );
   const d = deriveStats(sheet);
   // Com a CA automática, armorClass acompanha o equipamento e os atributos.
   const set = (patch: Partial<Sheet>) => !readOnly && onChange?.(withDerivedAc({ ...sheet, ...patch }));
@@ -100,6 +136,151 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
   const area = (value: string, apply: (s: string) => void, rows = 6) => (
     <textarea value={value} disabled={readOnly} rows={rows} onChange={(e) => apply(e.target.value)} />
   );
+
+  // Tabela de truques ou de magias com círculo. O limite de cada uma vem das classes da
+  // ficha no nível atual; magias de espécie, talento e subclasse não contam.
+  function spellTable(cantrips: boolean) {
+    const rows = sheet.spellcasting.spells.filter((sp) => (sp.level === 0) === cantrips);
+    const limit = lists.reduce((n, l) => n + (cantrips ? l.cantrips : l.spells), 0);
+    const have = rows.filter((sp) => sp.name.trim() && countsForClass(sp) && (cantrips || sp.prepared)).length;
+    const options = bookSpells.filter((s) => (s.level === 0) === cantrips);
+    return (
+      <>
+        <h4 className="spell-table-title">
+          {cantrips ? t('Truques') : t('Magias')}
+          {limit > 0 && (
+            <span className={`tag ${have > limit ? 'warn' : ''}`} title={cantrips ? t('Truques conhecidos') : t('Magias preparadas')}>
+              {cantrips
+                ? t('{have} de {total} truques', { have, total: limit })
+                : t('{have} de {total} preparadas', { have, total: limit })}
+            </span>
+          )}
+          {have > limit && limit > 0 && <span className="muted small"> {t('acima do limite do nível')}</span>}
+        </h4>
+        <table className="table">
+          <thead>
+            <tr>
+              {!cantrips && <th>{t('Círculo')}</th>}
+              <th>{cantrips ? t('Truque') : t('Magia')}</th>
+              {!cantrips && <th>{t('Preparada')}</th>}
+              <th>{t('Notas')}</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {rows
+              // A linha nova fica no fim enquanto o nome é digitado, para não pular de lugar.
+              .sort((a, b) => pinned(a) - pinned(b) || a.level - b.level || a.name.localeCompare(b.name))
+              .map((sp) => {
+                const upd = (p: Partial<typeof sp>) =>
+                  set({
+                    spellcasting: {
+                      ...sheet.spellcasting,
+                      spells: sheet.spellcasting.spells.map((x) => (x.id === sp.id ? { ...x, ...p } : x)),
+                    },
+                  });
+                return (
+                  <tr key={sp.id}>
+                    {!cantrips && (
+                      <td className="narrow">
+                        {num(sp.level, (n) => upd({ level: Math.max(1, Math.min(9, n)) }), { min: 1, max: 9 })}
+                      </td>
+                    )}
+                    <td>
+                      {sp.source || readOnly ? (
+                        named(sp.name, (s) => upd({ name: s }), 'spell')
+                      ) : (
+                        <SpellNameInput
+                          value={sp.name}
+                          onChange={(s) => upd({ name: s })}
+                          onPick={(s: CatalogSpell) => {
+                            const book = spellToSheet(s);
+                            upd({ ...book, id: sp.id, notes: [sp.notes, book.notes].filter(Boolean).join(' · ').slice(0, 500) });
+                          }}
+                          spells={options}
+                          classIds={sheet.classes.map((c) => c.classId)}
+                          known={sheet.spellcasting.spells.map((x) => x.name)}
+                          markLegacy={edition === '55'}
+                          autoFocus={sp.id === newSpell}
+                          emptyHint={
+                            anySpell
+                              ? t('Nenhuma magia do livro até o {n}º círculo com esse nome.', { n: maxCircle })
+                              : t('Nenhuma magia das suas classes com esse nome. Marque "Qualquer magia" para ver o livro todo.')
+                          }
+                        />
+                      )}
+                      {sp.description && (
+                        <details className="rules-text spell-details">
+                          <summary>
+                            {[term(sp.school), spellMeta(sp.castingTime), spellMeta(sp.range), spellMeta(sp.duration), sp.source]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </summary>
+                          <div className="body">
+                            {sp.components && (
+                              <p className="muted small">{t('Componentes: {components}', { components: sp.components })}</p>
+                            )}
+                            {sp.description}
+                          </div>
+                        </details>
+                      )}
+                    </td>
+                    {!cantrips && (
+                      <td>
+                        <input
+                          type="checkbox"
+                          checked={sp.prepared}
+                          disabled={readOnly}
+                          onChange={(e) => upd({ prepared: e.target.checked })}
+                        />
+                      </td>
+                    )}
+                    <td>{named(sp.notes, (s) => upd({ notes: s }))}</td>
+                    <td>
+                      {!readOnly && (
+                        <button
+                          className="link"
+                          onClick={() =>
+                            set({
+                              spellcasting: {
+                                ...sheet.spellcasting,
+                                spells: sheet.spellcasting.spells.filter((x) => x.id !== sp.id),
+                              },
+                            })
+                          }
+                        >
+                          ✕
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+          </tbody>
+        </table>
+        {!readOnly && (
+          <button
+            className="link"
+            onClick={() => {
+              const id = uid();
+              setNewSpell(id);
+              set({
+                spellcasting: {
+                  ...sheet.spellcasting,
+                  spells: [
+                    ...sheet.spellcasting.spells,
+                    { id, name: '', level: cantrips ? 0 : 1, prepared: !cantrips, notes: '' },
+                  ],
+                },
+              });
+            }}
+          >
+            {cantrips ? t('+ truque') : t('+ magia')}
+          </button>
+        )}
+      </>
+    );
+  }
 
   function applyHp(kind: 'damage' | 'heal') {
     const n = Math.abs(parseInt(hpDelta, 10));
@@ -904,107 +1085,31 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                 </div>
               ))}
             </div>
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>{t('Círculo')}</th>
-                  <th>{t('Magia')}</th>
-                  <th>{t('Preparada')}</th>
-                  <th>{t('Notas')}</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {[...sheet.spellcasting.spells]
-                  .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name))
-                  .map((sp) => {
-                    const upd = (p: Partial<typeof sp>) =>
-                      set({
-                        spellcasting: {
-                          ...sheet.spellcasting,
-                          spells: sheet.spellcasting.spells.map((x) => (x.id === sp.id ? { ...x, ...p } : x)),
-                        },
-                      });
-                    return (
-                      <tr key={sp.id}>
-                        <td className="narrow">
-                          {num(sp.level, (n) => upd({ level: Math.max(0, Math.min(9, n)) }), { min: 0, max: 9 })}
-                        </td>
-                        <td>
-                          {named(sp.name, (s) => upd({ name: s }), 'spell')}
-                          {sp.description && (
-                            <details className="rules-text spell-details">
-                              <summary>
-                                {[
-                                  term(sp.school),
-                                  spellMeta(sp.castingTime),
-                                  spellMeta(sp.range),
-                                  spellMeta(sp.duration),
-                                  sp.source,
-                                ]
-                                  .filter(Boolean)
-                                  .join(' · ')}
-                              </summary>
-                              <div className="body">
-                                {sp.components && (
-                                  <p className="muted small">
-                                    {t('Componentes: {components}', { components: sp.components })}
-                                  </p>
-                                )}
-                                {sp.description}
-                              </div>
-                            </details>
-                          )}
-                        </td>
-                        <td>
-                          <input
-                            type="checkbox"
-                            checked={sp.prepared}
-                            disabled={readOnly}
-                            onChange={(e) => upd({ prepared: e.target.checked })}
-                          />
-                        </td>
-                        <td>{named(sp.notes, (s) => upd({ notes: s }))}</td>
-                        <td>
-                          {!readOnly && (
-                            <button
-                              className="link"
-                              onClick={() =>
-                                set({
-                                  spellcasting: {
-                                    ...sheet.spellcasting,
-                                    spells: sheet.spellcasting.spells.filter((x) => x.id !== sp.id),
-                                  },
-                                })
-                              }
-                            >
-                              ✕
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-              </tbody>
-            </table>
-            {!readOnly && (
-              <button
-                className="link"
-                onClick={() =>
-                  set({
-                    spellcasting: {
-                      ...sheet.spellcasting,
-                      spells: [
-                        ...sheet.spellcasting.spells,
-                        { id: uid(), name: '', level: 0, prepared: false, notes: '' },
-                      ],
-                    },
-                  })
-                }
-              >
-                {t('+ magia')}
-              </button>
+            {!readOnly && spellCatalog && (
+              <div className="row wrap spell-add">
+                <label className="inline small">
+                  <input type="checkbox" checked={anySpell} onChange={(e) => setAnySpell(e.target.checked)} />
+                  {t('Qualquer magia')}
+                </label>
+                <span className="muted small">
+                  {anySpell || !lists.length
+                    ? t('Sugestões do livro todo até o {n}º círculo.', { n: maxCircle })
+                    : t('Sugestões das suas classes: {lists}.', {
+                        lists: lists
+                          .map((l) => {
+                            const id = l.listClass.split('|')[0].toLowerCase() as keyof typeof CLASSES;
+                            const name = CLASSES[id] ? t(CLASSES[id].name) : l.listClass.split('|')[0];
+                            return l.maxLevel
+                              ? t('{cls} até o {n}º círculo', { cls: name, n: l.maxLevel })
+                              : t('{cls} (só truques)', { cls: name });
+                          })
+                          .join(', '),
+                      })}
+                </span>
+              </div>
             )}
+            {spellTable(true)}
+            {spellTable(false)}
           </section>
         </div>
       )}
