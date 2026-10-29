@@ -42,6 +42,12 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ### Adicionado
 
+- Criação de ficha: nas opções de equipamento inicial com **arma à escolha** ("uma arma
+  marcial", "duas armas simples", "qualquer arma simples corpo a corpo"), você escolhe a
+  arma da categoria certa numa lista do livro da edição. Ela entra no inventário já
+  equipada e vira ataque na ficha. Vale para 5.5 e 2014 e também na edição guiada da ficha.
+  ([#35](https://github.com/zorzolucas/dnd55-webapp/pull/35))
+
 - Rolagens: um **ícone de d20** marca tudo o que rola um teste (atributos, salvaguardas,
   perícias, iniciativa, ataques e magias na ficha; atributos, perícias, iniciativa e
   ataques no statblock dos monstros; e os botões de rolar iniciativa no combate). O ícone
@@ -104,6 +110,36 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
   ([#32](https://github.com/zorzolucas/dnd55-webapp/pull/32))
 
 ### Corrigido
+
+- Criação de ficha: **as subclasses agora dão as armas, armaduras e demais proficiências
+  do livro**. Antes, nenhuma subclasse dava treinamento em armas ou armaduras (o Bruxo
+  Lâmina Maldita ficava sem armas marciais, armadura média e escudos) e várias perícias,
+  ferramentas e idiomas faltavam. Entram, entre outros: Lâmina Maldita; domínios da Vida,
+  Natureza, Tempestade, Guerra, Forja, Ordem, Crepúsculo, Morte, Arcano e Paz; colégios
+  da Bravura, das Espadas, da Lua e dos Espíritos; Lâmina Cantante (2014 e 2024);
+  Ferreiro de Batalha, Armeiro, Artilheiro, Alquimista e as especializações do artífice
+  2024; Cavaleiro Rúnico, Cavaleiro, Samurai, Arqueiro Arcano, Cavaleiro Dragão Púrpura e
+  Porta-Estandarte; Mente Mestra, Batedor e Assassino 2024; Misericórdia, Mestre Bêbado,
+  Kensei e Dragão Ascendente; Draconato, Feitiçaria da Tempestade, Pastor, Gigante,
+  Andarilho Feérico, Guardião Dracônico e Gênios Nobres. No modo compatível, a subclasse
+  antiga só dá o treinamento no nível de subclasse da classe 5.5 (Lâmina Maldita no 3).
+  ([#34](https://github.com/zorzolucas/dnd55-webapp/pull/34))
+
+- Clérigo e Druida 2024: a **Ordem Divina** e a **Ordem Primal** viraram escolha na etapa
+  de proficiências; Protetor dá armas marciais e armadura pesada, Guardião dá armas
+  marciais e armadura média.
+  ([#34](https://github.com/zorzolucas/dnd55-webapp/pull/34))
+
+- Características de classe que faltavam: Conhecimento Primitivo do Bárbaro 2024 (uma
+  perícia no nível 3) e as salvaguardas da Alma de Diamante/Sobrevivente Disciplinado do
+  Monge, da Mente Escorregadia do Ladino, da Mente de Ferro do Espreitador Sombrio e do
+  Cortesão Elegante do Samurai.
+  ([#34](https://github.com/zorzolucas/dnd55-webapp/pull/34))
+
+- Ficha: o campo Armas entende limites nas armas marciais ("à distância", "corpo a corpo
+  sem Duas Mãos nem Pesada") e soma vários trechos, então Ladino com Lâmina Maldita conta
+  todas as marciais.
+  ([#34](https://github.com/zorzolucas/dnd55-webapp/pull/34))
 
 - Espécies (ficha 2014): voltaram as **sub-raças que a reimpressão do Monsters of the
   Multiverse absorveu**: Aasimar Caído, Protetor e Flagelo (Volo's), Metamorfo

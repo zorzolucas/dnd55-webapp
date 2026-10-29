@@ -98,6 +98,7 @@ export interface ItemStats {
 export interface EquipmentItem extends Partial<ItemStats> {
   name: string;
   quantity: number;
+  choice?: string; // item à escolha do 5etools (weaponMartial, toolArtisan...); o nome é só o rótulo
 }
 
 export interface EquipmentOption {
@@ -972,13 +973,22 @@ const EQUIPMENT_TYPES: Record<string, string> = {
   focusSpellcastingHoly: 'Símbolo sagrado',
 };
 
+// "weaponMartialMelee" → arma marcial corpo a corpo; undefined quando a escolha não é de arma.
+export function weaponChoiceFilter(choice: string | undefined): ((w: WeaponStats) => boolean) | undefined {
+  const m = /^weapon(Simple|Martial)?(Melee|Ranged)?$/.exec(choice ?? '');
+  if (!m) return undefined;
+  const category = m[1]?.toLowerCase();
+  return (w) => (!category || w.category === category) && (!m[2] || w.ranged === (m[2] === 'Ranged'));
+}
+
 function equipmentItem(e: Json, idx: ItemIndex): { item?: EquipmentItem; gp: number } {
   if (typeof e === 'string') e = { item: e };
   if (e?.value != null && !e.item && !e.special) return { gp: Number(e.value) / 100 };
   const quantity = Number(e?.quantity) || 1;
   const gp = (Number(e?.containsValue) || 0) / 100;
   if (e?.special) return { item: { name: capitalize(stripTags(String(e.special))), quantity }, gp };
-  if (e?.equipmentType) return { item: { name: EQUIPMENT_TYPES[e.equipmentType] ?? e.equipmentType, quantity }, gp };
+  if (e?.equipmentType)
+    return { item: { name: EQUIPMENT_TYPES[e.equipmentType] ?? e.equipmentType, quantity, choice: String(e.equipmentType) }, gp };
   if (!e?.item) return { gp };
   const [name, source = 'phb'] = String(e.item).split('|');
   const found = idx.get(`${lc(name)}|${lc(source)}`);
@@ -1004,6 +1014,25 @@ function equipmentGroups(defaultData: Json, idx: ItemIndex): EquipmentOption[][]
         return opt;
       }),
   );
+}
+
+// Armas à escolha ("uma arma marcial", "duas armas simples"): uma escolha por unidade,
+// pelo nome da arma do catálogo. Sem escolha válida, fica o rótulo ("Arma marcial à escolha").
+export function resolveWeaponChoices(
+  items: EquipmentItem[],
+  pickOf: (index: number, unit: number) => string | undefined,
+  weapons: CatalogItem[],
+): EquipmentItem[] {
+  return items.flatMap((it, i) => {
+    const ok = weaponChoiceFilter(it.choice);
+    if (!ok) return [it];
+    return Array.from({ length: it.quantity }, (_, u): EquipmentItem => {
+      const name = pickOf(i, u);
+      const w = name ? weapons.find((x) => x.name === name && x.weapon && ok(x.weapon)) : undefined;
+      if (!w) return { ...it, quantity: 1 };
+      return { name: w.name, quantity: 1, weight: w.weight, value: w.value, weapon: w.weapon, notes: w.notes };
+    });
+  });
 }
 
 // ---- Classes ----

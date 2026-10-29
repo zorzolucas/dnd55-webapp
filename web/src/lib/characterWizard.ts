@@ -46,6 +46,8 @@ export function defaultWizardState() {
     multi: [] as { cls: string; sub: string; level: number }[],
     allSpells: false,
     equipSel: {} as Record<string, string>,
+    // Armas à escolha do equipamento inicial: "grupo:opção:item:unidade" → nome da arma no catálogo.
+    equipPicks: {} as Record<string, string>,
     method: 'standardArray' as Method,
     pool: STANDARD_ARRAY as number[],
     assign: Object.fromEntries(ABILITIES.map((a) => [a, null])) as Record<Ability, number | null>,
@@ -66,6 +68,8 @@ export function defaultWizardState() {
       armor: { light: false, medium: false, heavy: false, shields: false },
     },
     featState: {} as Record<string, FeatChoiceState>,
+    // Ordem Divina (Clérigo) e Ordem Primal (Druida) do PHB 2024, por classe.
+    orders: {} as Partial<Record<ClassId, string>>,
   };
 }
 export type WizardState = ReturnType<typeof defaultWizardState>;

@@ -310,7 +310,7 @@ export const armorTrained = (sheet: Pick<CharacterSheet, 'armorTraining'>, kind:
 export function weaponProficient(
   sheet: Pick<CharacterSheet, 'weaponProficiencies'>,
   name: string,
-  weapon: Pick<ItemWeapon, 'category' | 'properties'>,
+  weapon: Pick<ItemWeapon, 'category' | 'properties'> & { ranged?: boolean },
 ): boolean {
   const text = sheet.weaponProficiencies.toLowerCase();
   const { key } = baseName(name);
@@ -318,13 +318,19 @@ export function weaponProficient(
   const names = [name.toLowerCase(), key, termPt(en, 'item').toLowerCase()];
   if (names.some((n) => n && text.includes(n))) return true;
   if (weapon.category === 'martial') {
-    const m = /marcia|martial/.exec(text);
-    if (!m) return false;
-    // Ladino 2024: só as marciais com Acuidade ou Leve.
-    const tail = text.slice(m.index, m.index + 80);
-    if (/acuidade|finesse|leve\b|light/.test(tail))
-      return weapon.properties.some((p) => p === 'Acuidade' || p === 'Leve');
-    return true;
+    const has = (p: string) => weapon.properties.includes(p);
+    // Cada trecho com "marciais" pode limitar quais servem: Ladino e Monge 2024 (Acuidade
+    // ou Leve), Artilheiro (à distância), Lâmina Cantante 2024 (corpo a corpo sem Duas Mãos nem Pesada).
+    return text.split(/[,;]/).some((part) => {
+      const m = /marcia|martial/.exec(part);
+      if (!m) return false;
+      const tail = part.slice(m.index);
+      if (/acuidade|finesse|leve\b|light/.test(tail) && !has('Acuidade') && !has('Leve')) return false;
+      if (/dist[âa]ncia|ranged/.test(tail) && !weapon.ranged) return false;
+      if (/corpo a corpo|melee/.test(tail) && weapon.ranged) return false;
+      if (/(sem|without|don't|that lack).*(duas m[ãa]os|two-handed|pesada|heavy)/.test(tail) && (has('Duas Mãos') || has('Pesada'))) return false;
+      return true;
+    });
   }
   // Armas simples: quem tem "armas simples" ou não preencheu o campo.
   return /simples|simple/.test(text) || !text.trim();

@@ -719,6 +719,8 @@ input.full { width: 100%; margin-bottom: 8px; }
 .class-opt { color: var(--accent); }
 .equip-group { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
 .equip-group p { margin: 6px 0 0; }
+.equip-choice { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; max-width: 360px; }
+.equip-choice select { width: 100%; }
 .spell-details { border: none; padding: 2px 0 0; }
 .spell-details summary { font-weight: 400; font-size: 0.75rem; color: var(--muted); }
 @media (max-width: 720px) {
