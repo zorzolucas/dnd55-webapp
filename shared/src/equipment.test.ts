@@ -9,6 +9,7 @@ import {
   lookupWeapon,
   spellCombat,
   spellDamage,
+  spellHealing,
   weaponProficient,
 } from './equipment';
 import { deriveStats } from './rules';
@@ -187,6 +188,49 @@ describe('magias de ataque', () => {
     expect(spellDamage(fireball, c, 5, 5)).toBe('10d6');
 
     expect(spellCombat(spell({ name: 'Shield', level: 1, description: 'An imperceptible barrier of magical force protects you.' }))).toEqual({});
+  });
+
+  it('magias de cura e de valor fixo', () => {
+    const cure = spell({
+      name: 'Cure Wounds',
+      level: 1,
+      description:
+        'A creature you touch regains a number of Hit Points equal to 2d8 plus your spellcasting ability modifier.\n\nUsing a Higher-Level Spell Slot. The healing increases by 2d8 for each spell slot level above 1.',
+    });
+    const c = spellCombat(cure);
+    expect(c).toEqual({ heal: '2d8', healMod: true, upcast: '2d8' });
+    expect(spellHealing(cure, c, 1, 4)).toBe('2d8+4');
+    expect(spellHealing(cure, c, 2, 4)).toBe('4d8+4');
+    expect(spellHealing(cure, c, 1, -1)).toBe('2d8-1');
+
+    const old = spell({ level: 1, description: 'A creature of your choice regains hit points equal to 1d4 + your spellcasting ability modifier.' });
+    expect(spellCombat(old)).toEqual({ heal: '1d4', healMod: true });
+
+    const heal = spell({ level: 6, description: 'Positive energy washes through the target, restoring 70 Hit Points.' });
+    expect(spellHealing(heal, spellCombat(heal), 6, 4)).toBe('70');
+
+    const aid = spell({
+      level: 2,
+      description:
+        "Each target's Hit Point maximum and current Hit Points increase by 5 for the duration.\n\nUsing a Higher-Level Spell Slot. Each target's Hit Points increase by 5 for each spell slot level above 2.",
+    });
+    expect(spellHealing(aid, spellCombat(aid), 4)).toBe('15');
+
+    const agathys = spell({
+      level: 1,
+      description:
+        'You gain 5 Temporary Hit Points. If a creature hits you with a melee attack roll before the spell ends, the creature takes 5 Cold damage.\n\nUsing a Higher-Level Spell Slot. The Temporary Hit Points and the Cold damage both increase by 5 for each spell slot level above 1.',
+    });
+    const a = spellCombat(agathys);
+    expect(a).toMatchObject({ damage: '5', damageType: 'Frio', heal: '5', tempHp: true, upcast: '5' });
+    expect(spellDamage(agathys, a, 5, 3)).toBe('15');
+    expect(spellHealing(agathys, a, 3)).toBe('15');
+
+    const guardian = spell({ level: 4, description: 'makes a Dexterity saving throw, taking 20 Radiant damage on a failed save or half as much damage on a successful one.' });
+    expect(spellCombat(guardian)).toEqual({ save: 'dex', damage: '20', damageType: 'Radiante' });
+    // Não é dano que a magia causa.
+    const meld = spell({ level: 3, description: 'Minor physical damage to the stone doesn’t harm you, but its destruction expels you and deals 50 Force damage to you.' });
+    expect(spellCombat(meld)).toEqual({});
   });
 
   it('campos gravados pelo catálogo valem mais que o texto', () => {
