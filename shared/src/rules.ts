@@ -1,6 +1,6 @@
-import type { CharacterSheet } from './character';
+import type { CharacterSheet, ItemBonuses } from './character';
 import type { RaceAbilityOption } from './catalog5etools';
-import { armorEffects, critFormula, effectiveAbilities, itemGear, itemMagic, type ArmorEffects } from './equipment';
+import { armorEffects, critFormula, effectiveAbilities, itemGear, itemMagic, itemParts, sumParts, type ArmorEffects, type BonusPart } from './equipment';
 import { ABILITIES, ABILITY_ABBR, CLASSES, SKILLS, SKILL_KEYS, type Ability, type ClassId, type ClassInfo, type Skill } from './data';
 
 export const abilityModifier = (score: number) => Math.floor((score - 10) / 2);
@@ -77,6 +77,20 @@ export interface DerivedStats {
   exhaustionEffects: string; // resumo dos efeitos da exaustão atual
   carryingCapacity: number;
   attacks: DerivedAttack[];
+  breakdown: StatBreakdown;
+}
+
+// De onde vem cada valor (as parcelas somam o valor mostrado).
+export interface StatBreakdown {
+  armorClass: BonusPart[];
+  initiative: BonusPart[];
+  checks: Record<Ability, BonusPart[]>;
+  saves: Record<Ability, BonusPart[]>;
+  skills: Record<Skill, BonusPart[]>;
+  passives: Record<'perception' | 'insight' | 'investigation', BonusPart[]>;
+  spellSaveDc?: BonusPart[];
+  spellAttack?: BonusPart[];
+  speed: BonusPart[];
 }
 
 export interface DerivedAttack {
@@ -88,6 +102,8 @@ export interface DerivedAttack {
   equipped: boolean; // false: arma guardada no inventário
   itemBonus: number; // parte do acerto que vem de itens (+N da arma, braceletes...), fora atk.bonus
   disadvantage: string[]; // motivos (armadura sem treinamento, arma Pesada...)
+  hitParts: BonusPart[];
+  damageParts: BonusPart[]; // o dado e o que soma nele
 }
 
 // Exaustão 2014 (PHB, apêndice A): efeitos cumulativos por nível.
@@ -119,31 +135,65 @@ export function deriveStats(c: CharacterSheet): DerivedStats {
     ABILITIES.map((a) => [a, abilityModifier(abilities[a])]),
   ) as Record<Ability, number>;
 
+  // Parcelas comuns: atributo sempre aparece (mesmo +0); as outras só quando somam algo.
+  const ability = (a: Ability): BonusPart => ({ kind: 'ability', ability: a, n: modifiers[a] });
+  const nonzero = (...parts: BonusPart[]) => parts.filter((p) => p.n !== 0);
+  const prof = (mult: number): BonusPart[] =>
+    nonzero({ kind: mult === 2 ? 'expertise' : 'proficiency', n: pb * mult });
+  const exhaustion = nonzero({ kind: 'exhaustion', n: d20Penalty });
+  const checkItems = itemParts(items, (b) => b.check);
+
   // Armadura sem treinamento: desvantagem em testes de d20 de FOR e DES (as duas edições).
   const strDex = (a: Ability) => armor.disadvantageStrDex && (a === 'str' || a === 'dex');
   const checkDisadvantage = Object.fromEntries(ABILITIES.map((a) => [a, strDex(a)])) as Record<Ability, boolean>;
+  const checks = Object.fromEntries(ABILITIES.map((a) => [a, [ability(a), ...checkItems, ...exhaustion]])) as Record<Ability, BonusPart[]>;
 
   const saveProfs = saveProficiencies(c);
+  const saveParts = Object.fromEntries(
+    ABILITIES.map((a) => [a, [ability(a), ...prof(saveProfs.includes(a) ? 1 : 0), ...itemParts(items, (b) => b.save), ...exhaustion]]),
+  ) as Record<Ability, BonusPart[]>;
   const saves = Object.fromEntries(
-    ABILITIES.map((a) => {
-      const proficient = saveProfs.includes(a);
-      return [a, { proficient, bonus: modifiers[a] + (proficient ? pb : 0) + items.save + d20Penalty, disadvantage: strDex(a) }];
-    }),
+    ABILITIES.map((a) => [a, { proficient: saveProfs.includes(a), bonus: sumParts(saveParts[a]), disadvantage: strDex(a) }]),
   ) as DerivedStats['saves'];
 
+  const skillParts = Object.fromEntries(
+    SKILL_KEYS.map((s) => [s, [ability(SKILLS[s].ability), ...prof(profMultiplier[c.skills[s] ?? 'none']), ...checkItems, ...exhaustion]]),
+  ) as Record<Skill, BonusPart[]>;
   const skills = Object.fromEntries(
     SKILL_KEYS.map((s) => {
-      const lvl = c.skills[s] ?? 'none';
-      const bonus = modifiers[SKILLS[s].ability] + pb * profMultiplier[lvl] + items.check + d20Penalty;
       const disadvantage = strDex(SKILLS[s].ability) || (s === 'stealth' && armor.stealthDisadvantage);
-      return [s, { bonus, level: lvl, disadvantage }];
+      return [s, { bonus: sumParts(skillParts[s]), level: c.skills[s] ?? 'none', disadvantage }];
     }),
   ) as DerivedStats['skills'];
 
   // Passivas não são testes de d20, então não sofrem a penalidade de exaustão.
-  const passive = (s: Skill) => 10 + skills[s].bonus - d20Penalty;
+  const passiveParts = (s: Skill): BonusPart[] => [{ kind: 'base', n: 10 }, ...skillParts[s].filter((p) => p.kind !== 'exhaustion')];
+  const passives = { perception: passiveParts('perception'), insight: passiveParts('insight'), investigation: passiveParts('investigation') };
+
+  const initiative = [ability('dex'), ...nonzero({ kind: 'manual', n: c.initiativeBonus }), ...checkItems, ...exhaustion];
 
   const castAbility = spellcastingAbility(c);
+  const spellSaveDc: BonusPart[] | undefined = castAbility && [
+    { kind: 'base', n: 8 },
+    ability(castAbility),
+    ...prof(1),
+    ...itemParts(items, (b) => b.spellDc),
+  ];
+  const spellAttack: BonusPart[] | undefined = castAbility && [
+    ability(castAbility),
+    ...prof(1),
+    ...itemParts(items, (b) => b.spellAttack),
+    ...exhaustion,
+  ];
+
+  // Deslocamento: armadura pesada sem FOR; exaustão 2024 tira 5 pés por nível, a 2014 corta
+  // pela metade no nível 2 e zera no 5.
+  const speedParts: BonusPart[] = [{ kind: 'base', n: c.speed }, ...nonzero({ kind: 'heavyArmor', n: -armor.speedPenalty })];
+  const moving = Math.max(0, c.speed - armor.speedPenalty);
+  const tired = old ? (c.exhaustion >= 5 ? 0 : c.exhaustion >= 2 ? Math.floor(moving / 2) : moving) : Math.max(0, moving - 5 * c.exhaustion);
+  speedParts.push(...nonzero({ kind: 'exhaustion', n: tired - sumParts(speedParts) }));
+
+  const acParts: BonusPart[] = c.acMode === 'auto' ? armor.parts : [{ kind: 'typed', n: c.armorClass }];
 
   return {
     level,
@@ -156,32 +206,32 @@ export function deriveStats(c: CharacterSheet): DerivedStats {
     checkDisadvantage,
     armorClass: c.acMode === 'auto' ? armor.armorClass : c.armorClass,
     armor,
-    initiative: modifiers.dex + c.initiativeBonus + items.check + d20Penalty,
-    passivePerception: passive('perception'),
-    passiveInsight: passive('insight'),
-    passiveInvestigation: passive('investigation'),
-    spellSaveDc: castAbility ? 8 + pb + modifiers[castAbility] + items.spellDc : undefined,
-    spellAttack: castAbility ? pb + modifiers[castAbility] + items.spellAttack + d20Penalty : undefined,
+    initiative: sumParts(initiative),
+    passivePerception: sumParts(passives.perception),
+    passiveInsight: sumParts(passives.insight),
+    passiveInvestigation: sumParts(passives.investigation),
+    spellSaveDc: spellSaveDc && sumParts(spellSaveDc),
+    spellAttack: spellAttack && sumParts(spellAttack),
     spellcastingModifier: castAbility ? modifiers[castAbility] : undefined,
     d20Penalty,
-    speed: old
-      ? c.exhaustion >= 5
-        ? 0
-        : c.exhaustion >= 2
-          ? Math.floor(Math.max(0, c.speed - armor.speedPenalty) / 2)
-          : Math.max(0, c.speed - armor.speedPenalty)
-      : Math.max(0, c.speed - armor.speedPenalty - 5 * c.exhaustion),
+    speed: tired,
     exhaustionEffects: exhaustionEffects(c),
     carryingCapacity: abilities.str * 15 * (c.size === 'Large' ? 2 : c.size === 'Tiny' ? 0.5 : 1),
     attacks: c.attacks.map((atk) => {
-      const mod = modifiers[atk.ability];
       const item = atk.itemId ? c.inventory.find((x) => x.id === atk.itemId) : undefined;
       const weapon = item && itemGear(item, c.edition).weapon;
       // +N da própria arma (sintonizada, se pedir) e itens como os Braceletes de Arquearia.
       const own = atk.itemBonus && item && weapon?.bonus && (!itemMagic(item).attunement || item.attuned) ? weapon.bonus : 0;
-      const hit = atk.bonus + own + (weapon ? items.weaponAttack + (weapon.ranged ? items.rangedAttack : 0) : 0);
-      const dmg = atk.bonus + own + (weapon ? items.weaponDamage + (weapon.ranged ? items.rangedDamage : 0) : 0);
-      const withMod = (dice: string) => (dice ? `${dice}${mod + dmg ? formatModifier(mod + dmg) : ''}` : '');
+      // Bônus de itens para armas (os "só à distância" só nas armas à distância).
+      const weaponItems = (pick: (b: ItemBonuses) => number | undefined) =>
+        weapon ? itemParts(items, (b) => (b.rangedOnly && !weapon.ranged ? 0 : pick(b))) : [];
+      const shared: BonusPart[] = nonzero({ kind: 'manual', n: atk.bonus }, { kind: 'magic', n: own, name: item?.name });
+      const hitItems = weaponItems((b) => b.weaponAttack);
+      const dmgItems = weaponItems((b) => b.weaponDamage);
+      const hitParts = [ability(atk.ability), ...prof(atk.proficient ? 1 : 0), ...shared, ...hitItems, ...exhaustion];
+      const dmgBonus = [ability(atk.ability), ...shared, ...dmgItems];
+      const flat = sumParts(dmgBonus);
+      const withMod = (dice: string) => (dice ? `${dice}${flat ? formatModifier(flat) : ''}` : '');
       const damage = withMod(atk.damage);
       const disadvantage: string[] = [];
       if (strDex(atk.ability)) disadvantage.push('armadura sem treinamento');
@@ -192,15 +242,28 @@ export function deriveStats(c: CharacterSheet): DerivedStats {
       }
       return {
         id: atk.id,
-        toHit: mod + (atk.proficient ? pb : 0) + hit + d20Penalty,
+        toHit: sumParts(hitParts),
         damage,
         crit: critFormula(damage),
         versatile: weapon?.versatile ? withMod(weapon.versatile) : '',
         equipped: item ? item.equipped : true,
-        itemBonus: hit - atk.bonus,
+        itemBonus: own + sumParts(hitItems),
         disadvantage,
+        hitParts,
+        damageParts: atk.damage ? [{ kind: 'dice', n: 0, dice: atk.damage }, ...dmgBonus] : [],
       };
     }),
+    breakdown: {
+      armorClass: acParts,
+      initiative,
+      checks,
+      saves: saveParts,
+      skills: skillParts,
+      passives,
+      spellSaveDc,
+      spellAttack,
+      speed: speedParts,
+    },
   };
 }
 

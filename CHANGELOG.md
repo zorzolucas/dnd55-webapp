@@ -25,6 +25,13 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ### Adicionado
 
+- Ficha: **de onde vem cada bônus**. Passando o mouse (ou segurando o dedo, no celular)
+  sobre a CA, a iniciativa, o deslocamento, as passivas, os testes de atributo, as
+  salvaguardas, as perícias, o ataque e o dano das armas e o ataque e a CD de magia, um
+  balão mostra as parcelas: base, atributo, proficiência ou especialização, armadura e
+  escudo, +N mágico da arma ou armadura, itens como Anel e Manto de Proteção, estilo
+  Defesa, Defesa sem Armadura, bônus digitados e exaustão. O toque curto continua rolando.
+  ([#58](https://github.com/zorzolucas/dnd55-webapp/pull/58))
 - Gerador de tesouro: **mais jeitos de calcular as moedas**. Além de monstro e covil, dá
   para escolher **corpo** (metade do tesouro individual), **caixa ou baú** (três tesouros
   individuais somados) e **cofre** (metade das moedas de um covil).

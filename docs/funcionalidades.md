@@ -61,6 +61,9 @@ Um assistente passo a passo seguindo o Livro do Jogador:
   exaustão; inspiração.
 - Ataques (com maestria), conjuração (espaços e magias), características, traços e história.
 - **Rolagens** com um clique em testes, salvaguardas, perícias, ataques e dano.
+- **De onde vem cada bônus**: mouse por cima (ou toque longo no celular) mostra as parcelas
+  da CA, iniciativa, deslocamento, passivas, testes, salvaguardas, perícias, ataques, dano
+  e conjuração (atributo, proficiência, itens, características, exaustão).
 - **Inventário e moedas.**
 - Botão **Equipar** em armas, armaduras e escudos, e **CA calculada pelo equipamento**
   (armadura leve/média/pesada, escudo, Defesa sem Armadura, estilo Defesa etc.).

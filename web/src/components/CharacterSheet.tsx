@@ -44,6 +44,7 @@ import {
   withDerivedAc,
   type Activation,
   type Attack,
+  type BonusPart,
   type DerivedStats,
   type InventoryItem,
   type ItemArmor,
@@ -55,6 +56,7 @@ import {
   type TermKind,
 } from '@dnd55/shared';
 import { Avatar, DiceButton, RollButton, RollModeToggle, Tile, useRoller } from './ui';
+import { BonusTip, type Breakdown } from './BonusBreakdown';
 import { SpellNameInput } from './SpellNameInput';
 import { ItemPropsEditor } from './ItemPropsEditor';
 import { spellListNotes } from '../lib/spellLists';
@@ -149,6 +151,16 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
   const skillOrder = [...SKILL_KEYS].sort((a, b) => term(SKILLS[a].name).localeCompare(term(SKILLS[b].name)));
   const skillDisadvantage = (s: (typeof SKILL_KEYS)[number]) =>
     d.skills[s].disadvantage ? (d.checkDisadvantage[SKILLS[s].ability] ? armorReason : stealthReason) : undefined;
+  // De onde vem cada valor (balão ao passar o mouse ou segurar o dedo).
+  const bd = d.breakdown;
+  const acInfo: Breakdown = { title: t('Classe de armadura'), parts: bd.armorClass, plain: true };
+  const spellAttackInfo = bd.spellAttack && { parts: bd.spellAttack };
+  const spellDcInfo: Breakdown | undefined = bd.spellSaveDc && { title: t('CD de magia'), parts: bd.spellSaveDc, plain: true };
+  const passiveInfo = (k: keyof typeof bd.passives, title: string): Breakdown => ({ title, parts: bd.passives[k], plain: true });
+  const spellDc = () =>
+    castable ? (
+      <BonusTip info={spellDcInfo!}>{t('CD {dc}', { dc: d.spellSaveDc! })}</BonusTip>
+    ) : null;
 
   const num = (value: number, apply: (n: number) => void, attrs: { min?: number; max?: number } = {}) => (
     <input
@@ -371,7 +383,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
       </header>
 
       <div className="stat-strip">
-        <Tile icon="⛨" label={t('Classe de armadura')} value={d.armorClass} />
+        <Tile icon="⛨" label={t('Classe de armadura')} value={<BonusTip info={acInfo}>{d.armorClass}</BonusTip>} />
         <Tile
           icon="♥"
           label={t('Pontos de vida')}
@@ -391,15 +403,28 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
             bonus={d.initiative}
             className="v"
             disadvantage={d.checkDisadvantage.dex ? armorReason : undefined}
+            breakdown={{ parts: bd.initiative }}
           />
           <span className="l">{t('Iniciativa')}</span>
         </div>
-        <Tile icon="➜" label={t('Deslocamento')} value={feet(d.speed)} />
+        <Tile
+          icon="➜"
+          label={t('Deslocamento')}
+          value={
+            <BonusTip info={{ title: t('Deslocamento'), parts: bd.speed, plain: true, unit: feet }}>{feet(d.speed)}</BonusTip>
+          }
+        />
         <Tile icon="★" label={t('Proficiência')} value={formatModifier(d.proficiencyBonus)} />
-        <Tile icon="👁" label={t('Percepção passiva')} value={d.passivePerception} />
+        <Tile
+          icon="👁"
+          label={t('Percepção passiva')}
+          value={<BonusTip info={passiveInfo('perception', t('Percepção passiva'))}>{d.passivePerception}</BonusTip>}
+        />
       </div>
       <div className="roll-bar">
-        <p className="muted small">{t('Clique em qualquer bônus para rolar um d20.')}</p>
+        <p className="muted small">
+          {t('Clique em qualquer bônus para rolar um d20. Passe o mouse (ou segure o dedo, no celular) para ver de onde ele vem.')}
+        </p>
         <RollModeToggle />
       </div>
 
@@ -436,10 +461,17 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                         bonus={derived.toHit}
                         className="strong"
                         disadvantage={derived.disadvantage.map((r) => t(r)).join(', ') || undefined}
+                        breakdown={{ parts: derived.hitParts }}
                       />
                       <span className="quick-damage">
                         {derived.damage ? (
-                          <DamageButtons name={name} damage={derived.damage} crit={derived.crit} versatile={derived.versatile} />
+                          <DamageButtons
+                            name={name}
+                            damage={derived.damage}
+                            crit={derived.crit}
+                            versatile={derived.versatile}
+                            parts={derived.damageParts}
+                          />
                         ) : (
                           <span className="muted">—</span>
                         )}
@@ -471,10 +503,11 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                           bonus={d.spellAttack!}
                           className="strong"
                           disadvantage={d.armor.noSpellcasting ? armorReason : undefined}
+                          breakdown={spellAttackInfo}
                         />
                       ) : combat.save ? (
                         <span className="spell-save">
-                          {castable && t('CD {dc}', { dc: d.spellSaveDc! })} {t(ABILITY_ABBR[combat.save])}
+                          {spellDc()} {t(ABILITY_ABBR[combat.save])}
                         </span>
                       ) : (
                         <span className="spell-save" />
@@ -501,6 +534,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                         label={t('Salvaguarda de {ability}', { ability: t(ABILITY_NAMES[a]) })}
                         bonus={d.saves[a].bonus}
                         disadvantage={d.saves[a].disadvantage ? armorReason : undefined}
+                        breakdown={{ parts: bd.saves[a] }}
                       />
                     </span>
                   ))}
@@ -523,6 +557,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                           label={term(SKILLS[s].name)}
                           bonus={d.skills[s].bonus}
                           disadvantage={skillDisadvantage(s)}
+                          breakdown={{ parts: bd.skills[s] }}
                         />
                       </span>
                     ))}
@@ -533,7 +568,10 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                   <span className="field-label">{t('Conjuração')}</span>
                   <div className="quick-chips">
                     <span className="quick-chip">
-                      {t('CD de magia')} <strong>{d.spellSaveDc}</strong>
+                      {t('CD de magia')}{' '}
+                      <strong>
+                        <BonusTip info={spellDcInfo!}>{d.spellSaveDc}</BonusTip>
+                      </strong>
                     </span>
                     <span className="quick-chip">
                       {t('Ataque de magia')}
@@ -542,6 +580,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                         label={t('Ataque de magia')}
                         bonus={d.spellAttack!}
                         disadvantage={d.armor.noSpellcasting ? armorReason : undefined}
+                        breakdown={spellAttackInfo}
                       />
                     </span>
                   </div>
@@ -566,6 +605,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                             bonus={d.modifiers[a] + d.checkBonus + d.d20Penalty}
                             className="mod"
                             disadvantage={d.checkDisadvantage[a] ? armorReason : undefined}
+                            breakdown={{ parts: bd.checks[a] }}
                           />
                           <span className="field-label">{t('Modificador')}</span>
                         </span>
@@ -594,6 +634,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                           bonus={d.saves[a].bonus}
                           className="bonus"
                           disadvantage={d.saves[a].disadvantage ? armorReason : undefined}
+                          breakdown={{ parts: bd.saves[a] }}
                         />
                         <span>{t('Salvaguarda')}</span>
                       </div>
@@ -625,6 +666,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                           bonus={d.skills[s].bonus}
                           className="bonus"
                           disadvantage={skillDisadvantage(s)}
+                          breakdown={{ parts: bd.skills[s] }}
                         />
                         <span className="grow">{term(SKILLS[s].name)}</span>
                         <span className="skill-ability">{t(ABILITY_ABBR[SKILLS[s].ability])}</span>
@@ -633,11 +675,18 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                   })}
                 </ul>
                 <p className="muted small passives">
-                  {t('Percepção passiva {perception} · Intuição passiva {insight} · Investigação passiva {investigation}', {
-                    perception: d.passivePerception,
-                    insight: d.passiveInsight,
-                    investigation: d.passiveInvestigation,
-                  })}
+                  {(
+                    [
+                      ['perception', t('Percepção passiva'), d.passivePerception],
+                      ['insight', t('Intuição passiva'), d.passiveInsight],
+                      ['investigation', t('Investigação passiva'), d.passiveInvestigation],
+                    ] as const
+                  ).map(([k, label, n], i) => (
+                    <Fragment key={k}>
+                      {i > 0 && ' · '}
+                      {label} <BonusTip info={passiveInfo(k, label)}>{n}</BonusTip>
+                    </Fragment>
+                  ))}
                 </p>
               </section>
             </div>
@@ -661,8 +710,8 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                     }
                   >
                     {sheet.acMode === 'auto' ? (
-                      <span className="field-value" title={t('Calculada pela armadura e escudo equipados')}>
-                        {d.armorClass}
+                      <span className="field-value">
+                        <BonusTip info={acInfo}>{d.armorClass}</BonusTip>
                       </span>
                     ) : (
                       num(sheet.armorClass, (n) => set({ armorClass: Math.max(0, Math.min(40, n)) }))
@@ -951,6 +1000,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                           bonus={derived.toHit}
                           className="strong"
                           disadvantage={derived.disadvantage.map((r) => t(r)).join(', ') || undefined}
+                          breakdown={{ parts: derived.hitParts }}
                         />
                       </td>
                       <td data-label={t('Dano')} className="cell-damage">
@@ -962,6 +1012,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                               damage={derived.damage}
                               crit={derived.crit}
                               versatile={derived.versatile}
+                              parts={derived.damageParts}
                             />
                           )}
                         </div>
@@ -1078,11 +1129,12 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                               bonus={d.spellAttack!}
                               className="strong"
                               disadvantage={d.armor.noSpellcasting ? armorReason : undefined}
+                              breakdown={spellAttackInfo}
                             />
                           )}
                           {combat.save && (
                             <span className="spell-save">
-                              {castable && t('CD {dc}', { dc: d.spellSaveDc! })} {t(ABILITY_ABBR[combat.save])}
+                              {spellDc()} {t(ABILITY_ABBR[combat.save])}
                             </span>
                           )}
                           {(!combat.attack || !castable) && !combat.save && <span className="muted">—</span>}
@@ -1128,7 +1180,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
               </label>
               {d.spellSaveDc !== undefined ? (
                 <>
-                  <Tile label={t('CD de magia')} value={d.spellSaveDc} />
+                  <Tile label={t('CD de magia')} value={<BonusTip info={spellDcInfo!}>{d.spellSaveDc}</BonusTip>} />
                   <div className="stat-tile">
                     <RollButton
                       kind="attack"
@@ -1136,6 +1188,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                       bonus={d.spellAttack!}
                       className="v"
                       disadvantage={d.armor.noSpellcasting ? armorReason : undefined}
+                      breakdown={spellAttackInfo}
                     />
                     <span className="l">{t('Ataque de magia')}</span>
                   </div>
@@ -1596,10 +1649,28 @@ function Field({ label, hint, children }: { label: string; hint?: ReactNode; chi
 
 const armorOk = (sheet: Sheet, a: ItemArmor) => sheet.armorTraining[a.kind === 'shield' ? 'shields' : a.kind];
 
-function DamageButtons({ name, damage, crit, versatile }: { name: string; damage: string; crit: string; versatile?: string }) {
+function DamageButtons({
+  name,
+  damage,
+  crit,
+  versatile,
+  parts,
+}: {
+  name: string;
+  damage: string;
+  crit: string;
+  versatile?: string;
+  parts?: BonusPart[];
+}) {
+  const label = t('Dano: {name}', { name });
   return (
     <span className="damage-rolls">
-      <DiceButton label={t('Dano: {name}', { name })} formula={damage} kind="damage" />
+      <DiceButton
+        label={label}
+        formula={damage}
+        kind="damage"
+        breakdown={parts?.length ? { title: label, parts, total: damage } : undefined}
+      />
       {versatile && (
         <DiceButton
           label={t('Dano com duas mãos: {name}', { name })}
