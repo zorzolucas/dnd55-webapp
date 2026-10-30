@@ -410,7 +410,7 @@ function CombatantRow({
       onClick={onSelect}
     >
       <span className="init">{c.canEdit ? <InitiativeInput c={c} act={act} /> : <strong>{c.initiative ?? '—'}</strong>}</span>
-      <Avatar name={c.name} />
+      <Avatar name={c.name} image={c.image} />
       <span className="grow who">
         <strong>{nameOf(c.name)}</strong>
         <span className="tags">
@@ -489,7 +489,7 @@ function CombatantPanel({ c, gm, act, onClose }: { c: CombatantView; gm: boolean
       <section className="card combatant-panel" ref={ref}>
         <div className="row between">
           <div className="row">
-            <Avatar name={c.name} />
+            <Avatar name={c.name} image={c.image} />
             <div>
               <h3 className="flush">{nameOf(c.name)}</h3>
               <span className="muted small">

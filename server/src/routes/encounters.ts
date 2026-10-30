@@ -7,6 +7,7 @@ import {
   characterSheetSchema,
   crXp,
   deriveMonster,
+  monsterImage,
   deriveStats,
   encounterActionSchema,
   encounterCreateSchema,
@@ -111,6 +112,7 @@ function toDto(
       conditions: c.conditions,
       canEdit: gm || ch?.ownerId === userId,
       ...(ch && { ownerName: ch.ownerName, level: totalLevel(ch.sheet) }),
+      ...(c.image && { image: c.image }),
       ...(numbers && { ac: c.ac, hp: c.hp }),
       ...(gm && { notes: c.notes, ...(c.kind === 'monster' && { cr: c.cr, xp: crXp(c.cr) }) }),
       ...(c.kind === 'character' && !ch && { missing: true }),
@@ -183,7 +185,7 @@ export function encounterRoutes(db: Db) {
   ): Promise<Combatant[]> {
     const out: Combatant[] = [];
     const names = () => [...state.combatants, ...out].map((c) => c.name);
-    const base = { initiative: null, conditions: [], notes: '', cr: '' };
+    const base = { initiative: null, conditions: [], notes: '', cr: '', image: '' };
     for (const spec of specs) {
       if (spec.kind === 'character') {
         const ch = chars.get(spec.characterId);
@@ -216,6 +218,7 @@ export function encounterRoutes(db: Db) {
             hp: { current: max, max, temp: 0 },
             hidden: spec.hidden,
             cr: m.cr,
+            image: monsterImage(m),
           });
         }
       } else {

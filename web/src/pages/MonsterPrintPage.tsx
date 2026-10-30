@@ -9,6 +9,7 @@ import {
   SKILLS,
   deriveMonster,
   formatModifier,
+  monsterImage,
   statblockTextPt,
   type Monster,
   type MonsterDto,
@@ -24,8 +25,9 @@ interface Options {
   columns: 1 | 2;
   tracker: boolean;
   notes: boolean;
+  images: boolean;
 }
-const DEFAULTS: Options = { columns: 2, tracker: true, notes: false };
+const DEFAULTS: Options = { columns: 2, tracker: true, notes: false, images: true };
 const OPTIONS_KEY = 'dnd55.printOptions';
 function loadOptions(): Options {
   try {
@@ -114,19 +116,35 @@ export function MonsterPrintPage() {
           <input type="checkbox" checked={o.notes} onChange={(e) => setO({ notes: e.target.checked })} />
           {t('Incluir notas do mestre')}
         </label>
+        <label className="inline">
+          <input type="checkbox" checked={o.images} onChange={(e) => setO({ images: e.target.checked })} />
+          {t('Imagens dos monstros')}
+        </label>
         <span className="muted small grow">{t('{n} monstros', { n: monsters.length })}</span>
       </section>
 
       <div className={`print-sheet cols-${o.columns}`}>
         {monsters.map((m) => (
-          <QuickCard key={m.id} monster={m.data} tracker={o.tracker} notes={o.notes} />
+          <QuickCard key={m.id} monster={m.data} tracker={o.tracker} notes={o.notes} images={o.images} />
         ))}
       </div>
     </>
   );
 }
 
-function QuickCard({ monster: m, tracker, notes }: { monster: Monster; tracker: boolean; notes: boolean }) {
+function QuickCard({
+  monster: m,
+  tracker,
+  notes,
+  images,
+}: {
+  monster: Monster;
+  tracker: boolean;
+  notes: boolean;
+  images: boolean;
+}) {
+  const [imageFailed, setImageFailed] = useState(false);
+  const image = images && !imageFailed ? monsterImage(m) : '';
   const d = deriveMonster(m);
   const edition = m.edition ?? '55';
   const size = m.size.map((x) => t(SIZE_NAMES[x])).join(` ${t('ou')} `);
@@ -160,7 +178,8 @@ function QuickCard({ monster: m, tracker, notes }: { monster: Monster; tracker: 
   return (
     <article className="quick-card">
       <header className="qc-head">
-        <div>
+        {image && <img className="qc-token" src={image} alt="" onError={() => setImageFailed(true)} />}
+        <div className="grow">
           <h2>{term(m.name, 'monster')}</h2>
           <p className="qc-sub">{subtitle}</p>
         </div>

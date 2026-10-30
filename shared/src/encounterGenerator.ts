@@ -94,6 +94,8 @@ export interface GeneratorOptions {
   // Monstros que o mestre quer no encontro: entram ao menos uma vez e o
   // gerador decide quantos de cada.
   required?: string[];
+  // Quantos de cada monstro (pelo id): o mínimo entra sempre, o máximo é o teto.
+  quantities?: Record<string, { min?: number; max?: number }>;
 }
 
 export interface GeneratedEncounter {
@@ -141,18 +143,23 @@ const costFor = (o: GeneratorOptions): Cost =>
 const plus = (p: Pick, m: MonsterCandidate, n: number): Pick => new Map(p).set(m, (p.get(m) ?? 0) + n);
 const randInt = (rng: () => number, lo: number, hi: number) => lo + Math.floor(rng() * (hi - lo + 1));
 const choose = <T>(rng: () => number, list: T[]) => list[Math.floor(rng() * list.length)];
+// Teto de cópias de cada monstro (sem quantidade definida, só o limite de monstros).
+type Cap = (m: MonsterCandidate) => number;
+const capFor = (o: GeneratorOptions): Cap => (m) => o.quantities?.[m.id]?.max ?? Infinity;
+const minOf = (o: GeneratorOptions, m: MonsterCandidate) => Math.max(0, o.quantities?.[m.id]?.min ?? 0);
 
 // Acrescenta monstros até gastar o orçamento (ou o limite de monstros).
-function fill(p: Pick, pool: MonsterCandidate[], target: number, maxMonsters: number, maxKinds: number, rng: () => number, cost: Cost) {
+function fill(p: Pick, pool: MonsterCandidate[], target: number, maxMonsters: number, maxKinds: number, rng: () => number, cost: Cost, cap: Cap) {
   for (let guard = 0; guard < 50; guard++) {
     const slots = maxMonsters - countOf(p);
     if (cost(p) >= target || slots <= 0) return;
     const kinds = p.size >= maxKinds ? [...p.keys()] : pool;
-    const fits = kinds.filter((m) => cost(plus(p, m, 1)) <= target);
+    const fits = kinds.filter((m) => (p.get(m) ?? 0) < cap(m) && cost(plus(p, m, 1)) <= target);
     if (!fits.length) return;
     const m = choose(rng, fits);
+    const room = Math.min(slots, cap(m) - (p.get(m) ?? 0));
     let most = 1;
-    while (most < slots && cost(plus(p, m, most + 1)) <= target) most++;
+    while (most < room && cost(plus(p, m, most + 1)) <= target) most++;
     p.set(m, (p.get(m) ?? 0) + randInt(rng, 1, most));
   }
 }
@@ -166,20 +173,24 @@ function attempt(
   rng: () => number,
 ): Pick {
   const cost = costFor(o);
-  const p: Pick = new Map(required.map((m) => [m, 1]));
+  const cap = capFor(o);
+  const p: Pick = new Map(required.map((m) => [m, Math.max(1, minOf(o, m))]));
   const shape = o.shape === 'any' ? choose(rng, ['solo', 'leader', 'group', 'horde'] as const) : o.shape;
   const sorted = [...pool].sort((a, b) => crXp(b.cr) - crXp(a.cr));
   if (required.length) {
     // Primeiro só os escolhidos; se não fecham a dificuldade (limite de monstros),
     // completa com outros dos filtros.
-    const reach = o.maxMonsters * Math.max(...required.map((m) => crXp(m.cr)));
+    const reach = Math.min(
+      o.maxMonsters * Math.max(...required.map((m) => crXp(m.cr))),
+      required.reduce((sum, m) => sum + Math.min(cap(m), o.maxMonsters) * crXp(m.cr), 0),
+    );
     if (reach >= floor) {
-      fill(p, required, target, o.maxMonsters, required.length, rng, cost);
+      fill(p, required, target, o.maxMonsters, required.length, rng, cost, cap);
       return p;
     }
     // Deixa vagas para os complementos.
-    fill(p, required, target, randInt(rng, required.length, Math.max(required.length, o.maxMonsters - 1)), required.length, rng, cost);
-    fill(p, pool, target, o.maxMonsters, required.length + 2, rng, cost);
+    fill(p, required, target, randInt(rng, required.length, Math.max(required.length, o.maxMonsters - 1)), required.length, rng, cost, cap);
+    fill(p, pool, target, o.maxMonsters, required.length + 2, rng, cost, cap);
     return p;
   }
   if (shape === 'solo') {
@@ -194,15 +205,15 @@ function attempt(
     if (leaders.length) p.set(choose(rng, leaders), 1);
     const leaderXp = xpOf(p);
     const minions = pool.filter((m) => crXp(m.cr) <= Math.max(1, leaderXp / 3));
-    fill(p, minions.length ? minions : pool, target, o.maxMonsters, 2, rng, cost);
+    fill(p, minions.length ? minions : pool, target, o.maxMonsters, 2, rng, cost, cap);
     return p;
   }
   if (shape === 'horde') {
     const small = pool.filter((m) => crXp(m.cr) <= target / 5);
-    fill(p, small.length ? small : pool, target, o.maxMonsters, 2, rng, cost);
+    fill(p, small.length ? small : pool, target, o.maxMonsters, 2, rng, cost, cap);
     return p;
   }
-  fill(p, pool, target, o.maxMonsters, 3, rng, cost);
+  fill(p, pool, target, o.maxMonsters, 3, rng, cost, cap);
   return p;
 }
 
@@ -228,15 +239,18 @@ export function generateEncounters(
   const floor = i <= 0 ? (o.edition === '2014' ? encounterDifficulty(o.levels, [], '2014').thresholds!.easy : target / 2) : budget[levels[i - 1]];
   const cost = costFor(o);
 
-  const required = (o.required ?? [])
+  // Escolhidos à mão e os que têm quantidade mínima entram sempre.
+  const wanted = new Set([...(o.required ?? []), ...Object.keys(o.quantities ?? {}).filter((id) => (o.quantities![id].min ?? 0) > 0)]);
+  const required = [...wanted]
     .map((id) => candidates.find((m) => m.id === id))
     .filter((m): m is MonsterCandidate => !!m);
   const pool = filterCandidates(candidates, o);
   if (!required.length && !pool.length) {
     return { options: [], pool: 0, message: 'Nenhum monstro passou nos filtros. Afrouxe o ND, o tipo ou o ambiente.' };
   }
-  const requiredXp = cost(new Map(required.map((m) => [m, 1])));
-  if (required.length > o.maxMonsters) {
+  const start: Pick = new Map(required.map((m) => [m, Math.max(1, minOf(o, m))]));
+  const requiredXp = cost(start);
+  if (countOf(start) > o.maxMonsters) {
     return { options: [], pool: pool.length, message: 'Há mais monstros escolhidos do que o limite de monstros.' };
   }
 

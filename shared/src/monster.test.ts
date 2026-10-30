@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { adjustDamageFormula, import5etools, pre55Adjustment, stripTags } from './import5etools';
-import { averageDice, crProficiencyBonus, crXp, deriveMonster, newMonster, rollDice, rolledDice, speedLabel, splitRollable } from './monster';
+import { averageDice, crProficiencyBonus, crXp, deriveMonster, fivetoolsTokenUrl, monsterImage, newMonster, rollDice, rolledDice, speedLabel, splitRollable } from './monster';
 
 // Formato do 5etools (MM 2024), resumido.
 const goblin = {
@@ -218,5 +218,28 @@ describe('cálculos do monstro', () => {
       { dice: '2d8', text: '2d8' },
       { dice: '12d6', text: '12d6' },
     ]);
+  });
+});
+
+describe('imagens do 5etools', () => {
+  const IMG = 'https://cdn.jsdelivr.net/gh/5etools-mirror-3/5etools-img@main/bestiary/tokens';
+
+  it('monta o endereço do token como o 5etools (ASCII, sem aspas)', () => {
+    expect(fivetoolsTokenUrl('Goblin Warrior', 'XMM')).toBe(`${IMG}/XMM/Goblin%20Warrior.webp`);
+    expect(fivetoolsTokenUrl('Môrgæn', 'AI')).toBe(`${IMG}/AI/Morgaen.webp`);
+    expect(fivetoolsTokenUrl('Rosavalda "Rose" Durst', 'CoS')).toBe(`${IMG}/CoS/Rosavalda%20Rose%20Durst.webp`);
+  });
+
+  it('a importação grava o token quando o 5etools tem um', () => {
+    const [withToken, without] = import5etools({ monster: [{ ...goblin, hasToken: true }, { ...goblin, name: 'Outro' }] }).monsters;
+    expect(withToken.image).toBe(`${IMG}/XMM/Goblin%20Warrior.webp`);
+    expect(without.image).toBe('');
+  });
+
+  it('monstros importados antes do campo usam o token pelo nome; criados no app, nenhum', () => {
+    const old = { ...newMonster(), name: 'Goblin Boss', origin: { kind: '5etools' as const, source: 'XMM' } };
+    expect(monsterImage(old)).toBe(`${IMG}/XMM/Goblin%20Boss.webp`);
+    expect(monsterImage({ ...old, image: '' })).toBe('');
+    expect(monsterImage(newMonster())).toBe('');
   });
 });

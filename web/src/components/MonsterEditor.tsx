@@ -12,6 +12,7 @@ import {
   averageDice,
   deriveMonster,
   formatModifier,
+  monsterImage,
   type Monster,
   type MonsterEntry,
   type Size,
@@ -104,6 +105,9 @@ export function MonsterEditor({ monster: m, onChange }: { monster: Monster; onCh
             </select>
           </Field>
           <Field label={t('Nota do ND')}>{text(m.crNote, (crNote) => set({ crNote }), t('XP 20.000 no covil'))}</Field>
+          <Field label={t('Imagem (endereço)')} hint={t('Token do 5etools ou qualquer imagem da web; em branco, sem imagem.')} wide>
+            {text(monsterImage(m), (image) => set({ image: image.trim() }), 'https://…')}
+          </Field>
         </div>
       </section>
 

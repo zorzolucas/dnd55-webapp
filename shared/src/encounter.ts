@@ -29,6 +29,7 @@ export const combatantSchema = z.object({
   conditions: z.array(z.enum(CONDITION_KEYS as [Condition, ...Condition[]])).default([]),
   hidden: z.boolean().default(false), // só o mestre vê (emboscadas, reforços)
   cr: z.string().max(10).default(''),
+  image: z.string().max(500).default(''), // retrato do monstro, copiado ao entrar no combate
   notes: z.string().max(1000).default(''),
 });
 export type Combatant = z.infer<typeof combatantSchema>;

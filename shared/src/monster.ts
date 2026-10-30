@@ -97,6 +97,13 @@ export const monsterSchema = z.object({
   legendaryUses: z.number().int().min(0).max(20).default(3),
   legendaryIntro: z.string().max(2000).default(''),
   notes: z.string().max(10000).default(''),
+  // Retrato (URL http/https). Sem o campo, monstros do 5etools usam o token do livro;
+  // vazio desliga a imagem.
+  image: z
+    .string()
+    .max(500)
+    .regex(/^(https?:\/\/\S+)?$/, 'A imagem precisa ser um endereço http ou https.')
+    .optional(),
   // De onde veio: criado no app ou importado (ex.: 5etools, livro XMM, p. 142).
   origin: z
     .object({
@@ -108,6 +115,29 @@ export const monsterSchema = z.object({
 });
 
 export type Monster = z.infer<typeof monsterSchema>;
+
+// Imagens do 5etools: o espelho do repositório de imagens, servido pelo jsDelivr. Os
+// tokens seguem o nome do monstro em ASCII e sem aspas (Parser.nameToTokenName do 5etools):
+// "Môrgæn" → AI/Morgaen.webp. As imagens são arte da WotC e outras editoras; o app só
+// aponta para elas, como os dados do 5etools.
+export const FIVETOOLS_IMG_URL = 'https://cdn.jsdelivr.net/gh/5etools-mirror-3/5etools-img@main';
+
+const tokenName = (name: string) =>
+  name
+    .replace(/[æÆœŒß]/g, (c) => ({ æ: 'ae', Æ: 'AE', œ: 'oe', Œ: 'OE', ß: 'ss' })[c]!)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/"/g, '');
+
+export const fivetoolsTokenUrl = (name: string, source: string) =>
+  `${FIVETOOLS_IMG_URL}/bestiary/tokens/${encodeURIComponent(source)}/${encodeURIComponent(tokenName(name))}.webp`;
+
+// Imagem a mostrar ('' = nenhuma). Monstros importados antes do campo existir usam o
+// token pelo nome; se ele foi renomeado, a imagem não carrega e o app mostra a inicial.
+export function monsterImage(m: Pick<Monster, 'name' | 'image' | 'origin'>): string {
+  if (m.image !== undefined) return m.image;
+  return m.origin.kind === '5etools' && m.origin.source ? fivetoolsTokenUrl(m.name, m.origin.source) : '';
+}
 
 export const MONSTER_SECTIONS = [
   ['traits', 'Traços'],
