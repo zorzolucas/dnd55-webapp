@@ -21,6 +21,11 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 - Rolagens: **dano e cura mostram o ícone do dado** usado (d4, d6, d8, d10, d12) ao lado da
   fórmula, na ficha, nas magias e no bestiário. Os ícones de dados ficaram um pouco maiores.
 
+### Corrigido
+
+- Ficha: na aba Ataques e magias, o quadro **Conjuração** voltou a ocupar a largura toda,
+  alinhado com os outros (estava recuado para a direita depois das Características usáveis).
+
 ## 2026-10-30
 
 ### Adicionado

@@ -297,12 +297,12 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; margin: 0 14p
 
 .sheet-grid { display: grid; grid-template-columns: 190px 1fr 1.3fr; gap: 16px; align-items: start; }
 .sheet-grid > .card { margin: 0; }
-.sheet-grid > .card:last-child:nth-child(4) { grid-column: 2 / span 2; }
+.sheet-grid > .card:last-child:nth-child(4):not(.span-all) { grid-column: 2 / span 2; }
 .sheet-grid h3:first-child { margin-top: 0; }
 .span-all { grid-column: 1 / -1; }
 @media (max-width: 1000px) {
   .sheet-grid { grid-template-columns: 1fr 1fr; }
-  .sheet-grid > .card:last-child:nth-child(4) { grid-column: auto; }
+  .sheet-grid > .card:last-child:nth-child(4):not(.span-all) { grid-column: auto; }
 }
 @media (max-width: 640px) { .sheet-grid { grid-template-columns: 1fr; } }
 
