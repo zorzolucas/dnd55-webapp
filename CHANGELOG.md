@@ -76,6 +76,9 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ### Corrigido
 
+- Ficha: na aba Ataques e magias, o quadro **Conjuração** voltou a ocupar a largura toda,
+  alinhado com os outros (estava recuado para a direita depois das Características usáveis).
+  ([#51](https://github.com/zorzolucas/dnd55-webapp/pull/51))
 - Dados 3D: **o arremesso tem força constante**. Antes cada rolagem sorteava a força, e os
   dados às vezes mal saíam do canto e às vezes voavam de parede em parede; agora a força
   só varia um pouco, segue o ajuste de "Força do arremesso" e os dados vêm de qualquer lado.
