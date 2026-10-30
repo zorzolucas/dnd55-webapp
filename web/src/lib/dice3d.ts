@@ -67,6 +67,35 @@ const KEY = 'dnd55.dados3d';
 const ASSETS = '/dados/';
 const SHAPES = [4, 6, 8, 10, 12, 20];
 const MAX_WAIT_MS = 6000;
+const THROW_SPEED = 2.3; // em meias-diagonais da tela, com força 1 (a mediana do sorteio original)
+const THROW_JITTER = 0.08; // variação de ±8% entre um arremesso e outro
+
+// A biblioteca sorteia um ponto qualquer da tela e joga os dados com velocidade
+// proporcional à distância até ele: dava de quase parado a 8 vezes mais forte, e quase
+// sempre para o mesmo lado. Aqui a direção é livre e a velocidade só varia um pouco.
+export function throwVector(halfWidth: number, halfHeight: number, strength: number, random = Math.random) {
+  const angle = random() * Math.PI * 2;
+  const reach = Math.hypot(halfWidth, halfHeight);
+  const speed = THROW_SPEED * reach * strength * (1 + (random() * 2 - 1) * THROW_JITTER);
+  // A biblioteca usa a velocidade como (alvo / distância) * força.
+  return { target: { x: Math.cos(angle) * reach, y: Math.sin(angle) * reach }, speed, distance: reach };
+}
+
+interface ThrowInternals {
+  display: { currentWidth: number; currentHeight: number };
+  strength: number;
+  getNotationVectors(notation: string, target: { x: number; y: number }, speed: number, distance: number): unknown;
+  startClickThrow(notation: string): unknown;
+}
+
+// Troca o lançamento sorteado da biblioteca pelo nosso (vale para roll e add).
+function steadyThrow(b: DiceBox) {
+  const inner = b as unknown as ThrowInternals;
+  inner.startClickThrow = (notation) => {
+    const { target, speed, distance } = throwVector(inner.display.currentWidth, inner.display.currentHeight, inner.strength);
+    return inner.getNotationVectors(notation, target, speed, distance);
+  };
+}
 
 export function getDiceSettings(): DiceSettings {
   const base = { ...DEFAULT_DICE, enabled: !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches };
@@ -136,6 +165,7 @@ function load(s: DiceSettings): Promise<DiceBox | null> {
       },
     });
     await b.initialize();
+    steadyThrow(b);
     return b;
   })().catch(() => {
     // sem WebGL ou erro ao carregar: segue só com o resultado em texto
