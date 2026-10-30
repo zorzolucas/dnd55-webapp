@@ -254,9 +254,6 @@ export function MonstersPage() {
           <Link className="button" to="/encontros/gerar">
             {t('Gerar encontro')}
           </Link>
-          <Link className="button" to="/tesouro/gerar">
-            {t('Gerar tesouro')}
-          </Link>
           <Link className="button" to="/monstros/importar">
             {t('Importar JSON')}
           </Link>

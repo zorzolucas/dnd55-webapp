@@ -12,7 +12,7 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ### Adicionado
 
-- **Gerador de tesouro** (Bestiário → Gerar tesouro): o mestre escolhe os **tipos de loot**
+- **Gerador de tesouro**, numa aba própria **Tesouro**: o mestre escolhe os **tipos de loot**
   (moedas, gemas, objetos de arte, armas, armaduras, poções, pergaminhos, outros itens
   mágicos, equipamento) e a **qualidade** (comum, incomum, raro, muito raro, lendário).
   Moedas, gemas e arte seguem as tabelas do Livro do Mestre (2024 ou 2014, conforme a
@@ -21,6 +21,8 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ### Alterado
 
+- Inventário da ficha: Qtd., Peso, Equipar, Sintonizado e Notas ficam **alinhados com o nome
+  do item**, mesmo quando ele mostra dano, sintonização e propriedades embaixo.
 - Idioma: em português, **tudo que tem nome sai traduzido**, mesmo sem tradução oficial:
   magias, itens, talentos, subclasses, espécies, antecedentes, monstros e os nomes das
   ações e traços dos statblocks. Só nomes próprios (Strahd, Blackrazor) ficam no original.

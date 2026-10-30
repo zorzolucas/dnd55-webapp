@@ -1198,7 +1198,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                 </label>
               ))}
             </div>
-            <table className="table">
+            <table className="table inventory-table align-top">
               <thead>
                 <tr>
                   <th>{t('Item')}</th>
@@ -1250,7 +1250,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                           onChange={(e) => upd({ weight: Math.max(0, +e.target.value) })}
                         />
                       </td>
-                      <td>
+                      <td className={isGear ? 'cell-equip' : 'cell-check'}>
                         {isGear ? (
                           <button
                             className={`pill equip ${it.equipped ? 'on' : ''}`}
@@ -1269,7 +1269,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                           />
                         )}
                       </td>
-                      <td>
+                      <td className="cell-check">
                         <input
                           type="checkbox"
                           checked={it.attuned}
@@ -1278,7 +1278,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                         />
                       </td>
                       <td>{text(itemNotes(it.notes), (s) => upd({ notes: s }))}</td>
-                      <td>
+                      <td className="cell-remove">
                         {!readOnly && (
                           <button
                             className="link"

@@ -861,6 +861,7 @@ button.roll.dice.temp { color: var(--gold); }
    (detalhes da magia, "guardada") não empurra as outras células. */
 .table.align-top td { vertical-align: top; padding-top: 8px; padding-bottom: 8px; }
 .table.align-top td.cell-check, .table.align-top td.cell-roll, .table.align-top td.cell-remove { padding-top: 17px; }
+.table.align-top td.cell-equip { padding-top: 13px; }
 .table.align-top td.cell-roll button.roll { min-height: 22px; }
 .damage-cell { min-height: 38px; }
 .attacks-table td.cell-check, .attacks-table th:nth-child(3) { text-align: center; }
@@ -962,10 +963,10 @@ button.roll.dice.temp { color: var(--gold); }
   :root { --tabbar-h: 58px; }
   .main-tabs.top { display: none; }
   .main-tabs.bottom {
-    display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 48;
-    padding: 4px 8px calc(4px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: rgba(11, 10, 9, 0.94); backdrop-filter: blur(8px);
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: fixed; left: 0; right: 0; bottom: 0; z-index: 48;
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: rgba(11, 10, 9, 0.94); backdrop-filter: blur(8px);
   }
-  .main-tabs.bottom a { flex-direction: column; justify-content: center; gap: 1px; height: 50px; font-size: 0.72rem; }
+  .main-tabs.bottom a { flex-direction: column; justify-content: center; gap: 1px; height: 50px; font-size: 0.7rem; min-width: 0; white-space: nowrap; }
   .main-tabs.bottom a.on { background: var(--accent-soft); }
   .main-tab-icon { font-size: 1.15rem; line-height: 1; }
   .topbar nav { gap: 8px; }
