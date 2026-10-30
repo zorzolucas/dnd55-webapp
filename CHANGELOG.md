@@ -12,6 +12,18 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ### Adicionado
 
+- Ficha: **atributo alternativo nos ataques com arma**. Abaixo do atributo de cada ataque
+  aparecem as opções que a ficha libera: Pacto da Lâmina 5.5 (Carisma na arma vinculada,
+  com proficiência), Guerreiro Maldito do Lâmina Maldita (Carisma, arma sem Duas Mãos),
+  Pronto para a Batalha do Ferreiro de Batalha (Inteligência em armas mágicas), Canção da
+  Lâmina do Cantor da Lâmina 5.5 (Inteligência), Artes Marciais do Monge (Destreza nas
+  armas de monge), Bordão Místico (atributo de conjuração na Clava e no Bordão), Golpe
+  Certeiro 5.5 e Disfarce Transcendental de Tasha. Um toque usa, outro volta ao normal.
+- Ficha: **características usáveis** na aba Ataques e magias, com o tipo de ação (Ação,
+  Ação Bônus, Reação), usos marcados ao usar e recuperáveis, e recarga no descanso. Os usos
+  vêm do texto ou da tabela da classe (Fúria, Forma Selvagem, Canalizar Divindade) e podem
+  ser trocados. Pacto da Lâmina e Guerreiro Maldito escolhem a arma vinculada ali mesmo.
+  Na aba Traços, "Usável" mostra ou esconde qualquer característica dessa lista.
 - Ficha: **itens mágicos que dão bônus entram nas contas** quando estão equipados (e
   sintonizados, se o item pedir). Armas +1/+2/+3 somam no acerto e no dano; armaduras e
   escudos +N, na CA; Anel e Manto de Proteção dão +1 na CA e nas salvaguardas; Braceletes

@@ -105,6 +105,10 @@ export const featureSchema = z.object({
   name: z.string().max(80),
   source: z.string().max(60).default(''), // classe, espécie, talento de origem...
   description: z.string().max(20000).default(''),
+  // Lista de usáveis: true mostra, false esconde; sem valor, decide pelo texto.
+  usable: z.boolean().optional(),
+  uses: z.object({ max: z.number().int().min(0).max(99), used: z.number().int().min(0).max(99) }).optional(),
+  attackId: z.string().optional(), // arma vinculada (Pacto da Lâmina, Guerreiro Maldito)
 });
 
 export const spellSchema = z.object({
