@@ -12,6 +12,13 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ### Adicionado
 
+- Idioma: **descrições em português** de magias, truques, talentos, opções de classe
+  (Invocações, Metamagia, Estilos de Luta…), características de classe e subclasse e traços
+  de espécie e antecedente, nas duas edições, na criação de personagem e na ficha. A
+  tradução é automática (`npm run traducoes:descricoes`, com o Claude e o glossário do app)
+  e fica fora do git, como os dados do 5etools; o que ainda não foi traduzido continua em
+  inglês.
+
 - Ficha: **itens mágicos que dão bônus entram nas contas** quando estão equipados (e
   sintonizados, se o item pedir). Armas +1/+2/+3 somam no acerto e no dano; armaduras e
   escudos +N, na CA; Anel e Manto de Proteção dão +1 na CA e nas salvaguardas; Braceletes

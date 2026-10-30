@@ -12,6 +12,7 @@ import {
   type CatalogSpell,
   type CharacterCatalog,
   type CharacterCatalogBuild,
+  type DescriptionsPt,
   type MonsterCatalogBuild,
   type MonsterCatalogIndex,
 } from '@dnd55/shared';
@@ -123,7 +124,25 @@ const monsterBuild = memo<MonsterCatalogBuild>(async () => {
   return buildMonsterCatalog({ bestiaryFiles, published: dates.published, books: dates.names });
 });
 
+// Descrições traduzidas por `npm run traducoes:descricoes` (fora do git, como o 5etools):
+// data/traducoes/descricoes-pt.json (ou DESCRICOES_PT_FILE) ou DESCRICOES_PT_URL. Sem nenhum dos dois, as
+// descrições ficam em inglês.
+const descriptionsPt = memo<Map<string, string>>(async () => {
+  const url = process.env.DESCRICOES_PT_URL;
+  let raw: string;
+  if (url) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`descrições respondeu ${res.status}`);
+    raw = await res.text();
+  } else {
+    const file = process.env.DESCRICOES_PT_FILE ?? resolve(process.cwd(), '../data/traducoes/descricoes-pt.json');
+    raw = await readFile(file, 'utf8'); // sem arquivo: tenta de novo na próxima vez
+  }
+  return new Map(Object.entries(JSON.parse(raw) as DescriptionsPt));
+});
+
 const MAX_ENTRIES = 200;
+const MAX_DESCRIPTION_KEYS = 2000;
 
 const EMPTY: CharacterCatalog = {
   available: false,
@@ -216,6 +235,22 @@ export function catalogRoutes() {
       browserCache(res).json(await itemCatalog());
     } catch {
       res.status(502).json({ error: 'Não foi possível ler os itens do 5etools.' });
+    }
+  });
+
+  // Parágrafos traduzidos das descrições, pelas chaves de paragraphKey.
+  r.post('/descriptions-pt', async (req, res) => {
+    const keys = z.array(z.string().max(20)).max(MAX_DESCRIPTION_KEYS).parse(req.body?.keys);
+    try {
+      const pt = await descriptionsPt();
+      const out: DescriptionsPt = {};
+      for (const k of keys) {
+        const v = pt.get(k);
+        if (v) out[k] = v;
+      }
+      res.json(out);
+    } catch {
+      res.json({});
     }
   });
 

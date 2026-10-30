@@ -2,6 +2,7 @@ import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { catalogKey, type CatalogOrigin } from '@dnd55/shared';
 import { useEdition } from '../lib/edition';
 import { getLocale, t, term } from '../lib/i18n';
+import { Description, useDescription } from '../lib/descriptions';
 
 // Lista pesquisável de opções do catálogo do 5etools, com o livro de origem (e
 // a marca pré-5.5) em cada opção. Serve para escolha única (espécie, antecedente) ou múltipla
@@ -117,7 +118,7 @@ export function CatalogList<T extends CatalogOrigin>({
                   ⓘ
                 </button>
               </div>
-              {open === key && <div className="choice-details">{details(it) || t('Sem descrição.')}</div>}
+              {open === key && <div className="choice-details">{details(it) ? <Description text={details(it)} /> : t('Sem descrição.')}</div>}
             </Fragment>
           );
         })}
@@ -133,11 +134,12 @@ export function CatalogList<T extends CatalogOrigin>({
 
 // Texto longo do 5etools (características, magias), recolhido por padrão.
 export function RulesText({ title, text, open = false }: { title: ReactNode; text: string; open?: boolean }) {
+  const shown = useDescription(text);
   if (!text) return <div className="rules-text empty">{title}</div>;
   return (
     <details className="rules-text" open={open}>
       <summary>{title}</summary>
-      <div className="body">{text}</div>
+      <div className="body">{shown}</div>
     </details>
   );
 }

@@ -14,9 +14,11 @@
     "test": "vitest run",
     "typecheck": "tsc -p shared && tsc -p server && tsc -p web",
     "dados:5etools": "node scripts/baixar-5etools.mjs",
-    "traducoes": "tsx scripts/traducoes-faltando.ts"
+    "traducoes": "tsx scripts/traducoes-faltando.ts",
+    "traducoes:descricoes": "tsx scripts/traduzir-descricoes.ts"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.3.0",
     "concurrently": "^10.0.6",
     "typescript": "~5.9.3",
     "vitest": "^5.0.5"

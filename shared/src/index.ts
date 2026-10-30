@@ -22,3 +22,4 @@ export * from './statblockText';
 export * from './customBackground';
 export * from './homebrew';
 export * from './characterEdit';
+export * from './descriptionPt';

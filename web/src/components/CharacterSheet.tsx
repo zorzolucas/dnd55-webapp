@@ -50,6 +50,7 @@ import { ItemPropsEditor } from './ItemPropsEditor';
 import { spellListNotes } from '../lib/spellLists';
 import { useCharacterCatalog, useSpellCatalog } from '../lib/catalog';
 import { classLabelText, feet, itemNotes, spellMeta, t, term, terms, tk } from '../lib/i18n';
+import { Description, useDescription } from '../lib/descriptions';
 
 interface Props {
   sheet: Sheet;
@@ -242,7 +243,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                             {sp.components && (
                               <p className="muted small">{t('Componentes: {components}', { components: sp.components })}</p>
                             )}
-                            {sp.description}
+                            <Description text={sp.description} />
                           </div>
                         </details>
                       )}
@@ -1327,7 +1328,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                       </button>
                     )}
                   </div>
-                  {area(f.description, (s) => upd({ description: s }), 3)}
+                  <DescriptionArea value={f.description} onChange={(s) => upd({ description: s })} readOnly={readOnly} />
                   <FeatureDice name={f.name} text={f.description} />
                 </div>
               );
@@ -1404,6 +1405,13 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
 }
 
 // Efeitos da exaustão no idioma da tela (como exhaustionEffects, em shared).
+// Descrição de traço ou característica: em PT, o texto do 5etools aparece traduzido, e o que o
+// jogador escrever a partir dele fica gravado como está na tela.
+function DescriptionArea({ value, onChange, readOnly }: { value: string; onChange(s: string): void; readOnly: boolean }) {
+  const shown = useDescription(value);
+  return <textarea value={shown} disabled={readOnly} rows={3} onChange={(e) => onChange(e.target.value)} />;
+}
+
 function exhaustionText(sheet: Sheet): string {
   const n = sheet.exhaustion;
   if (sheet.edition === '2014')

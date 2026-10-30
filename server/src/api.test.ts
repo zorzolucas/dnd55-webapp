@@ -1,7 +1,10 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { import5etools, newCharacterSheet, newMonster } from '@dnd55/shared';
+import { import5etools, newCharacterSheet, newMonster, paragraphKey } from '@dnd55/shared';
 import { createApp } from './app';
 import { openDb } from './db';
 
@@ -172,6 +175,17 @@ describe('monstros', () => {
     expect(idx.status).toBe(200);
     expect(Array.isArray(idx.body.monsters)).toBe(true);
     expect((await call('POST', '/catalog/monsters-entries', t, { keys: [] })).status).toBe(400);
+  });
+
+  it('entrega os parágrafos traduzidos das descrições que existirem', async () => {
+    const t = await register('descricoes');
+    const key = paragraphKey('You gain a feat.')!;
+    const file = join(mkdtempSync(join(tmpdir(), 'dnd55-')), 'descricoes-pt.json');
+    writeFileSync(file, JSON.stringify({ [key]: 'Você ganha um talento.' }));
+    process.env.DESCRICOES_PT_FILE = file;
+    const res = await call('POST', '/catalog/descriptions-pt', t, { keys: [key, 'outra'] });
+    expect(res.body).toEqual({ [key]: 'Você ganha um talento.' });
+    expect((await call('POST', '/catalog/descriptions-pt', undefined, { keys: [key] })).status).toBe(401);
   });
 });
 

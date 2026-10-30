@@ -78,9 +78,11 @@ Para testar o build localmente: `vercel build`; para rodar os dois serviços jun
   classes, magias, itens, monstros, condições etc. seguem a tradução oficial brasileira
   (Galápagos) e, onde ela não existe, uma tradução própria; só nomes próprios ficam no
   original. No bestiário, as frases-padrão dos statblocks (ataque, dano, salvaguardas,
-  conjuração) também saem em português. Descrições longas (prosa do 5etools e o que o
-  jogador escreve) ficam no idioma em que estão. `npm run traducoes` lista o que ainda
-  falta traduzir.
+  conjuração) também saem em português. As descrições de magias, talentos, características
+  e traços saem em português depois de rodar `npm run traducoes:descricoes` (tradução
+  automática com o Claude, guardada fora do git; veja docs/arquitetura.md); sem isso,
+  ficam em inglês. O que o jogador escreve fica como está. `npm run traducoes` lista os
+  nomes que ainda faltam traduzir.
 
 Resumo para jogadores e mestres em [docs/funcionalidades.md](docs/funcionalidades.md).
 Detalhes técnicos em [docs/arquitetura.md](docs/arquitetura.md) e

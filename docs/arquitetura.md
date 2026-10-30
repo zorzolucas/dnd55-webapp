@@ -84,7 +84,25 @@ a interface e os nomes de jogo na hora de mostrar; nada do que está gravado mud
   frase as fórmulas do 5etools (ataque, acerto, dano, salvaguardas, conjuração, listas de
   magias). Uma frase só é trocada se não sobrar nenhuma palavra em inglês; a prosa própria
   de cada monstro fica no original.
-- Não são traduzidos: descrições longas (texto do 5etools e o que o jogador escreve) e o
+- Descrições do 5etools (magias, talentos, opções de classe, características de classe e
+  subclasse, traços de espécie e de antecedente): `npm run traducoes:descricoes`
+  (`scripts/traduzir-descricoes.ts`, precisa de `ANTHROPIC_API_KEY`) traduz com o Claude,
+  parágrafo por parágrafo, com o glossário do app (os nomes de cada texto que têm tradução
+  vão junto no pedido) e um vocabulário de regras fixo no prompt. O resultado fica em
+  `data/traducoes/descricoes-pt.json` (fora do git, como o 5etools: é texto dos livros),
+  no formato { chave do parágrafo: português }; a chave é um hash do parágrafo em inglês
+  (`paragraphKey`, `shared/src/descriptionPt.ts`). O script pode ser interrompido e rodado
+  de novo (pula o que já tem), aceita `--estimar`, `--limite N`, `--so magias,talentos,...`
+  e `--refazer`, e o modelo muda com `TRADUCAO_MODELO`. Rode de novo depois de atualizar o
+  catálogo.
+- O servidor lê o arquivo (ou `DESCRICOES_PT_FILE`, ou `DESCRICOES_PT_URL` no deploy) e
+  responde `POST /api/catalog/descriptions-pt` com os parágrafos pedidos. Em PT, a tela
+  (`useDescription`, `web/src/lib/descriptions.tsx`) pede as chaves dos parágrafos que
+  mostra, em lote, e troca os que têm tradução; o resto fica em inglês. Como é por
+  parágrafo, vale também para textos montados (magia com cabeçalho) e para a ficha: a
+  descrição gravada continua em inglês, e um traço editado em PT passa a ser gravado como
+  aparece na tela. Sem o arquivo, nada muda.
+- Não são traduzidos: o que o jogador escreve, a prosa própria dos monstros e itens, e o
   registro do combate fica gravado em português, traduzido na tela por padrão de frase.
 
 ## Modelo de dados
