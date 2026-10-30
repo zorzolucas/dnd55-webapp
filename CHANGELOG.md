@@ -44,6 +44,8 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
   No bestiário, as frases-padrão dos statblocks (ataque, acerto, dano, salvaguardas,
   conjuração e listas de magias) também saem em português; a prosa própria de cada
   monstro continua no original.
+- Rolagens: **dano e cura mostram o ícone do dado** usado (d4, d6, d8, d10, d12) ao lado da
+  fórmula, na ficha, nas magias e no bestiário. Os ícones de dados ficaram um pouco maiores.
 
 ## 2026-10-29
 
