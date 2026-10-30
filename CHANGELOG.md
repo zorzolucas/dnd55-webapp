@@ -21,12 +21,6 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 - Rolagens: **dano e cura mostram o ícone do dado** usado (d4, d6, d8, d10, d12) ao lado da
   fórmula, na ficha, nas magias e no bestiário. Os ícones de dados ficaram um pouco maiores.
 
-### Corrigido
-
-- Catálogo de monstros: o **histórico de rolagens** (e os avisos de rolagem) agora fica acima
-  da barra de ações, em vez de cobrir o botão "Adicionar ao bestiário". No celular, a barra
-  de ações aparece acima das abas do rodapé, em vez de ficar escondida atrás delas.
-
 ## 2026-10-30
 
 ### Adicionado
@@ -82,6 +76,10 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ### Corrigido
 
+- Catálogo de monstros: o **histórico de rolagens** (e os avisos de rolagem) agora fica acima
+  da barra de ações, em vez de cobrir o botão "Adicionar ao bestiário". No celular, a barra
+  de ações aparece acima das abas do rodapé, em vez de ficar escondida atrás delas.
+  ([#52](https://github.com/zorzolucas/dnd55-webapp/pull/52))
 - Ficha: na aba Ataques e magias, o quadro **Conjuração** voltou a ocupar a largura toda,
   alinhado com os outros (estava recuado para a direita depois das Características usáveis).
   ([#51](https://github.com/zorzolucas/dnd55-webapp/pull/51))
