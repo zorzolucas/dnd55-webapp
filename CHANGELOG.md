@@ -10,14 +10,6 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ## [Não lançado]
 
-### Adicionado
-
-- Bestiário: **imagens dos monstros**. O token do 5etools aparece no catálogo, no
-  bestiário, no statblock, nas fichas para impressão (dá para desligar) e na lista do
-  combate (monstros adicionados ao combate daqui em diante). Monstros já importados ganham
-  a imagem pelo nome; no editor dá para trocar por qualquer imagem da web ou apagar. Se a
-  imagem não carregar, volta a inicial.
-
 ### Alterado
 
 - Idioma: em português, **tudo que tem nome sai traduzido**, mesmo sem tradução oficial:
@@ -33,6 +25,12 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ### Adicionado
 
+- Bestiário: **imagens dos monstros**. O token do 5etools aparece no catálogo, no
+  bestiário, no statblock, nas fichas para impressão (dá para desligar) e na lista do
+  combate (monstros adicionados ao combate daqui em diante). Monstros já importados ganham
+  a imagem pelo nome; no editor dá para trocar por qualquer imagem da web ou apagar. Se a
+  imagem não carregar, volta a inicial.
+  ([#55](https://github.com/zorzolucas/dnd55-webapp/pull/55))
 - Gerador de encontros: com **Meu bestiário** como fonte, dá para escolher **quais monstros
   podem ser enfrentados**. Em "Oponentes possíveis", "Só os que eu marcar" limita o sorteio
   aos monstros marcados (com Marcar todos / Desmarcar todos e busca). A escolha fica salva
