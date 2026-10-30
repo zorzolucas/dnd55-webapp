@@ -120,7 +120,8 @@ export function CampaignPage() {
               </form>
               <p className="muted small">
                 {t('O combate já começa com as fichas da campanha; depois é só adicionar os monstros. Ou')}{' '}
-                <Link to={`/encontros/gerar?campanha=${id}`}>{t('gere um encontro')}</Link> {t('pela dificuldade.')}
+                <Link to={`/encontros/gerar?campanha=${id}`}>{t('gere um encontro')}</Link> {t('pela dificuldade.')}{' '}
+                {t('Depois da luta,')} <Link to="/tesouro/gerar">{t('gere o tesouro')}</Link>.
               </p>
             </>
           )}

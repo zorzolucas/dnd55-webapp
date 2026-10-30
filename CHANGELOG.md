@@ -25,6 +25,13 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ### Adicionado
 
+- **Gerador de tesouro**, numa aba própria **Tesouro**: o mestre escolhe os **tipos de loot**
+  (moedas, gemas, objetos de arte, armas, armaduras, poções, pergaminhos, outros itens
+  mágicos, equipamento) e a **qualidade** (comum, incomum, raro, muito raro, lendário).
+  Moedas, gemas e arte seguem as tabelas do Livro do Mestre (2024 ou 2014, conforme a
+  edição); os itens vêm do catálogo do 5etools. Dá para sortear de novo ou tirar cada
+  linha e **entregar tudo a uma ficha**: moedas na bolsa e itens no inventário.
+  ([#56](https://github.com/zorzolucas/dnd55-webapp/pull/56))
 - Bestiário: **imagens dos monstros**. O token do 5etools aparece no catálogo, no
   bestiário, no statblock, nas fichas para impressão (dá para desligar) e na lista do
   combate (monstros adicionados ao combate daqui em diante). Monstros já importados ganham
@@ -92,6 +99,9 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ### Corrigido
 
+- Inventário da ficha: Qtd., Peso, Equipar, Sintonizado e Notas ficam **alinhados com o nome
+  do item**, mesmo quando ele mostra dano, sintonização e propriedades embaixo.
+  ([#56](https://github.com/zorzolucas/dnd55-webapp/pull/56))
 - Catálogo de monstros: o **histórico de rolagens** (e os avisos de rolagem) agora fica acima
   da barra de ações, em vez de cobrir o botão "Adicionar ao bestiário". No celular, a barra
   de ações aparece acima das abas do rodapé, em vez de ficar escondida atrás delas.

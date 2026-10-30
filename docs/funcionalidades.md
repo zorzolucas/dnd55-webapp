@@ -8,7 +8,7 @@ Situação em 27/10/2026: tudo abaixo está no `main`.
 ## Conta, campanhas e compartilhamento
 
 - Cadastro e login com e-mail e senha.
-- **Abas Fichas, Campanhas e Bestiário** no topo (no celular, numa barra embaixo, com
+- **Abas Fichas, Campanhas, Bestiário e Tesouro** no topo (no celular, numa barra embaixo, com
   Novidades). Cada aba volta para a última ficha, campanha ou combate aberto na edição em
   uso; tocar de novo na aba da seção atual leva à lista.
 - **Campanhas** com código de convite: quem cria é o mestre, os jogadores entram pelo código.
@@ -129,6 +129,18 @@ Um assistente passo a passo seguindo o Livro do Jogador:
   do 5etools ou o bestiário do mestre.
 - **Criar combate** em um clique: importa os monstros que faltam e monta o encontro na
   campanha.
+
+## Gerador de tesouro
+
+- Aba própria **Tesouro** no topo (no celular, na barra de baixo), com links também na
+  campanha e no Mercado da ficha, para o mestre. O mestre escolhe os **tipos** (moedas, gemas, objetos de arte, armas e munição,
+  armaduras e escudos, poções, pergaminhos, outros itens mágicos, equipamento) e a
+  **qualidade** (comum a lendário).
+- A qualidade é a raridade dos itens mágicos; moedas seguem o tesouro individual ou de covil
+  do Livro do Mestre pela faixa de ND, e gemas e arte usam os valores das tabelas (10 a
+  5.000 PO, 25 a 7.500 PO). Os itens vêm do catálogo do 5etools da edição em uso.
+- Cada linha pode ser sorteada de novo ou tirada; depois, **Dar à ficha** põe as moedas na
+  bolsa e os itens no inventário (armas já viram ataque).
 
 ## Dados 3D
 
