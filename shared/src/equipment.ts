@@ -300,6 +300,44 @@ export function describeBonuses(b: ItemBonuses): { key: string; n?: number; abil
   return out;
 }
 
+// ---- De onde vem cada bônus ----
+
+// Uma parcela de um valor da ficha (CA, ataque, salvaguarda...). A soma das parcelas dá o
+// valor; a tela traduz pelo kind. name: item ou característica; dice: dado do dano.
+export interface BonusPart {
+  kind:
+    | 'base' // 10 da CA sem armadura, 8 da CD, 10 das passivas, deslocamento da ficha
+    | 'ability'
+    | 'proficiency'
+    | 'expertise'
+    | 'armor' // CA da armadura
+    | 'shield'
+    | 'shieldIgnored' // 5.5: escudo sem treinamento
+    | 'magic' // +N da própria armadura, escudo ou arma
+    | 'item' // anéis, mantos, braceletes...
+    | 'feature' // estilo Defesa, Defesa sem Armadura...
+    | 'manual' // campos de bônus da ficha
+    | 'typed' // CA digitada à mão
+    | 'exhaustion'
+    | 'heavyArmor' // armadura pesada sem a FOR pedida
+    | 'dice';
+  n: number;
+  ability?: Ability;
+  name?: string;
+  max?: number; // DES da armadura média
+  dice?: string;
+}
+
+export const sumParts = (parts: BonusPart[]) => parts.reduce((s, p) => s + p.n, 0);
+
+// Uma parcela por item em uso que dá o bônus (Anel de Proteção +1, Manto de Proteção +1).
+export function itemParts(items: ItemTotals, pick: (b: ItemBonuses) => number | undefined): BonusPart[] {
+  return items.sources.flatMap(({ item, bonuses }) => {
+    const n = pick(bonuses) ?? 0;
+    return n ? [{ kind: 'item' as const, n, name: item.name }] : [];
+  });
+}
+
 // ---- Proficiências ----
 
 const trainingKey = (kind: ItemArmor['kind']) => (kind === 'shield' ? 'shields' : kind);
@@ -359,10 +397,11 @@ export interface ArmorEffects {
   defenseStyle: boolean;
   itemAc: number; // anéis, mantos, braceletes... (fora a armadura e o escudo)
   items: ItemTotals;
+  parts: BonusPart[]; // de onde vem a CA
 }
 
-const hasFeature = (sheet: CharacterSheet, re: RegExp) =>
-  sheet.features.some((f) => re.test(termEn(f.name)) || re.test(f.name));
+const findFeature = (sheet: CharacterSheet, re: RegExp) =>
+  sheet.features.find((f) => re.test(termEn(f.name)) || re.test(f.name));
 
 export function wornGear(sheet: CharacterSheet): { armor?: WornGear; shield?: WornGear } {
   let armor: WornGear | undefined;
@@ -392,27 +431,40 @@ export function armorEffects(sheet: CharacterSheet): ArmorEffects {
   const penalized = armorUntrained || (old && shieldUntrained);
   const shieldIgnored = !old && shieldUntrained;
 
-  let ac: number;
+  const parts: BonusPart[] = [];
+  const ability = (a: Ability, max?: number): BonusPart => ({ kind: 'ability', ability: a, n: max === undefined ? m(a) : Math.min(m(a), max), max });
+  const add = (p: BonusPart) => p.n && parts.push(p);
   let base: ArmorEffects['base'] = 'armor';
   if (armor) {
     const a = armor.armor;
-    const dex = a.kind === 'light' ? m('dex') : a.kind === 'medium' ? Math.min(m('dex'), 2) : 0;
-    ac = a.ac + dex + magic(armor);
+    parts.push({ kind: 'armor', n: a.ac, name: armor.item.name });
+    if (a.kind === 'light') parts.push(ability('dex'));
+    else if (a.kind === 'medium') parts.push(ability('dex', 2));
+    add({ kind: 'magic', n: magic(armor), name: armor.item.name });
   } else {
     const classes = new Set(sheet.classes.map((k) => k.classId));
-    const options: [ArmorEffects['base'], number][] = [['unarmored', 10 + m('dex')]];
-    if (classes.has('barbarian')) options.push(['barbarian', 10 + m('dex') + m('con')]);
-    if (classes.has('monk') && !shield) options.push(['monk', 10 + m('dex') + m('wis')]);
+    const options: [ArmorEffects['base'], BonusPart[]][] = [['unarmored', [{ kind: 'base', n: 10 }, ability('dex')]]];
+    const feature = (name: string, n = 10): BonusPart => ({ kind: 'feature', n, name });
+    if (classes.has('barbarian')) options.push(['barbarian', [feature('Unarmored Defense (Barbarian)'), ability('dex'), ability('con')]]);
+    if (classes.has('monk') && !shield) options.push(['monk', [feature('Unarmored Defense (Monk)'), ability('dex'), ability('wis')]]);
     if (sheet.classes.some((k) => k.classId === 'sorcerer' && /dra(c|g)on/i.test(k.subclass)))
-      options.push(['draconic', old ? 13 + m('dex') : 10 + m('dex') + m('cha')]);
-    [base, ac] = options.reduce((best, o) => (o[1] > best[1] ? o : best));
+      options.push(['draconic', old ? [feature('Draconic Resilience', 13), ability('dex')] : [feature('Draconic Resilience'), ability('dex'), ability('cha')]]);
+    let best: BonusPart[];
+    [base, best] = options.reduce((b, o) => (sumParts(o[1]) > sumParts(b[1]) ? o : b));
+    parts.push(...best);
   }
-  if (shield && !shieldIgnored) ac += shield.armor.ac + magic(shield);
+  if (shield && shieldIgnored) parts.push({ kind: 'shieldIgnored', n: 0, name: shield.item.name });
+  else if (shield) {
+    parts.push({ kind: 'shield', n: shield.armor.ac, name: shield.item.name });
+    add({ kind: 'magic', n: magic(shield), name: shield.item.name });
+  }
   const itemAc = items.ac + (armor || shield ? 0 : items.acUnarmored);
-  ac += itemAc;
-  const defenseStyle = !!armor && hasFeature(sheet, /^(fighting style:\s*)?(defense|defesa)$/i);
-  if (defenseStyle) ac += 1;
-  ac += sheet.acBonus;
+  parts.push(...itemParts(items, (b) => (b.unarmored ? (armor || shield ? 0 : b.ac) : b.ac)));
+  const defense = armor && findFeature(sheet, /^(fighting style:\s*)?(defense|defesa)$/i);
+  const defenseStyle = !!defense;
+  if (defense) parts.push({ kind: 'feature', n: 1, name: defense.name });
+  add({ kind: 'manual', n: sheet.acBonus });
+  const ac = sumParts(parts);
 
   // Armadura pesada sem a FOR pedida: −3 m (10 pés). Anões 2014 não perdem deslocamento.
   const dwarf2014 = old && /an[aã]o|dwarf/i.test(sheet.species);
@@ -432,6 +484,7 @@ export function armorEffects(sheet: CharacterSheet): ArmorEffects {
     defenseStyle,
     itemAc,
     items,
+    parts,
   };
 }
 

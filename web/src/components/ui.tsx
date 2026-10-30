@@ -5,6 +5,7 @@ import { recordRoll, rollBreakdown, useRollCampaigns } from '../lib/rollHistory'
 import { DiceSettingsDialog } from './DiceSettings';
 import { RollHistory } from './RollHistory';
 import { t } from '../lib/i18n';
+import { useBreakdown, type Breakdown } from './BonusBreakdown';
 
 export function SectionHead({
   icon,
@@ -271,30 +272,43 @@ export function useRoller() {
 }
 
 // Bônus que rola um d20 ao clicar. `disadvantage`: a regra impõe desvantagem (o motivo vai na dica).
+// `breakdown`: de onde vem o bônus, num balão (mouse por cima ou toque longo).
 export function RollButton({
   label,
   bonus,
   className = '',
   disadvantage,
   kind,
+  breakdown,
 }: {
   label: string;
   bonus: number;
   className?: string;
   disadvantage?: string;
   kind: RollKind;
+  breakdown?: Omit<Breakdown, 'title'> & { title?: string };
 }) {
   const roll = useContext(DiceContext).d20;
   const source = useContext(RollSourceContext);
+  const title = t('Rolar {label}', { label }) + (disadvantage ? ` · ${t('desvantagem')}: ${disadvantage}` : '');
+  const info = breakdown && {
+    title: label,
+    note: disadvantage && `${t('Desvantagem')}: ${disadvantage}`,
+    ...breakdown,
+  };
+  const { props, popover } = useBreakdown(info);
   return (
     <button
       type="button"
       className={`roll ${className} ${disadvantage ? 'dis' : ''}`}
-      title={t('Rolar {label}', { label }) + (disadvantage ? ` · ${t('desvantagem')}: ${disadvantage}` : '')}
+      title={info ? undefined : title}
+      aria-label={info ? `${title} (${formatModifier(bonus)})` : undefined}
       onClick={() => roll(label, bonus, disadvantage ? 'disadvantage' : 'normal', { ...source, kind })}
+      {...props}
     >
       <D20Icon />
       {formatModifier(bonus)}
+      {popover}
     </button>
   );
 }
@@ -308,6 +322,7 @@ export function DiceButton({
   title,
   kind = 'damage',
   crit,
+  breakdown,
 }: {
   label: string;
   formula: string;
@@ -316,19 +331,25 @@ export function DiceButton({
   title?: string;
   kind?: RollKind;
   crit?: boolean;
+  breakdown?: Breakdown;
 }) {
   const roll = useContext(DiceContext).formula;
   const source = useContext(RollSourceContext);
   const sides = text ? null : formulaDie(formula);
+  const { props, popover } = useBreakdown(breakdown);
+  const tip = title ?? t('Rolar {formula}', { formula });
   return (
     <button
       type="button"
       className={`roll dice ${sides ? 'with-die' : ''} ${className}`}
-      title={title ?? t('Rolar {formula}', { formula })}
+      title={breakdown ? undefined : tip}
+      aria-label={breakdown ? tip : undefined}
       onClick={() => roll(label, formula, { ...source, kind, crit })}
+      {...props}
     >
       {sides && <DieIcon sides={sides} />}
       {text ?? formula}
+      {popover}
     </button>
   );
 }
