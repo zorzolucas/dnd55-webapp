@@ -25,6 +25,12 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ### Adicionado
 
+- Bestiário: **imagens dos monstros**. O token do 5etools aparece no catálogo, no
+  bestiário, no statblock, nas fichas para impressão (dá para desligar) e na lista do
+  combate (monstros adicionados ao combate daqui em diante). Monstros já importados ganham
+  a imagem pelo nome; no editor dá para trocar por qualquer imagem da web ou apagar. Se a
+  imagem não carregar, volta a inicial.
+  ([#55](https://github.com/zorzolucas/dnd55-webapp/pull/55))
 - Gerador de encontros: em **Só os que eu marcar**, cada monstro marcado ganha **mínimo e
   máximo** de quantos podem aparecer (por exemplo, de 2 a 3 Bugbears e no máximo 1 Ogro).
   Mínimo 0 deixa o monstro opcional; máximo vazio é sem limite. O gerador completa o

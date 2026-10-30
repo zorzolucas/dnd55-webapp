@@ -123,6 +123,12 @@ permissões ficam em tabelas normais.
 - Catálogo opcional do 5etools (`/api/catalog/monsters`): lê `data/5etools/bestiary`
   (baixado com `npm run dados:5etools`, fora do git) ou, se `FIVETOOLS_URL` estiver
   definido, a pasta `data` de um espelho do 5etools. Sem nenhum dos dois, a aba some.
+- Imagens: o navegador carrega os tokens do 5etools direto do espelho
+  `5etools-mirror-3/5etools-img` pelo jsDelivr (`fivetoolsTokenUrl`, nome em ASCII e sem
+  aspas, como o 5etools). Nada é baixado nem guardado pelo app. `monster.image` guarda o
+  endereço (vazio = sem imagem; ausente = token pelo nome, para os importados antes);
+  o combatente copia a imagem ao entrar no combate. A arte é da WotC e de outras editoras,
+  para uso pessoal, como os dados do 5etools.
 - Catálogo completo de monstros (`/monstros/catalogo`): o servidor monta uma vez por
   instância um índice de todos os bestiários (`buildMonsterCatalog`, ~4.500 monstros,
   `_copy` resolvido entre livros) e entrega em `GET /api/catalog/monsters-index`; as

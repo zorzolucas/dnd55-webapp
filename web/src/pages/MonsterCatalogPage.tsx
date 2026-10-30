@@ -12,6 +12,7 @@ import {
   SIZE_NAMES,
   crToNumber,
   editionVisible,
+  fivetoolsTokenUrl,
   groupCatalogMonsters,
   import5etools,
   monsterKey,
@@ -25,7 +26,7 @@ import {
   type Size,
 } from '@dnd55/shared';
 import { MonsterStatblock } from '../components/MonsterStatblock';
-import { useBottomDock } from '../components/ui';
+import { Avatar, useBottomDock } from '../components/ui';
 import { api } from '../lib/api';
 import { useEdition } from '../lib/edition';
 import { addCatalogMonsters, fetchCatalogEntries, loadMonsterCatalog } from '../lib/monsterCatalog';
@@ -410,6 +411,7 @@ export function MonsterCatalogPage() {
                     return (
                       <li key={key} className={preview && monsterKey(preview) === key ? 'on' : ''}>
                         <input type="checkbox" checked={selected.has(key)} onChange={(e) => toggle([key], e.target.checked)} />
+                        <Avatar name={term(m.name, 'monster')} image={m.noToken ? undefined : fivetoolsTokenUrl(m.name, m.source)} />
                         <button className="ghost grow" onClick={() => show(m)}>
                           <strong>{term(m.name, 'monster')}</strong>
                           <span className="muted small">

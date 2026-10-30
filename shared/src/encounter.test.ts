@@ -25,6 +25,7 @@ const monster = (id: string, initiative: number | null, hp = 10, initiativeBonus
   conditions: [],
   hidden: false,
   cr: '1',
+  image: '',
   notes: '',
 });
 

@@ -258,6 +258,9 @@ export const EN: Record<string, string> = {
   '{xp} XP · BP {proficiencyBonus}': '{xp} XP · PB {proficiencyBonus}',
   'Nota do ND': 'CR note',
   'XP 20.000 no covil': 'XP 20,000 in lair',
+  'Imagem (endereço)': 'Image (URL)',
+  'Imagens dos monstros': 'Monster images',
+  'Token do 5etools ou qualquer imagem da web; em branco, sem imagem.': '5etools token or any image on the web; leave blank for no image.',
   'Defesa e deslocamento': 'Defense & speed',
   CA: 'AC',
   'Origem da CA': 'AC source',
@@ -1287,6 +1290,7 @@ export const EN: Record<string, string> = {
   'Você não participa de uma das campanhas.': 'You are not in one of the campaigns.',
   'A ficha e a campanha precisam ser da mesma edição (5.5 ou 5e 2014).':
     'The sheet and the campaign must be the same edition (5.5 or 5e 2014).',
+  'A imagem precisa ser um endereço http ou https.': 'The image must be an http or https URL.',
   'A ficha precisa estar na campanha para entrar no combate.': 'The sheet must be in the campaign to join the combat.',
   'Monstro não encontrado.': 'Monster not found.',
   'Limite de 100 combatentes.': 'Limit of 100 combatants.',

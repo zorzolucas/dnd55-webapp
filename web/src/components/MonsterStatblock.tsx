@@ -6,6 +6,7 @@ import {
   SKILLS,
   deriveMonster,
   formatModifier,
+  monsterImage,
   rollDice,
   splitRollable,
   statblockTextPt,
@@ -52,7 +53,7 @@ export function MonsterStatblock({ monster: m }: { monster: Monster }) {
     <RollSource source={name}>
     <div className="statblock">
       <div className="card sheet-header monster-header">
-        <Avatar name={name} large />
+        <Avatar name={name} image={monsterImage(m)} large />
         <div className="grow">
           <h1 className="monster-name">{name}</h1>
           <p className="muted monster-sub">{subtitle}</p>

@@ -79,6 +79,7 @@ export interface CatalogMonster {
   edition: MonsterEdition;
   supersededLegacy?: boolean; // pré-5.5 com versão pré-5.5 mais nova (some na mesa 2014)
   reprintedAs?: string; // "Goblin Warrior|XMM"
+  noToken?: boolean; // sem token no 5etools (os demais usam fivetoolsTokenUrl(name, source))
 }
 
 export interface MonsterCatalogIndex {
@@ -146,6 +147,7 @@ export function buildMonsterCatalog(f: { bestiaryFiles: Json[]; published: Publi
       edition: !pre55 ? '55' : reprinted ? 'legacy' : 'compat',
       supersededLegacy: pre55 && reprints.some((r) => isPre55({ source: r.split('|')[1] }, f.published)) ? true : undefined,
       reprintedAs: pre55 ? reprinted : undefined,
+      noToken: m.hasToken ? undefined : true,
     });
   }
   monsters.sort((a, b) => a.name.localeCompare(b.name) || a.source.localeCompare(b.source));

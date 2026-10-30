@@ -1,7 +1,7 @@
 import { ABILITIES, CONDITIONS, SKILLS, type Ability, type Edition, type Skill } from './data';
 import { abilityModifier, formatModifier } from './rules';
 import { isPre55 } from './catalog5etools';
-import { CR_VALUES, SIZES, SIZE_NAMES, crProficiencyBonus, monsterSchema, type Monster, type MonsterEntry } from './monster';
+import { CR_VALUES, SIZES, SIZE_NAMES, crProficiencyBonus, fivetoolsTokenUrl, monsterSchema, type Monster, type MonsterEntry } from './monster';
 
 // Converte monstros no formato JSON do 5etools (bestiary-*.json, homebrew ou
 // um único monstro copiado do site) para o nosso schema. Os textos continuam
@@ -487,6 +487,7 @@ export function convert5etoolsMonster(m: Json): { monster: Monster; warnings: st
     ...sections,
     legendaryUses,
     legendaryIntro,
+    image: m.hasToken && m.source ? fivetoolsTokenUrl(String(m.token?.name ?? m.name), String(m.token?.source ?? m.source)) : '',
     origin: { kind: '5etools', source: String(m.source ?? '').slice(0, 40), page: typeof m.page === 'number' ? m.page : undefined },
   });
   return { monster, warnings };

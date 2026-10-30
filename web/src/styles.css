@@ -363,6 +363,8 @@ input:disabled[type='checkbox'] { opacity: 0.7; }
 }
 
 /* Faixa de estatísticas da ficha */
+.avatar.has-image { overflow: hidden; background: var(--card-2); }
+.avatar.has-image img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .avatar.large { width: 64px; height: 64px; font-size: 1.8rem; border-radius: 14px; }
 .stat-strip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 6px; }
 .stat-strip .stat-tile { padding: 12px 6px; }
@@ -567,6 +569,7 @@ button.roll { font-variant-numeric: tabular-nums; }
 .topbar nav a:hover { color: var(--accent); }
 .filters select { flex: none; }
 .monster-header { margin-bottom: 12px; }
+.monster-header .avatar.large.has-image { width: 96px; height: 96px; }
 .monster-name { margin: 0; font-size: 2rem; }
 .monster-sub { margin: 2px 0 0; font-style: italic; }
 .monster-strip { margin-bottom: 12px; }
@@ -803,6 +806,7 @@ input.full { width: 100%; margin-bottom: 8px; }
 .mcat-list li.on { border-color: var(--accent); }
 .mcat-list button.ghost { border: none; text-align: left; display: flex; flex-direction: column; gap: 1px; padding: 6px 0; font-weight: 400; min-width: 0; }
 .mcat-list strong { font-family: var(--serif); }
+.mcat-list .avatar { width: 34px; height: 34px; font-size: 1rem; border-radius: 8px; }
 .mcat-list .tags { margin: 0; flex: none; justify-content: flex-end; }
 .tag.ok { color: var(--ok); border-color: rgba(76, 175, 106, 0.4); }
 .ok-text { color: var(--ok); }
@@ -825,7 +829,7 @@ input.full { width: 100%; margin-bottom: 8px; }
   .mcat-filters { position: static; max-height: none; }
   .mcat-filters details:not([open]) summary { margin-bottom: 0; }
   .mcat-list li { flex-wrap: wrap; }
-  .mcat-list .tags { width: 100%; justify-content: flex-start; padding: 0 0 6px 26px; }
+  .mcat-list .tags { width: 100%; justify-content: flex-start; padding: 0 0 6px 70px; }
   .mcat-actionbar { padding: 8px 16px; justify-content: stretch; }
   .mcat-actionbar > span { width: 100%; }
   .mcat-actionbar select, .mcat-actionbar button.primary { flex: 1; }
@@ -1013,6 +1017,7 @@ button.roll.dice.temp { color: var(--gold); }
 .quick-card h2, .quick-card h3 { font-family: var(--serif); color: #1a1714; }
 .qc-head { display: flex; justify-content: space-between; gap: 3mm; border-bottom: 2px solid var(--accent); padding-bottom: 1.4mm; }
 .qc-head h2 { font-size: 13pt; margin: 0; line-height: 1.1; }
+.qc-token { width: 13mm; height: 13mm; flex: none; object-fit: cover; align-self: center; }
 .qc-sub { margin: 0.5mm 0 0; font-style: italic; color: #5a524a; }
 .qc-cr { display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap; }
 .qc-cr strong { font-size: 10.5pt; }

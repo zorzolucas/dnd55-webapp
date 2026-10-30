@@ -37,7 +37,7 @@ export function MonsterList({
       {items.map((m) => {
         const content = (
           <>
-            <Avatar name={term(m.name, 'monster')} />
+            <Avatar name={term(m.name, 'monster')} image={m.image} />
             <span className="grow">
               <strong>{term(m.name, 'monster')}</strong>
               <span className="muted small">
