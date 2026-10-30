@@ -12,10 +12,10 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ### Adicionado
 
-- Gerador de encontros: **mínimo e máximo de monstros** por encontro. O campo "Qtd. de
-  monstros" tem os dois valores (de 4 a 6, por exemplo), e o gerador só sugere encontros
-  dentro dessa faixa e do orçamento de XP. Com mínimo acima de 1, "Chefe sozinho" vira
-  qualquer formato.
+- Gerador de encontros: em **Só os que eu marcar**, cada monstro marcado ganha **mínimo e
+  máximo** de quantos podem aparecer (por exemplo, de 2 a 3 Bugbears e no máximo 1 Ogro).
+  Mínimo 0 deixa o monstro opcional; máximo vazio é sem limite. O gerador completa o
+  resto dentro do orçamento de XP.
 
 ### Alterado
 

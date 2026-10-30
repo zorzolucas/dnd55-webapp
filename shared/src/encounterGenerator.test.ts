@@ -72,24 +72,24 @@ describe('gerador de encontros', () => {
     expect(best.result.xp).toBeGreaterThan(600);
   });
 
-  it('respeita o mínimo de monstros', () => {
-    // Alta para 3×5 (até 3300 XP): sem mínimo cabe um Troll sozinho; com mínimo 4, não.
-    const o = { levels: [5, 5, 5], difficulty: 'high' as const, shape: 'any' as const, maxMonsters: 8, minMonsters: 4 };
-    const out = generateEncounters(POOL, o, 3, seeded(3));
-    expect(out.message).toBeUndefined();
+  it('respeita a quantidade definida para cada monstro', () => {
+    // Só goblins e bugbears, de 2 a 3 bugbears e no máximo 4 goblins; alta para 4×2 (até 800 XP).
+    const pool = [POOL[0], POOL[2]];
+    const quantities = { Goblin: { max: 4 }, Bugbear: { min: 2, max: 3 } };
+    const out = generateEncounters(pool, { levels: [2, 2, 2, 2], difficulty: 'high', shape: 'any', maxMonsters: 10, quantities }, 3, seeded(5));
+    expect(out.options.length).toBeGreaterThan(0);
     for (const g of out.options) {
-      const n = g.monsters.reduce((a, x) => a + x.count, 0);
-      expect(n).toBeGreaterThanOrEqual(4);
-      expect(n).toBeLessThanOrEqual(8);
-      expect(g.result.xp).toBeLessThanOrEqual(3300);
+      const n = (name: string) => g.monsters.find((x) => x.monster.name === name)?.count ?? 0;
+      expect(n('Bugbear')).toBeGreaterThanOrEqual(2);
+      expect(n('Bugbear')).toBeLessThanOrEqual(3);
+      expect(n('Goblin')).toBeLessThanOrEqual(4);
+      expect(g.result.xp).toBeLessThanOrEqual(800);
     }
-    // Formato "chefe sozinho" não combina com mínimo: vira qualquer formato.
-    const solo = generateEncounters(POOL, { ...o, shape: 'solo' }, 3, seeded(4));
-    expect(solo.options[0].monsters.reduce((a, x) => a + x.count, 0)).toBeGreaterThanOrEqual(4);
-    expect(generateEncounters(POOL, { ...o, minMonsters: 9 }).message).toMatch(/mínimo de monstros passa do máximo/);
-    // Só Troll (1800 XP) não deixa 4 caberem em 3300 XP.
-    const trolls = generateEncounters([POOL[6]], { ...o, types: ['giant'], minCr: '5' }, 3, seeded(1));
-    expect(trolls.message).toMatch(/mínimo de monstros/);
+    // Quantidade exata: 5 goblins sempre, mesmo sem fechar a dificuldade.
+    const fixed = generateEncounters([POOL[0]], { levels: [2, 2, 2, 2], difficulty: 'high', shape: 'any', maxMonsters: 10, quantities: { Goblin: { min: 5, max: 5 } } }, 3, seeded(1));
+    expect(fixed.options[0].monsters).toEqual([{ monster: POOL[0], count: 5 }]);
+    // Mínimos que passam do limite de monstros.
+    expect(generateEncounters(pool, { levels: [2], difficulty: 'high', shape: 'any', maxMonsters: 3, quantities: { Goblin: { min: 4 } } }).message).toMatch(/limite de monstros/);
   });
 
   it('completa com outros monstros quando os escolhidos não fecham a dificuldade', () => {
