@@ -1426,4 +1426,7 @@ export const EN: Record<string, string> = {
   'Espaços de magia': 'Spell slots',
   'Espaços restantes: {n}': 'Slots left: {n}',
   'Descanso Longo: recuperar espaços': 'Long Rest: recover slots',
+  'Os espaços de pacto do Bruxo voltam no Descanso Curto.': "The Warlock's Pact Magic slots come back on a Short Rest.",
+  'Descanso Curto: recuperar pacto': 'Short Rest: recover pact slots',
+  Pacto: 'Pact',
 };

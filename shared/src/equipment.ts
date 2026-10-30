@@ -709,6 +709,20 @@ export function slotOptions(slots: { max: number; used: number }[], spellLevel: 
     .filter((o) => o.level >= spellLevel && o.max > 0);
 }
 
+// Magia de Pacto do Bruxo (igual na 2014 e na 5.5): todos os espaços são do mesmo círculo,
+// que sobe com o nível, e voltam no Descanso Curto. Magias de círculo menor usam esse espaço.
+export function pactMagic(classes: { classId: string; level: number }[]): { level: number; slots: number } | undefined {
+  const lvl = classes.find((c) => c.classId === 'warlock')?.level ?? 0;
+  if (lvl < 1) return undefined;
+  return { level: Math.min(5, Math.ceil(lvl / 2)), slots: lvl >= 17 ? 4 : lvl >= 11 ? 3 : lvl >= 2 ? 2 : 1 };
+}
+
+// Descanso Curto: recupera os espaços de pacto (numa ficha multiclasse, os do círculo do
+// pacto contam primeiro como de pacto).
+export function recoverPactSlots<S extends { max: number; used: number }>(slots: S[], pact: { level: number; slots: number }): S[] {
+  return slots.map((s, i) => (i === pact.level - 1 ? { ...s, used: Math.max(0, s.used - pact.slots) } : s));
+}
+
 // Gasta um espaço do círculo `level` (sem passar do máximo).
 export const spendSlot = <S extends { max: number; used: number }>(slots: S[], level: number): S[] =>
   slots.map((s, i) => (i === level - 1 ? { ...s, used: Math.min(s.max, s.used + 1) } : s));

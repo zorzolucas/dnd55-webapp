@@ -33,6 +33,8 @@ import {
   spellHealing,
   slotOptions,
   spendSlot,
+  pactMagic,
+  recoverPactSlots,
   countsForClass,
   sheetSpellLists,
   spellAccess,
@@ -1480,12 +1482,17 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
     const slots = sheet.spellcasting.slots;
     if (!slots.some((s) => s.max > 0)) return null;
     const used = slots.some((s) => s.used > 0);
+    const pact = pactMagic(sheet.classes);
+    const pactUsed = !!pact && (slots[pact.level - 1]?.used ?? 0) > 0;
     return (
       <div className="slot-bar" aria-label={t('Espaços de magia')}>
         {slots.map((s, i) =>
           s.max > 0 ? (
             <span key={i} className="slot-level">
-              <span className="muted small">{t('{n}º', { n: i + 1 })}</span>
+              <span className="muted small">
+                {t('{n}º', { n: i + 1 })}
+                {pact?.level === i + 1 && <span className="tag gold">{t('Pacto')}</span>}
+              </span>
               <span className="pips" title={t('Espaços restantes: {n}', { n: s.max - s.used })}>
                 {Array.from({ length: s.max }, (_, k) => {
                   const free = k < s.max - s.used;
@@ -1505,6 +1512,16 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
               </span>
             </span>
           ) : null,
+        )}
+        {!readOnly && pactUsed && (
+          <button
+            type="button"
+            className="link small"
+            title={t('Os espaços de pacto do Bruxo voltam no Descanso Curto.')}
+            onClick={() => set({ spellcasting: { ...sheet.spellcasting, slots: recoverPactSlots(slots, pact!) } })}
+          >
+            {t('Descanso Curto: recuperar pacto')}
+          </button>
         )}
         {!readOnly && used && (
           <button
