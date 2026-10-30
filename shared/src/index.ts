@@ -23,3 +23,4 @@ export * from './customBackground';
 export * from './homebrew';
 export * from './characterEdit';
 export * from './featureUses';
+export * from './lootGenerator';

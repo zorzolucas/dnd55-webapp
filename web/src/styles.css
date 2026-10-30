@@ -754,7 +754,7 @@ input.full { width: 100%; margin-bottom: 8px; }
 .generator-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .generator-results { position: sticky; top: 76px; }
 @media (max-width: 900px) {
-  .generator-layout { grid-template-columns: 1fr; }
+  .generator-layout { grid-template-columns: minmax(0, 1fr); }
   .generator-results { position: static; }
 }
 .generator-layout h2:not(:first-child) { margin-top: 18px; }
@@ -1072,3 +1072,16 @@ button.roll.dice.temp { color: var(--gold); }
   .spell-effects td.cell-cast { height: auto; }
   .table.stack-sm.spell-effects td.cell-name { flex-direction: row; flex-wrap: wrap; align-items: baseline; }
 }
+/* Gerador de tesouro */
+.loot-quality { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.loot-quality .pill { padding: 8px 4px; border-radius: 10px; text-transform: capitalize; }
+@media (max-width: 520px) {
+  .loot-quality { grid-template-columns: repeat(3, 1fr); }
+}
+.generated.loot .generated-list li { align-items: flex-start; }
+.loot-name { flex: 1; min-width: 0; }
+.loot-name .rules-text { margin: 0; }
+.loot-name .name { font-family: var(--serif); font-weight: 700; }
+.generated.loot .generated-list .muted { margin-left: 0; }
+.loot-actions { display: flex; gap: 6px; white-space: nowrap; }
+.loot-total { font-family: var(--serif); font-weight: 700; margin: 4px 0; }

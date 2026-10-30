@@ -10,6 +10,15 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ## [Não lançado]
 
+### Adicionado
+
+- **Gerador de tesouro** (Bestiário → Gerar tesouro): o mestre escolhe os **tipos de loot**
+  (moedas, gemas, objetos de arte, armas, armaduras, poções, pergaminhos, outros itens
+  mágicos, equipamento) e a **qualidade** (comum, incomum, raro, muito raro, lendário).
+  Moedas, gemas e arte seguem as tabelas do Livro do Mestre (2024 ou 2014, conforme a
+  edição); os itens vêm do catálogo do 5etools. Dá para sortear de novo ou tirar cada
+  linha e **entregar tudo a uma ficha**: moedas na bolsa e itens no inventário.
+
 ### Alterado
 
 - Idioma: em português, **tudo que tem nome sai traduzido**, mesmo sem tradução oficial:

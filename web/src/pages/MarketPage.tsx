@@ -158,6 +158,7 @@ export function MarketPage() {
       <div className="toolbar">
         <Link to={`/personagens/${id}`}>{t('‹ Ficha de {name}', { name: sheet.name })}</Link>
         {dto.gm && <span className="tag gold">{t('Você é o mestre: pode entregar itens mágicos')}</span>}
+        {dto.gm && <Link to={`/tesouro/gerar?ficha=${id}`}>{t('🎲 Gerar tesouro para esta ficha')}</Link>}
       </div>
 
       <SectionHead

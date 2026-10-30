@@ -15,7 +15,7 @@ export type Section = 'fichas' | 'campanhas' | 'bestiario';
 export function sectionOf(path: string): Section | null {
   if (path === '/fichas' || path.startsWith('/personagens/')) return 'fichas';
   if (path === '/campanhas' || path.startsWith('/campanhas/') || path.startsWith('/combates/')) return 'campanhas';
-  if (path.startsWith('/monstros') || path === '/encontros/gerar') return 'bestiario';
+  if (path.startsWith('/monstros') || path === '/encontros/gerar' || path === '/tesouro/gerar') return 'bestiario';
   return null;
 }
 
