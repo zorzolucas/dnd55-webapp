@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { formatModifier, rollDice, rolledDice, type RollKind, type RollRecord } from '@dnd55/shared';
 import { roll3d } from '../lib/dice3d';
 import { recordRoll, rollBreakdown, useRollCampaigns } from '../lib/rollHistory';
@@ -186,6 +186,24 @@ export function DiceProvider({ children }: { children: ReactNode }) {
       <DiceSettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </DiceContext.Provider>
   );
+}
+
+// Barra fixa no rodapé da página: publica a altura dela em --dock-h para o histórico de rolagens e os avisos subirem por cima.
+export function useBottomDock() {
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!el) return;
+    const root = document.documentElement;
+    const update = () => root.style.setProperty('--dock-h', `${el.offsetHeight}px`);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--dock-h');
+    };
+  }, [el]);
+  return setEl;
 }
 
 // Botão do topo que abre a personalização dos dados.

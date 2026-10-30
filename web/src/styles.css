@@ -387,7 +387,8 @@ button.roll:hover .die-icon, button.roll:focus-visible .die-icon { opacity: 1; }
 .with-d20 { display: inline-flex; align-items: center; gap: 6px; }
 .with-d20 .die-icon { width: 18px; height: 18px; opacity: 0.8; }
 .ability .save button.roll { font-size: 0.78rem; color: inherit; margin-left: 2px; }
-.roll-stack { position: fixed; right: 16px; bottom: 64px; display: flex; flex-direction: column; gap: 8px; z-index: 50; pointer-events: none; }
+/* --dock-h: altura de uma barra fixa no rodapé da página (ex.: ações do catálogo de monstros); os elementos flutuantes sobem por cima dela. */
+.roll-stack { position: fixed; right: 16px; bottom: calc(64px + var(--dock-h, 0px)); display: flex; flex-direction: column; gap: 8px; z-index: 50; pointer-events: none; }
 .roll-toast {
   min-width: 220px; background: var(--card-2); border: 1px solid var(--line-strong); border-left: 3px solid var(--accent);
   border-radius: 10px; padding: 10px 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); animation: roll-in 0.25s ease-out;
@@ -404,7 +405,7 @@ button.roll:hover .die-icon, button.roll:focus-visible .die-icon { opacity: 1; }
 
 /* Histórico de rolagens: janela de conversa no canto (estilo MSN), minimizada numa aba. */
 .roll-history-tab {
-  position: fixed; right: 16px; bottom: 0; z-index: 49; display: flex; align-items: center; gap: 8px;
+  position: fixed; right: 16px; bottom: var(--dock-h, 0px); z-index: 49; display: flex; align-items: center; gap: 8px;
   padding: 9px 14px; border: 1px solid var(--line-strong); border-bottom: none; border-radius: 10px 10px 0 0;
   background: var(--card-2); color: var(--ink); font: inherit; font-size: 0.85rem; cursor: pointer;
   box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.4);
@@ -417,7 +418,7 @@ button.roll:hover .die-icon, button.roll:focus-visible .die-icon { opacity: 1; }
 }
 @keyframes roll-blink { 50% { background: var(--accent-soft); } }
 .roll-history {
-  position: fixed; right: 16px; bottom: 0; z-index: 49; width: 340px; height: min(460px, 70vh);
+  position: fixed; right: 16px; bottom: var(--dock-h, 0px); z-index: 49; width: 340px; height: min(460px, calc(70vh - var(--dock-h, 0px)));
   display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line-strong);
   border-bottom: none; border-radius: 12px 12px 0 0; box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.55);
 }
@@ -469,10 +470,10 @@ button.roll:hover .die-icon, button.roll:focus-visible .die-icon { opacity: 1; }
 .roll-history-foot { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--line); }
 .roll-history-foot label { flex: 1; flex-direction: row; align-items: center; gap: 6px; margin: 0; font-size: 0.8rem; }
 @media (max-width: 640px) {
-  .roll-history { left: 8px; right: 8px; width: auto; height: 65vh; }
+  .roll-history { left: 8px; right: 8px; width: auto; height: calc(65vh - var(--dock-h, 0px)); }
   .roll-history-tab { right: 12px; padding: 8px 12px; }
   .roll-history-tab-label { display: none; }
-  .roll-stack { right: 12px; bottom: 56px; }
+  .roll-stack { right: 12px; bottom: calc(56px + var(--dock-h, 0px)); }
 }
 @media (prefers-reduced-motion: reduce) { .roll-history-tab.unread, .roll-msg.fresh { animation: none; } }
 
@@ -774,7 +775,7 @@ input.full { width: 100%; margin-bottom: 8px; }
 .generated-list .muted { margin-left: auto; white-space: nowrap; }
 .generated button.primary { width: 100%; }
 /* Catálogo de monstros do 5etools */
-.mcat-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; padding-bottom: 72px; }
+.mcat-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; padding-bottom: calc(var(--dock-h, 60px) + 12px); }
 .mcat-filters { position: sticky; top: 76px; margin: 0; max-height: calc(100vh - 160px); overflow: auto; }
 .mcat-filters summary { display: flex; justify-content: space-between; align-items: center; cursor: pointer; list-style: none; margin-bottom: 10px; }
 .mcat-filters summary::-webkit-details-marker { display: none; }
@@ -972,9 +973,11 @@ button.roll.dice.temp { color: var(--gold); }
   .crumbs .brand { font-size: 0; gap: 0; }
   main.with-tabs { padding-bottom: calc(48px + var(--tabbar-h)); }
   /* O histórico de rolagens e os avisos sobem para ficar acima das abas. */
-  body:has(main.with-tabs) .roll-history-tab { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
-  body:has(main.with-tabs) .roll-history { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); height: calc(65vh - var(--tabbar-h)); }
-  body:has(main.with-tabs) .roll-stack { bottom: calc(56px + var(--tabbar-h)); }
+  body:has(main.with-tabs) .roll-history-tab { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + var(--dock-h, 0px)); }
+  body:has(main.with-tabs) .roll-history { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + var(--dock-h, 0px)); height: calc(65vh - var(--tabbar-h) - var(--dock-h, 0px)); }
+  body:has(main.with-tabs) .roll-stack { bottom: calc(56px + var(--tabbar-h) + var(--dock-h, 0px)); }
+  /* A barra de ações do catálogo fica logo acima das abas, em vez de escondida atrás delas. */
+  body:has(main.with-tabs) .mcat-actionbar { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
   body:has(main.with-tabs) .dice-settings { bottom: calc(16px + var(--tabbar-h)); max-height: calc(100vh - 90px - var(--tabbar-h)); }
 }
 .lobby-narrow { max-width: 640px; }
