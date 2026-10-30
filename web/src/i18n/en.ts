@@ -259,6 +259,7 @@ export const EN: Record<string, string> = {
   'Nota do ND': 'CR note',
   'XP 20.000 no covil': 'XP 20,000 in lair',
   'Imagem (endereço)': 'Image (URL)',
+  'Imagens dos monstros': 'Monster images',
   'Token do 5etools ou qualquer imagem da web; em branco, sem imagem.': '5etools token or any image on the web; leave blank for no image.',
   'Defesa e deslocamento': 'Defense & speed',
   CA: 'AC',

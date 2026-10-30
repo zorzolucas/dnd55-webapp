@@ -1011,6 +1011,7 @@ button.roll.dice.temp { color: var(--gold); }
 .quick-card h2, .quick-card h3 { font-family: var(--serif); color: #1a1714; }
 .qc-head { display: flex; justify-content: space-between; gap: 3mm; border-bottom: 2px solid var(--accent); padding-bottom: 1.4mm; }
 .qc-head h2 { font-size: 13pt; margin: 0; line-height: 1.1; }
+.qc-token { width: 13mm; height: 13mm; flex: none; object-fit: cover; align-self: center; }
 .qc-sub { margin: 0.5mm 0 0; font-style: italic; color: #5a524a; }
 .qc-cr { display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap; }
 .qc-cr strong { font-size: 10.5pt; }
