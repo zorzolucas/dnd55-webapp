@@ -261,6 +261,7 @@ export interface SpellGrantChoice {
   levels: number[];
   classes: string[]; // minúsculas, em inglês; vazio = qualquer lista
   schools: string[];
+  ritual?: boolean; // só magias de ritual (Pact of the Tome, Ritual Caster)
   count: number;
   atLevel: number;
   note: string;
@@ -278,6 +279,7 @@ export interface CatalogOptionalFeature extends CatalogOrigin {
   types: string[];
   prerequisite: string;
   requires: CatalogRequirement[];
+  spells?: SpellGrantOption[]; // invocações, pactos, disciplinas (ex.: Armor of Shadows → Mage Armor)
   text: string;
 }
 
@@ -670,13 +672,14 @@ function abilityGrants(list: Json, max: number): AbilityGrant[] {
 }
 
 function parseSpellFilter(f: string) {
-  const out = { levels: [] as number[], classes: [] as string[], schools: [] as string[] };
+  const out: Pick<SpellGrantChoice, 'levels' | 'classes' | 'schools' | 'ritual'> = { levels: [], classes: [], schools: [] };
   for (const part of f.split('|')) {
     const [k, v = ''] = part.split('=');
     const vals = v.split(';').filter(Boolean);
     if (lc(k) === 'level') out.levels = vals.map(Number).filter((n) => !isNaN(n));
     else if (lc(k) === 'class') out.classes = vals.map(lc);
     else if (lc(k) === 'school') out.schools = vals.map((x) => x.toUpperCase());
+    else if (lc(k) === 'components & miscellaneous' && vals.map(lc).includes('ritual')) out.ritual = true;
   }
   return out;
 }
@@ -706,6 +709,9 @@ export function spellGrantsFrom(list: Json): SpellGrantOption[] | undefined {
               for (const [n, arr] of Object.entries<Json>(v ?? {})) walk(arr, `${n.replace(/e$/, '')}×/${USES[k]}`, atLevel);
             else if (k === 'will') walk(v, 'à vontade', atLevel);
             else if (k === 'ritual') walk(v, 'só como ritual', atLevel);
+            // Disciplinas Elementais: custo em pontos (ex.: "2 Ki").
+            else if (k === 'resource')
+              for (const [n, arr] of Object.entries<Json>(v ?? {})) walk(arr, `${n} ${stripTags(String(o.resourceName ?? ''))}`.trim(), atLevel);
             else if (k === '_') walk(v, note, atLevel);
           }
       };
@@ -1603,6 +1609,7 @@ function buildOptionalFeatures(file: Json, published: Published): CatalogOptiona
       types: asArray(f.featureType),
       prerequisite: prerequisiteText(f.prerequisite),
       requires: requirementsOf(f.prerequisite),
+      ...(spellGrantsFrom(f.additionalSpells) ? { spells: spellGrantsFrom(f.additionalSpells) } : {}),
       text: text(f.entries),
     }))
     .sort((a, b) => a.name.localeCompare(b.name));

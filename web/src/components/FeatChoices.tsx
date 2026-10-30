@@ -37,9 +37,10 @@ const or = () => ` ${t('ou')} `;
 function choiceLabel(c: SpellGrantChoice): string {
   const lv = c.levels.length ? c.levels.map((l) => circle(l).toLowerCase()).join(or()) : t('magia');
   const classes = c.classes.map((x) => term(x[0].toUpperCase() + x.slice(1))).join(or());
-  return c.classes.length
+  const label = c.classes.length
     ? t('{count} × {level} da lista de {classes}', { count: c.count, level: lv, classes })
     : `${c.count} × ${lv}`;
+  return c.ritual ? `${label} ${t('(só rituais)')}` : label;
 }
 
 function altLabel(a: AbilityGrant): string {

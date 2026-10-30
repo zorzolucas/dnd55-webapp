@@ -86,6 +86,8 @@ export const EN: Record<string, string> = {
   opções: 'options',
   'Esconder descrição': 'Hide description',
   'Ver descrição': 'Show description',
+  'Traduzir no Google': 'Translate with Google',
+  'só o começo': 'beginning only',
   'Sem descrição.': 'No description.',
   'Mostrar mais ({n})': 'Show more ({n})',
 
@@ -466,6 +468,7 @@ export const EN: Record<string, string> = {
   '{species}: escolha o talento extra.': '{species}: choose the extra feat.',
   '{species}: escolha o talento de origem extra.': '{species}: choose the extra origin feat.',
   'Talento {name}: faltam {n} escolha(s).': 'Feat {name}: {n} choice(s) left.',
+  '{name}: faltam {n} escolha(s).': '{name}: {n} choice(s) left.',
   '{species}: faltam {n} escolha(s) de magia/linhagem.': '{species}: {n} spell/lineage choice(s) left.',
   'Escolha o talento de origem.': 'Choose the origin feat.',
   '{label}: escolha {n}.': '{label}: choose {n}.',
@@ -627,6 +630,11 @@ export const EN: Record<string, string> = {
   'atributo {name}': '{name} ability',
   'Todas as magias': 'All spells',
   'Sempre preparadas: {alwaysPrepared}.': 'Always prepared: {alwaysPrepared}.',
+  'Magias da classe e da subclasse': 'Class and subclass spells',
+  '(só rituais)': '(rituals only)',
+  'Sempre preparadas, sem contar no limite de magias. As próximas entram ao subir de nível.':
+    "Always prepared and don't count against your spell limit. The next ones are added as you level up.",
+  'No nível {n}: {spells}.': 'At level {n}: {spells}.',
   'Truques ({have}/{total})': 'Cantrips ({have}/{total})',
   'Magias ({have}/{total})': 'Spells ({have}/{total})',
   'Nada para escolher aqui neste nível.': 'Nothing to choose here at this level.',

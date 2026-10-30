@@ -163,6 +163,27 @@ const files: CharacterCatalogFiles = {
         prerequisite: [{ level: { level: 5, class: { name: 'Warlock', source: 'XPHB' } }, optionalfeature: ['pact of the blade|xphb'] }],
         entries: ['Two attacks.'],
       },
+      { name: 'Armor of Shadows', source: 'XPHB', featureType: ['EI'], additionalSpells: [{ innate: { _: ['mage armor|xphb'] } }], entries: ['Mage Armor.'] },
+      {
+        name: 'Pact of the Tome',
+        source: 'XPHB',
+        featureType: ['EI'],
+        additionalSpells: [
+          {
+            ability: 'cha',
+            known: { _: [{ choose: 'level=0', count: 3 }] },
+            prepared: { _: [{ choose: 'level=1|components & miscellaneous=ritual', count: 2 }] },
+          },
+        ],
+        entries: ['Book.'],
+      },
+      {
+        name: 'Fist of Four Thunders',
+        source: 'PHB',
+        featureType: ['ED'],
+        additionalSpells: [{ innate: { _: { resource: { '2': ['thunderwave'] } } }, resourceName: 'Ki', ability: 'wis' }],
+        entries: ['Thunderwave.'],
+      },
     ],
   },
   items: { item: [] },
@@ -380,6 +401,17 @@ describe('catálogo de criação do 5etools', () => {
     expect(meetsRequirements(gwm.requires, { ...ctx, level: 3 })).toBe(false);
     expect(meetsRequirements(gwm.requires, { ...ctx, abilities: { str: 12, dex: 10, con: 10, int: 10, wis: 10, cha: 10 } })).toBe(false);
     expect(meetsRequirements(gwm.requires, ctx)).toBe(true);
+  });
+
+  it('magias de invocações, pactos e disciplinas', () => {
+    const opt = (n: string) => catalog.optionalFeatures.find((o) => o.name === n)!;
+    expect(opt('Armor of Shadows').spells?.[0].fixed).toEqual([{ name: 'mage armor', atLevel: 1, note: '' }]);
+    expect(opt('Pact of the Tome').spells?.[0]).toMatchObject({
+      ability: 'cha',
+      choices: [{ count: 3, levels: [0] }, { count: 2, levels: [1], ritual: true }],
+    });
+    expect(opt('Fist of Four Thunders').spells?.[0].fixed).toEqual([{ name: 'thunderwave', atLevel: 1, note: '2 Ki' }]);
+    expect(opt('Thirsting Blade').spells).toBeUndefined();
   });
 
   it('espaços de magia de multiclasse', () => {
