@@ -198,20 +198,38 @@ export function DiceSettingsButton() {
   );
 }
 
-// Ícone de d20 (hexágono com a face triangular), em currentColor: marca o que rola um teste.
-export function D20Icon({ className = '' }: { className?: string }) {
+// Ícones de dados (contorno em currentColor): o d20 marca o que rola um teste; os outros
+// aparecem nas rolagens de dano e cura, com o dado da fórmula.
+const DIE_PATHS: Record<number, string> = {
+  4: 'M12 2.5 22 20.5H2Z M12 2.5v11.5 M2 20.5 12 14 22 20.5',
+  6: 'M12 2.5 21 7.5v9L12 21.5 3 16.5v-9Z M3 7.5 12 12.5 21 7.5 M12 12.5v9',
+  8: 'M12 2 21.5 12 12 22 2.5 12Z M12 2 6.5 15h11Z M2.5 12 6.5 15 M21.5 12 17.5 15 M6.5 15 12 22 17.5 15',
+  10: 'M12 2 21.5 9.5V13L12 22 2.5 13V9.5Z M12 2 7 12.5 12 15.5 17 12.5Z M2.5 13 7 12.5 M21.5 13 17 12.5 M12 15.5V22',
+  12: 'M12 2 17.88 3.91 21.51 8.91v6.18L17.88 20.09 12 22 6.12 20.09 2.49 15.09V8.91L6.12 3.91Z M12 6.5 17.23 10.3 15.23 16.45H8.77L6.77 10.3Z M12 6.5V2 M17.23 10.3 21.51 8.91 M15.23 16.45 17.88 20.09 M8.77 16.45 6.12 20.09 M6.77 10.3 2.49 8.91',
+  20: 'M12 1.5 21.5 7v10L12 22.5 2.5 17V7Z M12 6.5 17.5 16h-11Z M12 1.5v5 M2.5 7l4 9 M21.5 7l-4 9 M2.5 17 6.5 16 M21.5 17 17.5 16 M6.5 16 12 22.5 17.5 16 M2.5 7 12 6.5 21.5 7',
+};
+
+export function DieIcon({ sides, className = '' }: { sides: number; className?: string }) {
+  const d = DIE_PATHS[sides];
+  if (!d) return null;
   return (
-    <svg className={`d20-icon ${className}`} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path
-        d="M12 1.5 21.5 7v10L12 22.5 2.5 17V7Z M12 6.5 17.5 16h-11Z M12 1.5v5 M2.5 7l4 9 M21.5 7l-4 9 M2.5 17 6.5 16 M21.5 17 17.5 16 M6.5 16 12 22.5 17.5 16 M2.5 7 12 6.5 21.5 7"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
+    <svg className={`die-icon d${sides}-icon ${className}`} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d={d} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
     </svg>
   );
+}
+
+export function D20Icon({ className = '' }: { className?: string }) {
+  return <DieIcon sides={20} className={className} />;
+}
+
+// Dado da fórmula que dá o ícone: o primeiro com desenho ("2d6 + 1d4" → d6; d100 usa o d10).
+export function formulaDie(formula: string): number | null {
+  for (const m of formula.matchAll(/\d*d(\d+)/gi)) {
+    const sides = Number(m[1]) === 100 ? 10 : Number(m[1]);
+    if (DIE_PATHS[sides]) return sides;
+  }
+  return null;
 }
 
 // Rolagens com a origem do contexto, para quem rola fora dos botões (conjurar uma magia
@@ -278,13 +296,15 @@ export function DiceButton({
 }) {
   const roll = useContext(DiceContext).formula;
   const source = useContext(RollSourceContext);
+  const sides = text ? null : formulaDie(formula);
   return (
     <button
       type="button"
-      className={`roll dice ${className}`}
+      className={`roll dice ${sides ? 'with-die' : ''} ${className}`}
       title={title ?? t('Rolar {formula}', { formula })}
       onClick={onClick ?? (() => roll(label, formula, { ...source, kind, crit }))}
     >
+      {sides && <DieIcon sides={sides} />}
       {text ?? formula}
     </button>
   );
