@@ -39,8 +39,18 @@ export function Tile({ label, value, icon }: { label: string; value: ReactNode; 
   );
 }
 
-export function Avatar({ name, large = false }: { name: string; large?: boolean }) {
-  return <span className={`avatar ${large ? 'large' : ''}`}>{name.trim()[0]?.toUpperCase() ?? '?'}</span>;
+// Inicial do nome ou, com image, o retrato (token do 5etools…); se a imagem não
+// carregar, volta para a inicial.
+export function Avatar({ name, image, large = false }: { name: string; image?: string; large?: boolean }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const cls = `avatar ${large ? 'large' : ''}`;
+  if (image && failed !== image)
+    return (
+      <span className={`${cls} has-image`}>
+        <img src={image} alt="" loading="lazy" decoding="async" onError={() => setFailed(image)} />
+      </span>
+    );
+  return <span className={cls}>{name.trim()[0]?.toUpperCase() ?? '?'}</span>;
 }
 
 // Rolagens feitas na ficha: o resultado aparece num aviso para quem rolou (com os dados

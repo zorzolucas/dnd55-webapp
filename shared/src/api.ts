@@ -78,6 +78,7 @@ export interface MonsterSummary {
   cr: string;
   origin: 'custom' | 'import';
   source: string; // livro de origem na importação (ex.: XMM)
+  image: string; // retrato ('' = só a inicial)
   // Para os filtros do bestiário:
   sizes: Size[];
   typeKey: string; // chave do tipo base (humanoid, dragon…), como no catálogo
@@ -147,6 +148,7 @@ export interface CombatantView {
   conditions: Condition[];
   canEdit: boolean; // mestre, ou dono da ficha do personagem
   ownerName?: string; // jogador dono da ficha
+  image?: string; // retrato do monstro
   level?: number; // personagens, para a dificuldade
   // Números ficam ocultos dos jogadores quando o combatente é monstro ou avulso.
   ac?: number;

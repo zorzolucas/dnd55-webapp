@@ -10,6 +10,13 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ## [Não lançado]
 
+### Adicionado
+
+- Bestiário: **imagens dos monstros**. O token do 5etools aparece no catálogo, no
+  bestiário, no statblock e na lista do combate (monstros adicionados ao combate daqui
+  em diante). Monstros já importados ganham a imagem pelo nome; no editor dá para trocar
+  por qualquer imagem da web ou apagar. Se a imagem não carregar, volta a inicial.
+
 ### Alterado
 
 - Idioma: em português, **tudo que tem nome sai traduzido**, mesmo sem tradução oficial:
