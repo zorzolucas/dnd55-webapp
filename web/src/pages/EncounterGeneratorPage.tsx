@@ -46,14 +46,24 @@ interface PartyRow {
 
 // Oponentes marcados no bestiário, lembrados neste navegador.
 const LIMIT_KEY = 'gerador.oponentes';
-function loadLimit(): { on: boolean; ids: string[] } {
+// Quantidade de cada marcado: mínimo (0 = pode ficar de fora) e máximo (vazio = sem teto).
+type Quantity = { min?: number; max?: number };
+interface Limit {
+  on: boolean;
+  ids: string[];
+  qty: Record<string, Quantity>;
+}
+function loadLimit(): Limit {
   try {
     const v = JSON.parse(localStorage.getItem(LIMIT_KEY) ?? 'null');
-    if (v && Array.isArray(v.ids)) return { on: !!v.on, ids: v.ids.filter((x: unknown) => typeof x === 'string') };
+    if (v && Array.isArray(v.ids)) {
+      const qty = v.qty && typeof v.qty === 'object' ? (v.qty as Record<string, Quantity>) : {};
+      return { on: !!v.on, ids: v.ids.filter((x: unknown) => typeof x === 'string'), qty };
+    }
   } catch {
     // sem armazenamento: começa com o bestiário todo
   }
-  return { on: false, ids: [] };
+  return { on: false, ids: [], qty: {} };
 }
 
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.trunc(n) || lo));
@@ -162,7 +172,7 @@ export function EncounterGeneratorPage() {
   const limiting = source === 'bestiary' && limit.on;
   const autoMax = defaultMaxCr(levels, difficulty);
 
-  function changeLimit(next: { on: boolean; ids: string[] }) {
+  function changeLimit(next: Limit) {
     setLimit(next);
     if (next.on) setRequired(required.filter((id) => next.ids.includes(id)));
     try {
@@ -172,7 +182,20 @@ export function EncounterGeneratorPage() {
     }
   }
   const toggleLimit = (id: string) =>
-    changeLimit({ on: true, ids: limit.ids.includes(id) ? limit.ids.filter((x) => x !== id) : [...limit.ids, id] });
+    changeLimit({ ...limit, on: true, ids: limit.ids.includes(id) ? limit.ids.filter((x) => x !== id) : [...limit.ids, id] });
+  // Mexer no mínimo puxa o máximo junto (e vice-versa) para a faixa nunca ficar invertida.
+  function setQuantity(id: string, field: 'min' | 'max', raw: string) {
+    const q: Quantity = { ...limit.qty[id] };
+    const n = raw === '' ? undefined : clamp(Number(raw), field === 'min' ? 0 : 1, 20);
+    q[field] = n;
+    if (n !== undefined && field === 'min' && q.max !== undefined && q.max < n) q.max = n;
+    if (n !== undefined && field === 'max' && (q.min ?? 0) > n) q.min = n;
+    changeLimit({ ...limit, qty: { ...limit.qty, [id]: q } });
+  }
+  const quantities = limiting
+    ? Object.fromEntries(limit.ids.filter((id) => limit.qty[id]).map((id) => [id, limit.qty[id]]))
+    : undefined;
+  const minTotal = limiting ? limit.ids.reduce((sum, id) => sum + (limit.qty[id]?.min ?? 0), 0) : 0;
   const lq = limitQuery.trim().toLowerCase();
   const limitList = (bestiary ?? [])
     .filter((m) => !lq || `${m.name} ${term(m.name, 'monster')}`.toLowerCase().includes(lq))
@@ -192,6 +215,7 @@ export function EncounterGeneratorPage() {
         types,
         environments: source === 'catalog' ? environments : [],
         required,
+        quantities,
       }),
     );
     // No celular os resultados ficam abaixo do formulário.
@@ -388,10 +412,11 @@ export function EncounterGeneratorPage() {
                         n: fmt(limitCount),
                         total: fmt(bestiary.length),
                       })}{' '}
-                      <button className="link" onClick={() => changeLimit({ on: true, ids: bestiary.map((m) => m.id) })}>
+                      {t('Em cada marcado dá para definir quantos podem aparecer: mínimo (0 = pode ficar de fora) e máximo (vazio = sem limite).')}{' '}
+                      <button className="link" onClick={() => changeLimit({ ...limit, on: true, ids: bestiary.map((m) => m.id) })}>
                         {t('Marcar todos')}
                       </button>{' '}
-                      <button className="link" onClick={() => changeLimit({ on: true, ids: [] })}>
+                      <button className="link" onClick={() => changeLimit({ ...limit, on: true, ids: [] })}>
                         {t('Desmarcar todos')}
                       </button>
                     </p>
@@ -407,13 +432,41 @@ export function EncounterGeneratorPage() {
                       {limitList.map((m) => {
                         const on = limit.ids.includes(m.id);
                         return (
-                          <li key={m.id}>
+                          <li key={m.id} className={on ? 'limit-row on' : 'limit-row'}>
                             <button type="button" className={on ? 'on' : ''} aria-pressed={on} onClick={() => toggleLimit(m.id)}>
                               <strong>
                                 {on ? '☑' : '☐'} {term(m.name, 'monster')}
                               </strong>
                               <span className="muted small">{t('ND {cr} · {n} XP', { cr: m.cr, n: fmt(crXp(m.cr)) })}</span>
                             </button>
+                            {on && (
+                              <div className="limit-qty">
+                                <label>
+                                  <span className="muted small">{t('mín.')}</span>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    max={20}
+                                    placeholder="0"
+                                    value={limit.qty[m.id]?.min ?? ''}
+                                    aria-label={t('Mínimo de {name}', { name: term(m.name, 'monster') })}
+                                    onChange={(e) => setQuantity(m.id, 'min', e.target.value)}
+                                  />
+                                </label>
+                                <label>
+                                  <span className="muted small">{t('máx.')}</span>
+                                  <input
+                                    type="number"
+                                    min={1}
+                                    max={20}
+                                    placeholder="—"
+                                    value={limit.qty[m.id]?.max ?? ''}
+                                    aria-label={t('Máximo de {name}', { name: term(m.name, 'monster') })}
+                                    onChange={(e) => setQuantity(m.id, 'max', e.target.value)}
+                                  />
+                                </label>
+                              </div>
+                            )}
                           </li>
                         );
                       })}
@@ -443,7 +496,7 @@ export function EncounterGeneratorPage() {
                 <span className="field-label">{t('Máx. de monstros')}</span>
                 <input
                   type="number"
-                  min={1}
+                  min={Math.max(1, minTotal)}
                   max={20}
                   value={maxMonsters}
                   onChange={(e) => setMaxMonsters(clamp(Number(e.target.value), 1, 20))}
