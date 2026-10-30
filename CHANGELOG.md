@@ -12,6 +12,13 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ### Alterado
 
+- Ficha: **conjurar magias como no Baldur's Gate 3**. A seção Magias mostra os espaços de
+  cada círculo como bolinhas (cheia é espaço livre; um toque gasta ou recupera) e um botão
+  **Conjurar** em cada magia preparada, inclusive as sem rolagem, como Escudo Arcano. O
+  botão gasta um espaço do círculo escolhido ao lado (com quantos restam) e já rola o
+  ataque, o dano ou a cura com o upcast. Os botões de rolar não gastam espaço nem abrem o
+  aviso de antes. "Descanso Longo" recupera todos os espaços. Os espaços e o botão
+  aparecem também no Resumo rápido.
 - Idioma: em português, **tudo que tem nome sai traduzido**, mesmo sem tradução oficial:
   magias, itens, talentos, subclasses, espécies, antecedentes, monstros e os nomes das
   ações e traços dos statblocks. Só nomes próprios (Strahd, Blackrazor) ficam no original.

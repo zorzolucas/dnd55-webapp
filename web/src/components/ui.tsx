@@ -232,8 +232,7 @@ export function formulaDie(formula: string): number | null {
   return null;
 }
 
-// Rolagens com a origem do contexto, para quem rola fora dos botões (conjurar uma magia
-// depois de escolher o espaço).
+// Rolagens com a origem do contexto, para quem rola fora dos botões (conjurar uma magia).
 export function useRoller() {
   const dice = useContext(DiceContext);
   const source = useContext(RollSourceContext);
@@ -250,14 +249,12 @@ export function RollButton({
   className = '',
   disadvantage,
   kind,
-  onClick,
 }: {
   label: string;
   bonus: number;
   className?: string;
   disadvantage?: string;
   kind: RollKind;
-  onClick?: () => void; // troca a rolagem direta (pedir o espaço de magia antes)
 }) {
   const roll = useContext(DiceContext).d20;
   const source = useContext(RollSourceContext);
@@ -266,7 +263,7 @@ export function RollButton({
       type="button"
       className={`roll ${className} ${disadvantage ? 'dis' : ''}`}
       title={t('Rolar {label}', { label }) + (disadvantage ? ` · ${t('desvantagem')}: ${disadvantage}` : '')}
-      onClick={onClick ?? (() => roll(label, bonus, disadvantage ? 'disadvantage' : 'normal', { ...source, kind }))}
+      onClick={() => roll(label, bonus, disadvantage ? 'disadvantage' : 'normal', { ...source, kind })}
     >
       <D20Icon />
       {formatModifier(bonus)}
@@ -283,7 +280,6 @@ export function DiceButton({
   title,
   kind = 'damage',
   crit,
-  onClick,
 }: {
   label: string;
   formula: string;
@@ -292,7 +288,6 @@ export function DiceButton({
   title?: string;
   kind?: RollKind;
   crit?: boolean;
-  onClick?: () => void;
 }) {
   const roll = useContext(DiceContext).formula;
   const source = useContext(RollSourceContext);
@@ -302,7 +297,7 @@ export function DiceButton({
       type="button"
       className={`roll dice ${sides ? 'with-die' : ''} ${className}`}
       title={title ?? t('Rolar {formula}', { formula })}
-      onClick={onClick ?? (() => roll(label, formula, { ...source, kind, crit }))}
+      onClick={() => roll(label, formula, { ...source, kind, crit })}
     >
       {sides && <DieIcon sides={sides} />}
       {text ?? formula}
