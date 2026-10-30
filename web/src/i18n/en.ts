@@ -701,6 +701,9 @@ export const EN: Record<string, string> = {
   'ou crie alguns para o gerador ter de onde escolher.': 'or create some so the generator has something to pick from.',
   Formato: 'Shape',
   'Máx. de monstros': 'Max monsters',
+  'Mín. de monstros': 'Min monsters',
+  'Qtd. de monstros': 'No. of monsters',
+  'a': 'to',
   'ND mínimo': 'Min CR',
   Qualquer: 'Any',
   'ND máximo': 'Max CR',
@@ -1121,6 +1124,9 @@ export const EN: Record<string, string> = {
   'Nenhum monstro passou nos filtros. Afrouxe o ND, o tipo ou o ambiente.':
     'No monster passed the filters. Loosen the CR, type or environment.',
   'Há mais monstros escolhidos do que o limite de monstros.': 'More monsters were chosen than the monster limit.',
+  'O mínimo de monstros passa do máximo.': 'The minimum number of monsters is above the maximum.',
+  'Não deu para chegar ao mínimo de monstros sem passar do orçamento. Diminua o mínimo ou o ND mínimo, ou aumente a dificuldade.':
+    'Could not reach the minimum number of monsters without going over budget. Lower the minimum or the min CR, or raise the difficulty.',
   'Os monstros escolhidos já passam do orçamento desta dificuldade.':
     'The chosen monsters already exceed this difficulty’s budget.',
   'Não deu para chegar perto do orçamento com estes filtros. Aumente o ND máximo ou o limite de monstros.':

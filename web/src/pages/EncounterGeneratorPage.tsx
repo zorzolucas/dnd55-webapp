@@ -88,6 +88,7 @@ export function EncounterGeneratorPage() {
   const [difficulty, setDifficulty] = useState<GeneratorDifficulty>('moderate');
   const [shape, setShape] = useState<EncounterShape>('any');
   const [maxMonsters, setMaxMonsters] = useState(8);
+  const [minMonsters, setMinMonsters] = useState(1);
   const [minCr, setMinCr] = useState('');
   const [maxCr, setMaxCr] = useState('');
   const [types, setTypes] = useState<CreatureType[]>([]);
@@ -187,6 +188,7 @@ export function EncounterGeneratorPage() {
         difficulty,
         shape,
         maxMonsters,
+        minMonsters,
         minCr: minCr || undefined,
         maxCr: maxCr || (limiting ? '30' : undefined),
         types,
@@ -439,16 +441,38 @@ export function EncounterGeneratorPage() {
                   ))}
                 </select>
               </label>
-              <label className="field">
-                <span className="field-label">{t('Máx. de monstros')}</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={20}
-                  value={maxMonsters}
-                  onChange={(e) => setMaxMonsters(clamp(Number(e.target.value), 1, 20))}
-                />
-              </label>
+              <div className="field">
+                <span className="field-label">{t('Qtd. de monstros')}</span>
+                <div className="row range-pair">
+                  <input
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={minMonsters}
+                    aria-label={t('Mín. de monstros')}
+                    title={t('Mín. de monstros')}
+                    onChange={(e) => {
+                      const n = clamp(Number(e.target.value), 1, 20);
+                      setMinMonsters(n);
+                      if (n > maxMonsters) setMaxMonsters(n);
+                    }}
+                  />
+                  <span className="muted">{t('a')}</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={maxMonsters}
+                    aria-label={t('Máx. de monstros')}
+                    title={t('Máx. de monstros')}
+                    onChange={(e) => {
+                      const n = clamp(Number(e.target.value), 1, 20);
+                      setMaxMonsters(n);
+                      if (n < minMonsters) setMinMonsters(n);
+                    }}
+                  />
+                </div>
+              </div>
               <label className="field">
                 <span className="field-label">{t('ND mínimo')}</span>
                 <select value={minCr} onChange={(e) => setMinCr(e.target.value)}>

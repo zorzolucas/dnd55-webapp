@@ -544,6 +544,8 @@ button.roll:hover .die-icon, button.roll:focus-visible .die-icon { opacity: 1; }
 label.field { margin: 0; gap: 6px; min-width: 0; }
 label.field .field-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 label.field input, label.field select { width: 100%; }
+.range-pair { flex-wrap: nowrap; gap: 6px; }
+.range-pair input { flex: 1; min-width: 0; width: 100%; }
 .field-hint { font-size: 0.75rem; color: var(--muted); }
 .field-hint button.link { padding: 0; font-size: 0.75rem; }
 .field-value { display: flex; align-items: center; min-height: 38px; font-weight: 600; }

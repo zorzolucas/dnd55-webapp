@@ -10,6 +10,13 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ## [Não lançado]
 
+### Adicionado
+
+- Gerador de encontros: **mínimo e máximo de monstros** por encontro. O campo "Qtd. de
+  monstros" tem os dois valores (de 4 a 6, por exemplo), e o gerador só sugere encontros
+  dentro dessa faixa e do orçamento de XP. Com mínimo acima de 1, "Chefe sozinho" vira
+  qualquer formato.
+
 ### Alterado
 
 - Idioma: em português, **tudo que tem nome sai traduzido**, mesmo sem tradução oficial:

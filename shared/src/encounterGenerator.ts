@@ -86,6 +86,7 @@ export interface GeneratorOptions {
   edition?: Edition; // padrão 5.5
   shape: EncounterShape;
   maxMonsters: number;
+  minMonsters?: number; // padrão 1
   minCr?: string;
   maxCr?: string; // padrão: depende do nível do grupo e da dificuldade
   types?: CreatureType[];
@@ -167,7 +168,15 @@ function attempt(
 ): Pick {
   const cost = costFor(o);
   const p: Pick = new Map(required.map((m) => [m, 1]));
-  const shape = o.shape === 'any' ? choose(rng, ['solo', 'leader', 'group', 'horde'] as const) : o.shape;
+  const min = o.minMonsters ?? 1;
+  // Com mínimo de monstros, ninguém pode comer sozinho a parte do orçamento dos outros.
+  if (min > 1) {
+    const share = pool.filter((m) => crXp(m.cr) * min <= target);
+    if (share.length) pool = share;
+  }
+  const shapes = min > 1 ? (['leader', 'group', 'horde'] as const) : (['solo', 'leader', 'group', 'horde'] as const);
+  const wanted = o.shape === 'solo' && min > 1 ? 'any' : o.shape;
+  const shape = wanted === 'any' ? choose(rng, [...shapes]) : wanted;
   const sorted = [...pool].sort((a, b) => crXp(b.cr) - crXp(a.cr));
   if (required.length) {
     // Primeiro só os escolhidos; se não fecham a dificuldade (limite de monstros),
@@ -236,6 +245,10 @@ export function generateEncounters(
     return { options: [], pool: 0, message: 'Nenhum monstro passou nos filtros. Afrouxe o ND, o tipo ou o ambiente.' };
   }
   const requiredXp = cost(new Map(required.map((m) => [m, 1])));
+  const min = Math.max(1, o.minMonsters ?? 1);
+  if (min > o.maxMonsters) {
+    return { options: [], pool: pool.length, message: 'O mínimo de monstros passa do máximo.' };
+  }
   if (required.length > o.maxMonsters) {
     return { options: [], pool: pool.length, message: 'Há mais monstros escolhidos do que o limite de monstros.' };
   }
@@ -247,7 +260,8 @@ export function generateEncounters(
     const xp = cost(p);
     // Melhor: dentro da faixa e perto do alvo; passar do alvo pesa mais que ficar abaixo.
     const miss = xp > target ? (xp - target) * 3 : xp < floor ? (floor - xp) * 2 + (target - floor) : target - xp;
-    const score = miss / target + (countOf(p) > o.maxMonsters ? 10 : 0);
+    const n = countOf(p);
+    const score = miss / target + (n > o.maxMonsters ? 10 : 0) + (n < min ? 10 + min - n : 0);
     const k = key(p);
     if (!seen.has(k)) seen.set(k, { p, score });
   }
@@ -262,6 +276,8 @@ export function generateEncounters(
   let message: string | undefined;
   if (requiredXp > target) {
     message = 'Os monstros escolhidos já passam do orçamento desta dificuldade.';
+  } else if (options.some((x) => x.monsters.reduce((a, m) => a + m.count, 0) < min)) {
+    message = 'Não deu para chegar ao mínimo de monstros sem passar do orçamento. Diminua o mínimo ou o ND mínimo, ou aumente a dificuldade.';
   } else if (!options.length || options.every((x) => x.result.xp < floor)) {
     message = 'Não deu para chegar perto do orçamento com estes filtros. Aumente o ND máximo ou o limite de monstros.';
   }
