@@ -25,6 +25,7 @@ import {
   type Size,
 } from '@dnd55/shared';
 import { MonsterStatblock } from '../components/MonsterStatblock';
+import { useBottomDock } from '../components/ui';
 import { api } from '../lib/api';
 import { useEdition } from '../lib/edition';
 import { addCatalogMonsters, fetchCatalogEntries, loadMonsterCatalog } from '../lib/monsterCatalog';
@@ -108,6 +109,7 @@ export function MonsterCatalogPage() {
   const [busy, setBusy] = useState('');
   const [done, setDone] = useState('');
   const previewRef = useRef<HTMLElement>(null);
+  const actionbar = useBottomDock();
 
   useEffect(() => {
     loadMonsterCatalog().then(setIndex).catch((e) => setError(e.message));
@@ -489,7 +491,7 @@ export function MonsterCatalogPage() {
         </aside>
       </div>
 
-      <div className="mcat-actionbar">
+      <div className="mcat-actionbar" ref={actionbar}>
         <span className="muted small">
           {selected.size ? t('{n} selecionados', { n: selected.size }) : t('Marque monstros para adicionar em lote')}
           {busy && ` · ${busy}`}
