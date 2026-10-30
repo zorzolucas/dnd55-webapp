@@ -15,6 +15,8 @@ import {
   spellHealing,
   slotOptions,
   spendSlot,
+  pactMagic,
+  recoverPactSlots,
   weaponProficient,
 } from './equipment';
 import { deriveStats } from './rules';
@@ -490,5 +492,24 @@ describe('espaços de magia', () => {
     expect(spendSlot(slots, 2)[1]).toEqual({ max: 3, used: 2 });
     expect(spendSlot(slots, 1)[0]).toEqual({ max: 4, used: 4 });
     expect(spendSlot(slots, 2)[0]).toBe(slots[0]);
+  });
+});
+
+describe('magia de pacto', () => {
+  it('segue a tabela do Bruxo', () => {
+    expect(pactMagic([{ classId: 'fighter', level: 5 }])).toBeUndefined();
+    expect(pactMagic([{ classId: 'warlock', level: 1 }])).toEqual({ level: 1, slots: 1 });
+    expect(pactMagic([{ classId: 'warlock', level: 3 }])).toEqual({ level: 2, slots: 2 });
+    expect(pactMagic([{ classId: 'warlock', level: 9 }])).toEqual({ level: 5, slots: 2 });
+    expect(pactMagic([{ classId: 'warlock', level: 11 }])).toEqual({ level: 5, slots: 3 });
+    expect(pactMagic([{ classId: 'paladin', level: 6 }, { classId: 'warlock', level: 20 }])).toEqual({ level: 5, slots: 4 });
+  });
+
+  it('magia de 1º círculo de um Bruxo de nível 3 usa o espaço de pacto do 2º', () => {
+    const slots = Array.from({ length: 9 }, (_, i) => ({ max: i === 1 ? 2 : 0, used: 0 }));
+    expect(slotOptions(slots, 1)).toEqual([{ level: 2, left: 2, max: 2 }]);
+    const spent = spendSlot(spendSlot(slots, 2), 2);
+    expect(spent[1].used).toBe(2);
+    expect(recoverPactSlots(spent, { level: 2, slots: 2 })[1].used).toBe(0);
   });
 });
