@@ -22,7 +22,8 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 - Ficha: **características usáveis** na aba Ataques e magias, com o tipo de ação (Ação,
   Ação Bônus, Reação), usos marcados ao usar e recuperáveis, e recarga no descanso. Os usos
   vêm do texto ou da tabela da classe (Fúria, Forma Selvagem, Canalizar Divindade) e podem
-  ser trocados. Pacto da Lâmina e Guerreiro Maldito escolhem a arma vinculada ali mesmo.
+  ser trocados, e a descrição abre ali mesmo. Pacto da Lâmina e Guerreiro Maldito escolhem
+  a arma vinculada na própria seção.
   Na aba Traços, "Usável" mostra ou esconde qualquer característica dessa lista.
 - Ficha: **itens mágicos que dão bônus entram nas contas** quando estão equipados (e
   sintonizados, se o item pedir). Armas +1/+2/+3 somam no acerto e no dano; armaduras e
