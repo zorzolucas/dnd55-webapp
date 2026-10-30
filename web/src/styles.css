@@ -1050,18 +1050,21 @@ button.roll.dice.temp { color: var(--gold); }
 .item-props .chips { flex-wrap: wrap; }
 .item-props > .field-label { display: block; margin: 6px 0 4px; }
 
-/* Aviso de espaço de magia ao conjurar */
-.cast-dialog {
-  width: min(420px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto;
-  background: var(--card); color: var(--ink); border: 1px solid var(--line-strong); border-radius: 12px; padding: 16px 18px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+/* Conjurar magias: espaços por círculo e botão que gasta o espaço */
+.slot-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 4px; margin: 0 0 12px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card-2); }
+.slot-bar .slot-level { display: inline-flex; align-items: center; gap: 4px; }
+.slot-bar .pips { margin-right: 12px; font-size: 1.05rem; }
+.slot-bar .pips button:not(.on) { color: var(--faint); }
+.slot-bar > .link { margin-left: auto; }
+.cast-control { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cast-control select { width: auto; padding: 4px 6px; }
+.cast-button { white-space: nowrap; border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.cast-button:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); }
+.cast-button:hover:not(:disabled) .muted { color: inherit; }
+.cast-button:disabled { border-color: var(--line); color: var(--faint); background: none; }
+.spell-effects tr.cast .tag.ok { margin-left: 6px; }
+.quick-attacks li > .cast-button { grid-column: 1 / -1; justify-self: start; }
+@media (max-width: 640px) {
+  .spell-effects td.cell-cast { height: auto; }
+  .table.stack-sm.spell-effects td.cell-name { flex-direction: row; flex-wrap: wrap; align-items: baseline; }
 }
-.cast-dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
-.cast-dialog h2 { margin: 0 0 6px; font-size: 1.15rem; }
-.cast-dialog p { margin: 0 0 10px; }
-.cast-slots { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
-.cast-slot { display: grid; grid-template-columns: auto 2.5em auto 1fr; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
-.cast-slot > :last-child { text-align: right; }
-.cast-slot.on { border-color: var(--accent); background: var(--accent-soft); }
-.cast-slot.spent { opacity: 0.55; }
-.cast-slot input { margin: 0; accent-color: var(--accent); }
-.cast-actions { gap: 8px; margin-bottom: 8px; }

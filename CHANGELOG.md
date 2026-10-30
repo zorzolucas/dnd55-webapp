@@ -25,12 +25,14 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ### Adicionado
 
-- Ficha: **rolar uma magia de 1º círculo ou mais pede o espaço de magia**. O ataque (ou o
-  dano ou a cura, quando a magia não tem ataque) abre um aviso com os espaços do círculo da
-  magia e dos acima, quantos restam e o dano em cada círculo. "Gastar espaço e rolar" marca o
-  espaço como usado e rola já com o círculo escolhido; "Rolar sem gastar" serve para outro
-  raio da mesma conjuração, ritual ou conjuração gratuita. Truques rolam direto.
-  ([#45](https://github.com/zorzolucas/dnd55-webapp/pull/45))
+- Ficha: **conjurar magias como no Baldur's Gate 3**. A seção Magias mostra os espaços de
+  cada círculo como bolinhas (cheia é espaço livre; um toque gasta ou recupera) e um botão
+  **Conjurar** em cada magia preparada, inclusive as sem rolagem, como Escudo Arcano. O
+  botão gasta um espaço do círculo escolhido ao lado (com quantos restam) e já rola o
+  ataque, o dano ou a cura com o upcast. Os botões de rolar não gastam espaço (outro raio,
+  rolar de novo). "Descanso Longo" recupera todos os espaços. Os espaços e o botão
+  aparecem também no Resumo rápido.
+  ([#45](https://github.com/zorzolucas/dnd55-webapp/pull/45), [#49](https://github.com/zorzolucas/dnd55-webapp/pull/49))
 - Idioma: em português, as descrições que vêm do 5etools em inglês (magias, truques,
   talentos, características, traços e itens) ganham o link **Traduzir no Google**, que abre
   o texto no Google Tradutor do inglês para o português. Aparece na criação de personagem,

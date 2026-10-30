@@ -53,7 +53,6 @@ import {
   type TermKind,
 } from '@dnd55/shared';
 import { Avatar, DiceButton, RollButton, RollModeToggle, Tile, useRoller } from './ui';
-import { CastSpellDialog } from './CastSpellDialog';
 import { SpellNameInput } from './SpellNameInput';
 import { ItemPropsEditor } from './ItemPropsEditor';
 import { spellListNotes } from '../lib/spellLists';
@@ -75,14 +74,12 @@ const ABILITY_ORDER = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;
 const uid = () => crypto.randomUUID();
 const ARMOR_KIND = { light: tk('leve'), medium: tk('média'), heavy: tk('pesada'), shield: tk('escudo') } as const;
 type SheetSpell = Sheet['spellcasting']['spells'][number];
-type CastRoll = 'attack' | 'damage' | 'heal';
 
 export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
   const [tab, setTab] = useState<(typeof TABS)[number]>('Principal');
   const [hpDelta, setHpDelta] = useState('');
   const [castAt, setCastAt] = useState<Record<string, number>>({}); // círculo escolhido por magia
-  // Rolagem que conjura uma magia de 1º círculo ou mais, esperando a escolha do espaço.
-  const [casting, setCasting] = useState<{ sp: SheetSpell; combat: SpellCombat; roll: CastRoll } | null>(null);
+  const [lastCast, setLastCast] = useState<Record<string, number>>({}); // círculo da última conjuração
   const roller = useRoller();
   const [newSpell, setNewSpell] = useState(''); // linha recém-acrescentada, para focar o nome
   // Catálogo de magias para sugerir ao acrescentar uma. Na 5.5 entram também as magias
@@ -135,6 +132,12 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
     .filter((sp) => sp.level === 0 || sp.prepared)
     .map((sp) => ({ sp, combat: spellCombat(sp) }))
     .filter((x) => hasSpellCombat(x.combat))
+    .sort((a, b) => a.sp.level - b.sp.level || a.sp.name.localeCompare(b.sp.name));
+  // Livro de magias da aba Ataques e magias: as mesmas, mais as preparadas sem efeito de combate
+  // (Escudo Arcano, Bênção), que também se conjuram e gastam espaço.
+  const spellBook = [...sheet.spellcasting.spells]
+    .filter((sp) => sp.name.trim() && (sp.level > 0 ? sp.prepared : hasSpellCombat(spellCombat(sp))))
+    .map((sp) => ({ sp, combat: spellCombat(sp) }))
     .sort((a, b) => a.sp.level - b.sp.level || a.sp.name.localeCompare(b.sp.name));
   // Resumo: só as armas que estão na mão (ataques sem item do inventário contam como prontos).
   const quickAttacks = sheet.attacks
@@ -415,6 +418,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                 {t('ver ataques e magias')}
               </button>
             </div>
+            {spellAttacks.some((x) => x.sp.level > 0) && slotBar()}
             {quickAttacks.length === 0 && spellAttacks.length === 0 ? (
               <p className="muted small">{t('Nenhuma arma equipada nem magia de dano ou cura preparada.')}</p>
             ) : (
@@ -450,8 +454,8 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                   );
                 })}
                 {spellAttacks.map(({ sp, combat }) => {
-                  const damage = spellDamage(sp, combat, d.level, sp.level);
-                  const heal = spellHealing(sp, combat, sp.level, castingMod);
+                  const damage = spellDamage(sp, combat, d.level, castLevel(sp));
+                  const heal = spellHealing(sp, combat, castLevel(sp), castingMod);
                   const name = term(sp.name, 'spell') || t('Magia');
                   return (
                     <li key={sp.id} className="spell">
@@ -465,7 +469,6 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                           bonus={d.spellAttack!}
                           className="strong"
                           disadvantage={d.armor.noSpellcasting ? armorReason : undefined}
-                          onClick={askCast(sp, combat, 'attack')}
                         />
                       ) : combat.save ? (
                         <span className="spell-save">
@@ -475,8 +478,9 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                         <span className="spell-save" />
                       )}
                       <span className="quick-damage">
-                        <SpellEffect name={name} combat={combat} damage={damage} heal={heal} onCast={castOnEffect(sp, combat)} />
+                        <SpellEffect name={name} combat={combat} damage={damage} heal={heal} />
                       </span>
+                      {sp.level > 0 && castButton(sp, combat)}
                     </li>
                   );
                 })}
@@ -1008,53 +1012,60 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
 
           <UsableFeatures sheet={sheet} readOnly={readOnly} set={set} />
 
-          {spellAttacks.length > 0 && (
+          {spellBook.length > 0 && (
             <section className="card span-all">
               <h3>{t('Magias')}</h3>
               {d.armor.noSpellcasting && (
                 <p className="warn-line">{t('Vestindo armadura sem treinamento: não pode conjurar magias.')}</p>
               )}
+              {slotBar()}
               <table className="table spell-effects stack-sm">
                 <thead>
                   <tr>
                     <th>{t('Magia')}</th>
-                    <th>{t('Círculo')}</th>
+                    <th>{t('Conjurar')}</th>
                     <th>{t('Acerto ou CD')}</th>
                     <th>{t('Dano ou cura')}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {spellAttacks.map(({ sp, combat }) => {
-                    const slot = Math.max(sp.level, castAt[sp.id] ?? sp.level);
+                  {spellBook.map(({ sp, combat }) => {
+                    const slot = castLevel(sp);
                     const damage = spellDamage(sp, combat, d.level, slot);
                     const heal = spellHealing(sp, combat, slot, castingMod);
                     const name = term(sp.name, 'spell') || t('Magia');
-                    const levels = combat.upcast
-                      ? Array.from({ length: 10 - sp.level }, (_, k) => sp.level + k).filter(
-                          (l) => l === sp.level || sheet.spellcasting.slots[l - 1]?.max > 0,
-                        )
-                      : [];
+                    const options = slotOptions(sheet.spellcasting.slots, sp.level);
                     return (
-                      <tr key={sp.id}>
+                      <tr key={sp.id} className={lastCast[sp.id] ? 'cast' : ''}>
                         <td className="cell-name">
-                          <strong>{name}</strong>
+                          <strong>{name}</strong> <span className="quick-level">{sp.level === 0 ? t('Truque') : t('{n}º', { n: sp.level })}</span>
                           {combat.beams && d.level >= 5 && (
                             <span className="muted small"> {t('{n} raios', { n: cantripTier(d.level) })}</span>
                           )}
+                          {lastCast[sp.id] && (
+                            <span className="tag ok">{t('conjurada no {n}º', { n: lastCast[sp.id] })}</span>
+                          )}
                         </td>
-                        <td className="narrow" data-label={t('Círculo')}>
+                        <td data-label={t('Conjurar')} className="cell-cast">
                           {sp.level === 0 ? (
-                            t('Truque')
-                          ) : levels.length > 1 ? (
-                            <select value={slot} onChange={(e) => setCastAt({ ...castAt, [sp.id]: +e.target.value })}>
-                              {levels.map((l) => (
-                                <option key={l} value={l}>
-                                  {t('{n}º', { n: l })}
-                                </option>
-                              ))}
-                            </select>
+                            <span className="muted small">{t('à vontade')}</span>
                           ) : (
-                            t('{n}º', { n: sp.level })
+                            <span className="cast-control">
+                              {options.length > 1 && (
+                                <select
+                                  value={slot}
+                                  aria-label={t('Círculo do espaço')}
+                                  onChange={(e) => setCastAt({ ...castAt, [sp.id]: +e.target.value })}
+                                >
+                                  {options.map((o) => (
+                                    <option key={o.level} value={o.level}>
+                                      {t('{n}º ({left})', { n: o.level, left: o.left })}
+                                    </option>
+                                  ))}
+                                </select>
+                              )}
+                              {castButton(sp, combat)}
+                            </span>
                           )}
                         </td>
                         <td data-label={t('Acerto ou CD')}>
@@ -1065,7 +1076,6 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                               bonus={d.spellAttack!}
                               className="strong"
                               disadvantage={d.armor.noSpellcasting ? armorReason : undefined}
-                              onClick={askCast(sp, combat, 'attack')}
                             />
                           )}
                           {combat.save && (
@@ -1076,7 +1086,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                           {(!combat.attack || !castable) && !combat.save && <span className="muted">—</span>}
                         </td>
                         <td data-label={t('Dano ou cura')} className="cell-effect">
-                          <SpellEffect name={name} combat={combat} damage={damage} heal={heal} onCast={castOnEffect(sp, combat)} />
+                          <SpellEffect name={name} combat={combat} damage={damage} heal={heal} />
                         </td>
                       </tr>
                     );
@@ -1084,7 +1094,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                 </tbody>
               </table>
               <p className="muted small">
-                {t('Magias preparadas e truques com ataque, salvaguarda, dano ou cura. Truques ficam mais fortes nos níveis 5, 11 e 17.')}
+                {t('Conjurar gasta um espaço do círculo escolhido e já rola o ataque, o dano ou a cura. Os botões de rolar ao lado não gastam espaço (outro raio, rolar de novo). Truques não gastam espaço e ficam mais fortes nos níveis 5, 11 e 17.')}
               </p>
             </section>
           )}
@@ -1422,53 +1432,91 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
           </section>
         </div>
       )}
-      {casting && (
-        <CastSpellDialog
-          name={term(casting.sp.name, 'spell') || t('Magia')}
-          spellLevel={casting.sp.level}
-          options={slotOptions(sheet.spellcasting.slots, casting.sp.level)}
-          initial={Math.max(casting.sp.level, castAt[casting.sp.id] ?? casting.sp.level)}
-          effect={
-            casting.combat.upcast
-              ? (l) =>
-                  [spellDamage(casting.sp, casting.combat, d.level, l), spellHealing(casting.sp, casting.combat, l, castingMod)]
-                    .filter(Boolean)
-                    .join(' · ')
-              : undefined
-          }
-          onCast={cast}
-          onClose={() => setCasting(null)}
-        />
-      )}
     </div>
   );
 
-  // Magia de 1º círculo ou mais: a rolagem que conjura (o ataque, ou o dano/cura quando não
-  // há ataque) pergunta qual espaço gastar. Truques e fichas só de leitura rolam direto.
-  function askCast(sp: SheetSpell, combat: SpellCombat, roll: CastRoll) {
-    return readOnly || sp.level < 1 ? undefined : () => setCasting({ sp, combat, roll });
+  // Círculo em que a magia vai ser conjurada: o escolhido, ou o menor espaço que ainda resta.
+  function castLevel(sp: SheetSpell) {
+    const options = slotOptions(sheet.spellcasting.slots, sp.level);
+    const chosen = castAt[sp.id];
+    if (chosen && options.some((o) => o.level === chosen)) return chosen;
+    return options.find((o) => o.left > 0)?.level ?? sp.level;
   }
 
-  function castOnEffect(sp: SheetSpell, combat: SpellCombat) {
-    return combat.attack ? undefined : (roll: 'damage' | 'heal') => askCast(sp, combat, roll)?.();
+  // Botão de conjurar (como no Baldur's Gate 3): gasta o espaço e rola o que a magia faz.
+  function castButton(sp: SheetSpell, combat: SpellCombat) {
+    const level = castLevel(sp);
+    const left = slotOptions(sheet.spellcasting.slots, sp.level).find((o) => o.level === level)?.left ?? 0;
+    const blocked = d.armor.noSpellcasting ? t('Vestindo armadura sem treinamento: não pode conjurar magias.') : '';
+    return (
+      <button
+        type="button"
+        className="cast-button small"
+        disabled={readOnly || !left || !!blocked}
+        title={blocked || (left ? t('Gastar um espaço do {n}º círculo', { n: level }) : t('Não restam espaços do {n}º círculo.', { n: level }))}
+        onClick={() => cast(sp, combat, level)}
+      >
+        ✦ {t('Conjurar')} <span className="muted">{t('{n}º', { n: level })}</span>
+      </button>
+    );
   }
 
-  function cast(level: number, spend: boolean) {
-    if (!casting) return;
-    const { sp, combat, roll } = casting;
-    setCasting(null);
-    if (spend) set({ spellcasting: { ...sheet.spellcasting, slots: spendSlot(sheet.spellcasting.slots, level) } });
-    if (combat.upcast) setCastAt({ ...castAt, [sp.id]: level });
+  function cast(sp: SheetSpell, combat: SpellCombat, level: number) {
+    set({ spellcasting: { ...sheet.spellcasting, slots: spendSlot(sheet.spellcasting.slots, level) } });
+    setCastAt({ ...castAt, [sp.id]: level });
+    setLastCast({ ...lastCast, [sp.id]: level });
     const name = term(sp.name, 'spell') || t('Magia');
-    if (roll === 'attack')
-      roller.d20(t('Ataque: {name}', { name }), d.spellAttack!, d.armor.noSpellcasting ? 'disadvantage' : 'normal', 'attack');
-    else if (roll === 'damage') roller.formula(t('Dano: {name}', { name }), spellDamage(sp, combat, d.level, level), 'damage');
-    else
-      roller.formula(
-        combat.tempHp ? t('PV temporários: {name}', { name }) : t('Cura: {name}', { name }),
-        spellHealing(sp, combat, level, castingMod),
-        'hp',
-      );
+    const damage = spellDamage(sp, combat, d.level, level);
+    const heal = spellHealing(sp, combat, level, castingMod);
+    const dice = (v: string) => !!v && !/^\d+$/.test(v);
+    if (combat.attack && castable) roller.d20(t('Ataque: {name}', { name }), d.spellAttack!, 'normal', 'attack');
+    else if (dice(damage)) roller.formula(t('Dano: {name}', { name }), damage, 'damage');
+    else if (dice(heal))
+      roller.formula(combat.tempHp ? t('PV temporários: {name}', { name }) : t('Cura: {name}', { name }), heal, 'hp');
+  }
+
+  // Espaços de magia por círculo, como bolinhas: cheia é espaço livre. Tocar gasta ou recupera.
+  function slotBar() {
+    const slots = sheet.spellcasting.slots;
+    if (!slots.some((s) => s.max > 0)) return null;
+    const used = slots.some((s) => s.used > 0);
+    return (
+      <div className="slot-bar" aria-label={t('Espaços de magia')}>
+        {slots.map((s, i) =>
+          s.max > 0 ? (
+            <span key={i} className="slot-level">
+              <span className="muted small">{t('{n}º', { n: i + 1 })}</span>
+              <span className="pips" title={t('Espaços restantes: {n}', { n: s.max - s.used })}>
+                {Array.from({ length: s.max }, (_, k) => {
+                  const free = k < s.max - s.used;
+                  return (
+                    <button
+                      key={k}
+                      type="button"
+                      disabled={readOnly}
+                      className={free ? 'on' : ''}
+                      aria-label={free ? t('Gastar um espaço do {n}º círculo', { n: i + 1 }) : t('Recuperar um espaço do {n}º círculo', { n: i + 1 })}
+                      onClick={() => updSlot(i, { used: free ? s.used + 1 : s.used - 1 })}
+                    >
+                      {free ? '●' : '○'}
+                    </button>
+                  );
+                })}
+              </span>
+            </span>
+          ) : null,
+        )}
+        {!readOnly && used && (
+          <button
+            type="button"
+            className="link small"
+            onClick={() => set({ spellcasting: { ...sheet.spellcasting, slots: slots.map((s) => ({ ...s, used: 0 })) } })}
+          >
+            {t('Descanso Longo: recuperar espaços')}
+          </button>
+        )}
+      </div>
+    );
   }
 
   function updSlot(i: number, p: Partial<{ max: number; used: number }>) {
@@ -1531,22 +1579,10 @@ function Field({ label, hint, children }: { label: string; hint?: ReactNode; chi
 
 const armorOk = (sheet: Sheet, a: ItemArmor) => sheet.armorTraining[a.kind === 'shield' ? 'shields' : a.kind];
 
-function DamageButtons({
-  name,
-  damage,
-  crit,
-  versatile,
-  onRoll,
-}: {
-  name: string;
-  damage: string;
-  crit: string;
-  versatile?: string;
-  onRoll?: () => void; // troca a rolagem do dano normal
-}) {
+function DamageButtons({ name, damage, crit, versatile }: { name: string; damage: string; crit: string; versatile?: string }) {
   return (
     <span className="damage-rolls">
-      <DiceButton label={t('Dano: {name}', { name })} formula={damage} kind="damage" onClick={onRoll} />
+      <DiceButton label={t('Dano: {name}', { name })} formula={damage} kind="damage" />
       {versatile && (
         <DiceButton
           label={t('Dano com duas mãos: {name}', { name })}
@@ -1571,20 +1607,7 @@ function DamageButtons({
 
 // Dano e cura de uma magia, cada valor com o seu tipo ao lado: dados viram botões; valor
 // fixo (Cura Completa: 70) só aparece.
-// `onCast`: a rolagem conjura a magia (sem ataque antes), então pede o espaço primeiro.
-function SpellEffect({
-  name,
-  combat,
-  damage,
-  heal,
-  onCast,
-}: {
-  name: string;
-  combat: SpellCombat;
-  damage: string;
-  heal: string;
-  onCast?: (roll: 'damage' | 'heal') => void;
-}) {
+function SpellEffect({ name, combat, damage, heal }: { name: string; combat: SpellCombat; damage: string; heal: string }) {
   if (!damage && !heal) return <span className="muted">—</span>;
   const fixed = (v: string) => /^\d+$/.test(v);
   const temp = !!combat.tempHp;
@@ -1597,12 +1620,7 @@ function SpellEffect({
               {damage}
             </span>
           ) : (
-            <DamageButtons
-              name={name}
-              damage={damage}
-              crit={combat.attack ? critFormula(damage) : ''}
-              onRoll={onCast && (() => onCast('damage'))}
-            />
+            <DamageButtons name={name} damage={damage} crit={combat.attack ? critFormula(damage) : ''} />
           )}
           {combat.damageType && <span className="tag">{term(combat.damageType)}</span>}
         </span>
@@ -1619,7 +1637,6 @@ function SpellEffect({
               formula={heal}
               kind="hp"
               className={temp ? 'temp' : 'heal'}
-              onClick={onCast && (() => onCast('heal'))}
             />
           )}
           <span className={`tag ${temp ? 'gold' : 'ok'}`}>{temp ? t('PV temporários') : t('Cura')}</span>
