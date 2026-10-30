@@ -56,6 +56,7 @@ import { ItemPropsEditor } from './ItemPropsEditor';
 import { spellListNotes } from '../lib/spellLists';
 import { useCharacterCatalog, useSpellCatalog } from '../lib/catalog';
 import { classLabelText, feet, itemNotes, spellMeta, t, term, terms, tk } from '../lib/i18n';
+import { GoogleTranslateLink } from '../lib/googleTranslate';
 
 interface Props {
   sheet: Sheet;
@@ -249,6 +250,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                               <p className="muted small">{t('Componentes: {components}', { components: sp.components })}</p>
                             )}
                             {sp.description}
+                            <GoogleTranslateLink text={sp.description} />
                           </div>
                         </details>
                       )}
@@ -1338,6 +1340,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                   </div>
                   {area(f.description, (s) => upd({ description: s }), 3)}
                   <FeatureDice name={f.name} text={f.description} />
+                  <GoogleTranslateLink text={f.description} />
                   {!readOnly && (
                     <label className="check small muted">
                       <input
@@ -1823,7 +1826,10 @@ function UsableFeatures({ sheet, readOnly, set }: { sheet: Sheet; readOnly: bool
               {f.description && (
                 <details className="rules-text spell-details">
                   <summary>{t('Descrição')}</summary>
-                  <div className="body">{f.description}</div>
+                  <div className="body">
+                    {f.description}
+                    <GoogleTranslateLink text={f.description} />
+                  </div>
                   <FeatureDice name={f.name} text={f.description} />
                 </details>
               )}

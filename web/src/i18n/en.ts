@@ -86,6 +86,8 @@ export const EN: Record<string, string> = {
   opções: 'options',
   'Esconder descrição': 'Hide description',
   'Ver descrição': 'Show description',
+  'Traduzir no Google': 'Translate with Google',
+  'só o começo': 'beginning only',
   'Sem descrição.': 'No description.',
   'Mostrar mais ({n})': 'Show more ({n})',
 

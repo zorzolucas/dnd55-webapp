@@ -719,6 +719,7 @@ input.full { width: 100%; margin-bottom: 8px; }
 .rules-text { border-bottom: 1px solid var(--line); padding: 6px 0; }
 .rules-text summary { cursor: pointer; font-weight: 600; }
 .rules-text .body { white-space: pre-wrap; color: var(--muted); font-size: 0.85rem; margin-top: 6px; line-height: 1.5; }
+.translate-link { display: block; width: fit-content; margin-top: 8px; font-size: 0.8rem; white-space: normal; }
 .rules-text.empty { color: var(--muted); font-weight: 600; }
 .rules-text .lvl { color: var(--gold); font-size: 0.75rem; margin-right: 4px; }
 .feature-list { margin-bottom: 16px; }

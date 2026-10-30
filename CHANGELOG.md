@@ -25,6 +25,11 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ### Adicionado
 
+- Idioma: em português, as descrições que vêm do 5etools em inglês (magias, truques,
+  talentos, características, traços e itens) ganham o link **Traduzir no Google**, que abre
+  o texto no Google Tradutor do inglês para o português. Aparece na criação de personagem,
+  na ficha e no mercado; textos em português não mostram o link.
+  ([#46](https://github.com/zorzolucas/dnd55-webapp/pull/46))
 - Ficha: **atributo alternativo nos ataques com arma**. Abaixo do atributo de cada ataque
   aparecem as opções que a ficha libera: Pacto da Lâmina 5.5 (Carisma na arma vinculada,
   com proficiência), Guerreiro Maldito do Lâmina Maldita (Carisma, arma sem Duas Mãos),
