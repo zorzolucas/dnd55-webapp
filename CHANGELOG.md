@@ -25,6 +25,11 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ### Adicionado
 
+- Gerador de encontros: com **Meu bestiário** como fonte, dá para escolher **quais monstros
+  podem ser enfrentados**. Em "Oponentes possíveis", "Só os que eu marcar" limita o sorteio
+  aos monstros marcados (com Marcar todos / Desmarcar todos e busca). A escolha fica salva
+  no navegador, e o ND máximo automático não esconde os monstros marcados.
+  ([#53](https://github.com/zorzolucas/dnd55-webapp/pull/53))
 - Ficha: **Magia de Pacto do Bruxo** nos espaços de magia. O círculo do pacto aparece
   marcado "Pacto", e o botão "Descanso Curto: recuperar pacto" devolve esses espaços. Magias
   de círculo menor continuam usando o espaço de pacto, já com o dano do círculo dele

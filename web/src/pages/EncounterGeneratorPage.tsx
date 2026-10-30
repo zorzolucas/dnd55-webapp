@@ -44,6 +44,18 @@ interface PartyRow {
   level: number;
 }
 
+// Oponentes marcados no bestiário, lembrados neste navegador.
+const LIMIT_KEY = 'gerador.oponentes';
+function loadLimit(): { on: boolean; ids: string[] } {
+  try {
+    const v = JSON.parse(localStorage.getItem(LIMIT_KEY) ?? 'null');
+    if (v && Array.isArray(v.ids)) return { on: !!v.on, ids: v.ids.filter((x: unknown) => typeof x === 'string') };
+  } catch {
+    // sem armazenamento: começa com o bestiário todo
+  }
+  return { on: false, ids: [] };
+}
+
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.trunc(n) || lo));
 
 // Agrupa os níveis das fichas em linhas "3 personagens de nível 4".
@@ -80,6 +92,9 @@ export function EncounterGeneratorPage() {
   const [maxCr, setMaxCr] = useState('');
   const [types, setTypes] = useState<CreatureType[]>([]);
   const [required, setRequired] = useState<string[]>([]);
+  // Com o bestiário, o mestre pode limitar o sorteio aos monstros que marcar.
+  const [limit, setLimit] = useState(loadLimit);
+  const [limitQuery, setLimitQuery] = useState('');
   const [query, setQuery] = useState('');
   const [catalog, setCatalog] = useState<CatalogMonster[] | null>(null);
   const [source, setSource] = useState<Source>('bestiary');
@@ -138,10 +153,31 @@ export function EncounterGeneratorPage() {
               environments: m.environments,
               is55: m.edition !== 'legacy',
             }))
-        : (bestiary ?? []).map((m) => ({ id: m.id, name: m.name, cr: m.cr, type: m.type, source: m.source })),
-    [source, catalog, bestiary, editionFilter, npcs],
+        : (bestiary ?? [])
+            .filter((m) => !limit.on || limit.ids.includes(m.id))
+            .map((m) => ({ id: m.id, name: m.name, cr: m.cr, type: m.type, source: m.source })),
+    [source, catalog, bestiary, editionFilter, npcs, limit],
   );
+  // Monstros marcados à mão não somem pelo ND máximo automático, só pelo escolhido.
+  const limiting = source === 'bestiary' && limit.on;
   const autoMax = defaultMaxCr(levels, difficulty);
+
+  function changeLimit(next: { on: boolean; ids: string[] }) {
+    setLimit(next);
+    if (next.on) setRequired(required.filter((id) => next.ids.includes(id)));
+    try {
+      localStorage.setItem(LIMIT_KEY, JSON.stringify(next));
+    } catch {
+      // sem armazenamento: vale só nesta visita
+    }
+  }
+  const toggleLimit = (id: string) =>
+    changeLimit({ on: true, ids: limit.ids.includes(id) ? limit.ids.filter((x) => x !== id) : [...limit.ids, id] });
+  const lq = limitQuery.trim().toLowerCase();
+  const limitList = (bestiary ?? [])
+    .filter((m) => !lq || `${m.name} ${term(m.name, 'monster')}`.toLowerCase().includes(lq))
+    .sort((a, b) => crXp(a.cr) - crXp(b.cr) || term(a.name, 'monster').localeCompare(term(b.name, 'monster')));
+  const limitCount = (bestiary ?? []).filter((m) => limit.ids.includes(m.id)).length;
 
   function generate() {
     setOut(
@@ -152,7 +188,7 @@ export function EncounterGeneratorPage() {
         shape,
         maxMonsters,
         minCr: minCr || undefined,
-        maxCr: maxCr || undefined,
+        maxCr: maxCr || (limiting ? '30' : undefined),
         types,
         environments: source === 'catalog' ? environments : [],
         required,
@@ -334,6 +370,58 @@ export function EncounterGeneratorPage() {
                 </button>
               </div>
             )}
+            {source === 'bestiary' && !!bestiary?.length && (
+              <>
+                <span className="field-label">{t('Oponentes possíveis')}</span>
+                <div className="pills">
+                  <button className={`pill ${!limit.on ? 'on' : ''}`} onClick={() => changeLimit({ ...limit, on: false })}>
+                    {t('Todo o bestiário')}
+                  </button>
+                  <button className={`pill ${limit.on ? 'on' : ''}`} onClick={() => changeLimit({ ...limit, on: true })}>
+                    {t('Só os que eu marcar')}
+                  </button>
+                </div>
+                {limit.on && (
+                  <>
+                    <p className="muted small">
+                      {t('O gerador só usa os monstros marcados ({n} de {total}). O ND máximo automático não vale para eles.', {
+                        n: fmt(limitCount),
+                        total: fmt(bestiary.length),
+                      })}{' '}
+                      <button className="link" onClick={() => changeLimit({ on: true, ids: bestiary.map((m) => m.id) })}>
+                        {t('Marcar todos')}
+                      </button>{' '}
+                      <button className="link" onClick={() => changeLimit({ on: true, ids: [] })}>
+                        {t('Desmarcar todos')}
+                      </button>
+                    </p>
+                    {bestiary.length > 8 && (
+                      <input
+                        className="full"
+                        placeholder={t('Filtrar o bestiário')}
+                        value={limitQuery}
+                        onChange={(e) => setLimitQuery(e.target.value)}
+                      />
+                    )}
+                    <ul className="pick-list">
+                      {limitList.map((m) => {
+                        const on = limit.ids.includes(m.id);
+                        return (
+                          <li key={m.id}>
+                            <button type="button" className={on ? 'on' : ''} aria-pressed={on} onClick={() => toggleLimit(m.id)}>
+                              <strong>
+                                {on ? '☑' : '☐'} {term(m.name, 'monster')}
+                              </strong>
+                              <span className="muted small">{t('ND {cr} · {n} XP', { cr: m.cr, n: fmt(crXp(m.cr)) })}</span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </>
+                )}
+              </>
+            )}
             {source === 'bestiary' && bestiary && !bestiary.length && (
               <div className="callout">
                 {t('Seu bestiário está vazio.')} <Link to="/monstros/importar">{t('Importe monstros do 5etools')}</Link>{' '}
@@ -375,7 +463,7 @@ export function EncounterGeneratorPage() {
               <label className="field">
                 <span className="field-label">{t('ND máximo')}</span>
                 <select value={maxCr} onChange={(e) => setMaxCr(e.target.value)}>
-                  <option value="">{t('Automático ({autoMax})', { autoMax })}</option>
+                  <option value="">{limiting ? t('Qualquer') : t('Automático ({autoMax})', { autoMax })}</option>
                   {CR_VALUES.map((c) => (
                     <option key={c} value={c}>
                       {c}
@@ -534,6 +622,7 @@ export function EncounterGeneratorPage() {
               </button>
             </section>
           ))}
+          {limiting && !candidates.length && <div className="callout">{t('Marque ao menos um monstro do bestiário.')}</div>}
           {out && out.pool > 0 && (
             <p className="muted small">
               {t('{n} monstros do {sourceName} passaram nos filtros.', { n: fmt(out.pool), sourceName })}
