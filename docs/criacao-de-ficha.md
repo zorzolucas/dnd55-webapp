@@ -109,6 +109,13 @@ terreno), escolhida no passo Classe e guardada em `classes[].spellOption`. As es
 Cavaleiro Místico e do Trapaceiro Arcano 2014 ficam em `SCHOOL_LIMITS`
 (shared/src/catalog5etools.ts), porque o 5etools não as marca.
 
+As magias sempre preparadas de cada classe e subclasse aparecem na etapa Magias, por
+classe, com as dos próximos níveis (`classGranted` em CreateCharacterPage). As opções de
+classe com `additionalSpells` (invocações, pactos, Disciplinas Elementais, estilos de luta
+do TCE) viram `CatalogOptionalFeature.spells` e passam pelas mesmas escolhas de magia dos
+talentos (`resolveSpellGrant`); o filtro `components & miscellaneous=ritual` limita a
+escolha a rituais.
+
 ### Multiclasse
 
 Na etapa Classe dá para somar outras classes, cada uma com nível e subclasse (nível de

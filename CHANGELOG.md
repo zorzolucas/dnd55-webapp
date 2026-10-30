@@ -45,6 +45,19 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ### Adicionado
 
+- Criação e edição de ficha: a etapa de magias tem a seção **Magias da classe e da
+  subclasse**, com as magias sempre preparadas que cada classe já dá no nível atual
+  (domínios, juramentos, patronos, círculos, Destruição Divina do Paladino, Marca do
+  Predador do Patrulheiro...) e as que entram nos próximos níveis. Aparece também para
+  classes que não são conjuradoras (Trilha do Coração Selvagem, Guerreiro das Sombras) e
+  para todas as classes da multiclasse; antes só aparecia uma linha na primeira classe,
+  e só se ela tivesse subclasse.
+- Invocações, pactos, Disciplinas Elementais e os estilos de luta Guerreiro Abençoado e
+  Guerreiro Druídico **colocam as magias deles na ficha** (Armadura de Sombras → Armadura
+  Arcana, Pacto da Corrente → Convocar Familiar, Punho dos Quatro Trovões → Onda
+  Trovejante com o custo em Ki...). Quando a opção pede escolha, como os truques e rituais
+  do Pacto do Tomo, as magias são escolhidas logo abaixo dela; o ritual do Pacto do Tomo
+  e do Ritual Caster só mostra magias de ritual.
 - Ficha: **itens mágicos que dão bônus entram nas contas** quando estão equipados (e
   sintonizados, se o item pedir). Armas +1/+2/+3 somam no acerto e no dano; armaduras e
   escudos +N, na CA; Anel e Manto de Proteção dão +1 na CA e nas salvaguardas; Braceletes

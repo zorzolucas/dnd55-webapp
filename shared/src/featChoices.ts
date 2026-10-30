@@ -26,6 +26,7 @@ export function spellChoiceOptions(c: SpellGrantChoice, spells: CatalogSpell[]):
     (s) =>
       (!c.levels.length || c.levels.includes(s.level)) &&
       (!c.classes.length || s.classes.some((k) => c.classes.includes(lc(k.split('|')[0])))) &&
+      (!c.ritual || s.ritual) &&
       (!c.schools.length || c.schools.some((x) => lc(s.school).startsWith(lc(SCHOOLS[x] ?? x)))),
   );
 }
