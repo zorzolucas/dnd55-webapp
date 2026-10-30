@@ -10,12 +10,6 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ## [Não lançado]
 
-### Adicionado
-
-- Gerador de tesouro: **mais jeitos de calcular as moedas**. Além de monstro e covil, dá
-  para escolher **corpo** (metade do tesouro individual), **caixa ou baú** (três tesouros
-  individuais somados) e **cofre** (metade das moedas de um covil).
-
 ### Alterado
 
 - Idioma: em português, **tudo que tem nome sai traduzido**, mesmo sem tradução oficial:
@@ -31,6 +25,10 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ### Adicionado
 
+- Gerador de tesouro: **mais jeitos de calcular as moedas**. Além de monstro e covil, dá
+  para escolher **corpo** (metade do tesouro individual), **caixa ou baú** (três tesouros
+  individuais somados) e **cofre** (metade das moedas de um covil).
+  ([#57](https://github.com/zorzolucas/dnd55-webapp/pull/57))
 - **Gerador de tesouro**, numa aba própria **Tesouro**: o mestre escolhe os **tipos de loot**
   (moedas, gemas, objetos de arte, armas, armaduras, poções, pergaminhos, outros itens
   mágicos, equipamento) e a **qualidade** (comum, incomum, raro, muito raro, lendário).
