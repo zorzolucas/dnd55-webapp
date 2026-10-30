@@ -344,6 +344,12 @@ td.narrow input { width: 64px; }
 @media (max-width: 640px) { .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; } .slot { justify-content: center; padding: 4px 6px; } }
 .feature { border-bottom: 1px solid var(--line); padding: 10px 0; }
 .feature-dice { margin: 6px 0 0; }
+.ability-options { margin: 4px 0 0; gap: 4px; }
+.chip.small { font-size: 0.7rem; padding: 2px 8px; }
+.usable-feature { border-bottom: 1px solid var(--line); padding: 8px 0; }
+.usable-feature .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.usable-feature input.narrow { width: 4.5em; }
+.usable-feature label { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; margin: 0; }
 .share { max-width: 600px; margin-left: auto; }
 .share input[readonly] { flex: 1; }
 .chip:disabled, .prof-toggle:disabled, .pips button:disabled { opacity: 1; }
