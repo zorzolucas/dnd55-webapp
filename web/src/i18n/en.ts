@@ -1393,4 +1393,14 @@ export const EN: Record<string, string> = {
   'Nenhuma arma equipada nem magia de dano ou cura preparada.': 'No weapon equipped and no damage or healing spell prepared.',
   'Perícias com proficiência': 'Proficient skills',
   nenhuma: 'none',
+  'Conjurar {name}': 'Cast {name}',
+  'Esta rolagem gasta um espaço de magia ({n}º círculo ou maior).': 'This roll spends a spell slot (level {n} or higher).',
+  'Espaço de magia': 'Spell slot',
+  '{left} de {max}': '{left} of {max}',
+  'A ficha não tem espaços desse círculo ou maior.': 'The sheet has no slots of this level or higher.',
+  'Não restam espaços do {n}º círculo.': 'No level {n} slots left.',
+  'Gastar espaço do {n}º e rolar': 'Spend a level {n} slot and roll',
+  'Rolar sem gastar': 'Roll without spending',
+  '"Rolar sem gastar" serve para outro raio da mesma conjuração, ritual ou conjuração gratuita.':
+    '"Roll without spending" is for another ray of the same casting, a ritual or a free casting.',
 };

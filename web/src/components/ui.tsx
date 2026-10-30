@@ -214,6 +214,17 @@ export function D20Icon({ className = '' }: { className?: string }) {
   );
 }
 
+// Rolagens com a origem do contexto, para quem rola fora dos botões (conjurar uma magia
+// depois de escolher o espaço).
+export function useRoller() {
+  const dice = useContext(DiceContext);
+  const source = useContext(RollSourceContext);
+  return {
+    d20: (label: string, bonus: number, forced: RollMode, kind: RollKind) => dice.d20(label, bonus, forced, { ...source, kind }),
+    formula: (label: string, formula: string, kind: RollKind) => dice.formula(label, formula, { ...source, kind }),
+  };
+}
+
 // Bônus que rola um d20 ao clicar. `disadvantage`: a regra impõe desvantagem (o motivo vai na dica).
 export function RollButton({
   label,
@@ -221,12 +232,14 @@ export function RollButton({
   className = '',
   disadvantage,
   kind,
+  onClick,
 }: {
   label: string;
   bonus: number;
   className?: string;
   disadvantage?: string;
   kind: RollKind;
+  onClick?: () => void; // troca a rolagem direta (pedir o espaço de magia antes)
 }) {
   const roll = useContext(DiceContext).d20;
   const source = useContext(RollSourceContext);
@@ -235,7 +248,7 @@ export function RollButton({
       type="button"
       className={`roll ${className} ${disadvantage ? 'dis' : ''}`}
       title={t('Rolar {label}', { label }) + (disadvantage ? ` · ${t('desvantagem')}: ${disadvantage}` : '')}
-      onClick={() => roll(label, bonus, disadvantage ? 'disadvantage' : 'normal', { ...source, kind })}
+      onClick={onClick ?? (() => roll(label, bonus, disadvantage ? 'disadvantage' : 'normal', { ...source, kind }))}
     >
       <D20Icon />
       {formatModifier(bonus)}
@@ -252,6 +265,7 @@ export function DiceButton({
   title,
   kind = 'damage',
   crit,
+  onClick,
 }: {
   label: string;
   formula: string;
@@ -260,6 +274,7 @@ export function DiceButton({
   title?: string;
   kind?: RollKind;
   crit?: boolean;
+  onClick?: () => void;
 }) {
   const roll = useContext(DiceContext).formula;
   const source = useContext(RollSourceContext);
@@ -268,7 +283,7 @@ export function DiceButton({
       type="button"
       className={`roll dice ${className}`}
       title={title ?? t('Rolar {formula}', { formula })}
-      onClick={() => roll(label, formula, { ...source, kind, crit })}
+      onClick={onClick ?? (() => roll(label, formula, { ...source, kind, crit }))}
     >
       {text ?? formula}
     </button>
