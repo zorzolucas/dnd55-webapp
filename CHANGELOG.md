@@ -67,6 +67,13 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
   e do Ritual Caster só mostra magias de ritual.
   ([#43](https://github.com/zorzolucas/dnd55-webapp/pull/43))
 
+### Corrigido
+
+- Dados 3D: **o arremesso tem força constante**. Antes cada rolagem sorteava a força, e os
+  dados às vezes mal saíam do canto e às vezes voavam de parede em parede; agora a força
+  só varia um pouco, segue o ajuste de "Força do arremesso" e os dados vêm de qualquer lado.
+  ([#48](https://github.com/zorzolucas/dnd55-webapp/pull/48))
+
 ## 2026-10-29
 
 ### Adicionado
