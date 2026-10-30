@@ -21,12 +21,6 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 - Rolagens: **dano e cura mostram o ícone do dado** usado (d4, d6, d8, d10, d12) ao lado da
   fórmula, na ficha, nas magias e no bestiário. Os ícones de dados ficaram um pouco maiores.
 
-### Corrigido
-
-- Dados 3D: **o arremesso tem força constante**. Antes cada rolagem sorteava a força, e os
-  dados às vezes mal saíam do canto e às vezes voavam de parede em parede; agora a força
-  só varia um pouco, segue o ajuste de "Força do arremesso" e os dados vêm de qualquer lado.
-
 ## 2026-10-30
 
 ### Adicionado
@@ -46,6 +40,13 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
   a arma vinculada na própria seção.
   Na aba Traços, "Usável" mostra ou esconde qualquer característica dessa lista.
   ([#42](https://github.com/zorzolucas/dnd55-webapp/pull/42), [#44](https://github.com/zorzolucas/dnd55-webapp/pull/44))
+
+### Corrigido
+
+- Dados 3D: **o arremesso tem força constante**. Antes cada rolagem sorteava a força, e os
+  dados às vezes mal saíam do canto e às vezes voavam de parede em parede; agora a força
+  só varia um pouco, segue o ajuste de "Força do arremesso" e os dados vêm de qualquer lado.
+  ([#48](https://github.com/zorzolucas/dnd55-webapp/pull/48))
 
 ## 2026-10-29
 
