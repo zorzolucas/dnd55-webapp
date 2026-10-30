@@ -25,6 +25,11 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ### Adicionado
 
+- Gerador de encontros: em **Só os que eu marcar**, cada monstro marcado ganha **mínimo e
+  máximo** de quantos podem aparecer (por exemplo, de 2 a 3 Bugbears e no máximo 1 Ogro).
+  Mínimo 0 deixa o monstro opcional; máximo vazio é sem limite. O gerador completa o
+  resto dentro do orçamento de XP.
+  ([#54](https://github.com/zorzolucas/dnd55-webapp/pull/54))
 - Gerador de encontros: com **Meu bestiário** como fonte, dá para escolher **quais monstros
   podem ser enfrentados**. Em "Oponentes possíveis", "Só os que eu marcar" limita o sorteio
   aos monstros marcados (com Marcar todos / Desmarcar todos e busca). A escolha fica salva

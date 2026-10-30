@@ -719,6 +719,12 @@ export const EN: Record<string, string> = {
   'O gerador só usa os monstros marcados ({n} de {total}). O ND máximo automático não vale para eles.':
     'The generator only uses the checked monsters ({n} of {total}). The automatic max CR does not apply to them.',
   'Marcar todos': 'Check all',
+  'Em cada marcado dá para definir quantos podem aparecer: mínimo (0 = pode ficar de fora) e máximo (vazio = sem limite).':
+    'For each checked monster you can set how many may appear: minimum (0 = may be left out) and maximum (blank = no limit).',
+  'mín.': 'min',
+  'máx.': 'max',
+  'Mínimo de {name}': 'Minimum of {name}',
+  'Máximo de {name}': 'Maximum of {name}',
   'Desmarcar todos': 'Uncheck all',
   'Filtrar o bestiário': 'Filter the bestiary',
   'Marque ao menos um monstro do bestiário.': 'Check at least one monster from the bestiary.',

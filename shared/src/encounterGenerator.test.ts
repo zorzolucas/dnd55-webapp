@@ -72,6 +72,26 @@ describe('gerador de encontros', () => {
     expect(best.result.xp).toBeGreaterThan(600);
   });
 
+  it('respeita a quantidade definida para cada monstro', () => {
+    // Só goblins e bugbears, de 2 a 3 bugbears e no máximo 4 goblins; alta para 4×2 (até 800 XP).
+    const pool = [POOL[0], POOL[2]];
+    const quantities = { Goblin: { max: 4 }, Bugbear: { min: 2, max: 3 } };
+    const out = generateEncounters(pool, { levels: [2, 2, 2, 2], difficulty: 'high', shape: 'any', maxMonsters: 10, quantities }, 3, seeded(5));
+    expect(out.options.length).toBeGreaterThan(0);
+    for (const g of out.options) {
+      const n = (name: string) => g.monsters.find((x) => x.monster.name === name)?.count ?? 0;
+      expect(n('Bugbear')).toBeGreaterThanOrEqual(2);
+      expect(n('Bugbear')).toBeLessThanOrEqual(3);
+      expect(n('Goblin')).toBeLessThanOrEqual(4);
+      expect(g.result.xp).toBeLessThanOrEqual(800);
+    }
+    // Quantidade exata: 5 goblins sempre, mesmo sem fechar a dificuldade.
+    const fixed = generateEncounters([POOL[0]], { levels: [2, 2, 2, 2], difficulty: 'high', shape: 'any', maxMonsters: 10, quantities: { Goblin: { min: 5, max: 5 } } }, 3, seeded(1));
+    expect(fixed.options[0].monsters).toEqual([{ monster: POOL[0], count: 5 }]);
+    // Mínimos que passam do limite de monstros.
+    expect(generateEncounters(pool, { levels: [2], difficulty: 'high', shape: 'any', maxMonsters: 3, quantities: { Goblin: { min: 4 } } }).message).toMatch(/limite de monstros/);
+  });
+
   it('completa com outros monstros quando os escolhidos não fecham a dificuldade', () => {
     // 4 goblins (200 XP) não chegam à moderada de 4×3 (acima de 600): entram outros.
     const out = generateEncounters(POOL, { levels: [3, 3, 3, 3], difficulty: 'moderate', shape: 'any', maxMonsters: 4, required: ['Goblin'] }, 3, seeded(9));

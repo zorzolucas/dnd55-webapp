@@ -695,6 +695,12 @@ input.full { width: 100%; margin-bottom: 8px; }
 .pick-list button { width: 100%; display: flex; justify-content: space-between; align-items: baseline; text-align: left; background: var(--card-2); }
 .pick-list button.on { border-color: var(--accent); background: var(--accent-soft); }
 .pick-list strong { font-family: var(--serif); }
+.limit-row.on { display: flex; flex-wrap: wrap; gap: 6px; align-items: stretch; }
+.limit-row.on > button { flex: 1 1 240px; min-width: 0; }
+.limit-row.on .limit-qty { margin-left: auto; }
+.limit-qty { display: flex; gap: 6px; align-items: center; }
+.limit-qty label { flex-direction: row; align-items: center; gap: 4px; margin: 0; }
+.limit-qty input[type='number'] { width: 52px; padding-left: 6px; padding-right: 4px; }
 .difficulty { margin: 4px 0 6px; }
 .badge.diff-low, .badge.diff-easy, .badge.diff-trivial { color: var(--ok); border-color: rgba(76, 175, 106, 0.4); }
 .badge.diff-moderate { color: var(--gold); border-color: rgba(230, 200, 122, 0.4); }
