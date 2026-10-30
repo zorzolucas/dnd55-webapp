@@ -15,7 +15,11 @@ import {
   contentVisible,
   editionMode,
   critFormula,
+  bindFeatureWeapon,
+  defaultAttackAbility,
   deriveStats,
+  featureUsage,
+  weaponAbilityOptions,
   describeBonuses,
   equipItem,
   formatModifier,
@@ -34,6 +38,8 @@ import {
   splitRollable,
   suggestedMaxHp,
   withDerivedAc,
+  type Activation,
+  type Attack,
   type DerivedStats,
   type InventoryItem,
   type ItemArmor,
@@ -907,6 +913,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                             </option>
                           ))}
                         </select>
+                        <AbilityOptions sheet={sheet} atk={atk} readOnly={readOnly} set={set} />
                       </td>
                       <td data-label={t('Prof.')} className="cell-check">
                         <input
@@ -989,6 +996,8 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
               </button>
             )}
           </section>
+
+          <UsableFeatures sheet={sheet} readOnly={readOnly} set={set} />
 
           {spellAttacks.length > 0 && (
             <section className="card span-all">
@@ -1332,6 +1341,16 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                   {area(f.description, (s) => upd({ description: s }), 3)}
                   <FeatureDice name={f.name} text={f.description} />
                   <GoogleTranslateLink text={f.description} />
+                  {!readOnly && (
+                    <label className="check small muted">
+                      <input
+                        type="checkbox"
+                        checked={!!featureUsage(sheet, f)}
+                        onChange={(e) => upd({ usable: e.target.checked })}
+                      />
+                      {t('Usável (aparece em Ataques e magias)')}
+                    </label>
+                  )}
                 </div>
               );
             })}
@@ -1665,5 +1684,159 @@ function FeatureDice({ name, text }: { name: string; text: string }) {
         <DiceButton key={f} label={label} formula={f} kind="other" />
       ))}
     </div>
+  );
+}
+
+type SetSheet = (patch: Partial<Sheet>) => void;
+
+// Atributos alternativos do ataque (Pacto da Lâmina, Bordão Místico...): um toque usa, outro desfaz.
+function AbilityOptions({ sheet, atk, readOnly, set }: { sheet: Sheet; atk: Attack; readOnly: boolean; set: SetSheet }) {
+  const options = weaponAbilityOptions(sheet, atk);
+  if (!options.length) return null;
+  const apply = (ability: Attack['ability']) =>
+    set({ attacks: sheet.attacks.map((a) => (a.id === atk.id ? { ...a, ability } : a)) });
+  return (
+    <span className="chips ability-options">
+      {options.map((o) => {
+        const on = atk.ability === o.ability;
+        const feature = o.bind ? sheet.features.find((f) => featureUsage(sheet, f)?.bind?.source === o.source) : undefined;
+        const toggle = () => {
+          if (feature) set(bindFeatureWeapon(sheet, feature.id, on && feature.attackId === atk.id ? '' : atk.id));
+          else apply(on ? defaultAttackAbility(sheet, atk) : o.ability);
+        };
+        return (
+          <button
+            key={o.source}
+            className={`chip small${on ? ' on' : ''}`}
+            disabled={readOnly}
+            title={t('Usar {ability} no ataque e no dano ({source})', {
+              ability: t(ABILITY_NAMES[o.ability]),
+              source: term(o.source, o.kind),
+            })}
+            onClick={toggle}
+          >
+            {t(ABILITY_ABBR[o.ability])} · {term(o.source, o.kind)}
+          </button>
+        );
+      })}
+    </span>
+  );
+}
+
+const ACTIVATION: Record<Activation, string> = {
+  action: tk('Ação'),
+  bonus: tk('Ação Bônus'),
+  reaction: tk('Reação'),
+  other: tk('Especial'),
+};
+
+// Características de classe, subclasse, espécie e talentos que se usam ou ativam: tipo de
+// ação, usos (marcados ao usar, recuperados no descanso) e, nas de vínculo, a arma.
+function UsableFeatures({ sheet, readOnly, set }: { sheet: Sheet; readOnly: boolean; set: SetSheet }) {
+  const rows = sheet.features.flatMap((f) => {
+    const usage = featureUsage(sheet, f);
+    return usage ? [{ f, usage }] : [];
+  });
+  if (!rows.length) return null;
+  const upd = (id: string, p: Partial<Sheet['features'][number]>) =>
+    set({ features: sheet.features.map((x) => (x.id === id ? { ...x, ...p } : x)) });
+  return (
+    <section className="card span-all">
+      <h3>{t('Características usáveis')}</h3>
+      <div className="usable-features">
+        {rows.map(({ f, usage }) => {
+          const max = f.uses?.max ?? usage.uses ?? 0;
+          const used = Math.min(max, f.uses?.used ?? 0);
+          const weapons = usage.bind
+            ? sheet.attacks.filter((a) => weaponAbilityOptions(sheet, a).some((o) => o.source === usage.bind!.source))
+            : [];
+          return (
+            <div key={f.id} className="usable-feature">
+              <div className="row">
+                <strong>{term(f.name, 'feature')}</strong>
+                <span className="tag">{t(ACTIVATION[usage.activation])}</span>
+                {usage.recharge && (
+                  <span className="muted small">
+                    {usage.recharge === 'short' ? t('recarrega no Descanso Curto ou Longo') : t('recarrega no Descanso Longo')}
+                  </span>
+                )}
+                {f.source && <span className="muted small">{term(f.source, 'feature')}</span>}
+              </div>
+              <div className="row">
+                {max > 0 && (
+                  <span className="pips" title={t('Usos restantes: {n}', { n: max - used })}>
+                    {Array.from({ length: max }, (_, i) => (
+                      <button
+                        key={i}
+                        disabled={readOnly}
+                        className={i < max - used ? 'on' : ''}
+                        onClick={() => upd(f.id, { uses: { max, used: i < max - used ? max - i : max - i - 1 } })}
+                      >
+                        {i < max - used ? '●' : '○'}
+                      </button>
+                    ))}
+                  </span>
+                )}
+                {!readOnly && (
+                  <>
+                    {max > 0 && (
+                      <button className="small" disabled={used >= max} onClick={() => upd(f.id, { uses: { max, used: used + 1 } })}>
+                        {t('Usar')}
+                      </button>
+                    )}
+                    {max > 0 && used > 0 && (
+                      <button className="link small" onClick={() => upd(f.id, { uses: { max, used: 0 } })}>
+                        {t('recuperar')}
+                      </button>
+                    )}
+                    <label className="small muted">
+                      {t('Usos')}{' '}
+                      <input
+                        type="number"
+                        className="narrow"
+                        min={0}
+                        max={99}
+                        value={max}
+                        onChange={(e) =>
+                          e.target.value !== '' &&
+                          upd(f.id, { uses: { max: Math.max(0, Math.min(99, Math.trunc(+e.target.value))), used } })
+                        }
+                      />
+                    </label>
+                  </>
+                )}
+                {usage.bind && (
+                  <label className="small">
+                    {t('Arma vinculada ({ability})', { ability: t(ABILITY_ABBR[usage.bind.ability]) })}{' '}
+                    <select
+                      value={f.attackId && weapons.some((a) => a.id === f.attackId) ? f.attackId : ''}
+                      disabled={readOnly}
+                      onChange={(e) => set(bindFeatureWeapon(sheet, f.id, e.target.value))}
+                    >
+                      <option value="">{t('nenhuma')}</option>
+                      {weapons.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {term(a.name, 'item') || t('arma')}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
+              {f.description && (
+                <details className="rules-text spell-details">
+                  <summary>{t('Descrição')}</summary>
+                  <div className="body">
+                    {f.description}
+                    <GoogleTranslateLink text={f.description} />
+                  </div>
+                  <FeatureDice name={f.name} text={f.description} />
+                </details>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }
