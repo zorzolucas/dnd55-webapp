@@ -34,6 +34,23 @@ export const LOOT_QUALITY_HINT: Record<LootQuality, string> = {
   lendário: 'Níveis 17–20 (ND 17+)',
 };
 
+// De onde vêm as moedas: cada opção é um jeito de calcular a quantia.
+export const LOOT_ORIGINS = {
+  monster: 'De um monstro (individual)',
+  body: 'De um corpo (o que sobrou nos bolsos)',
+  chest: 'De uma caixa ou baú',
+  safe: 'De um cofre',
+  lair: 'De um covil (tesouro acumulado)',
+} as const;
+export type LootOrigin = keyof typeof LOOT_ORIGINS;
+export const LOOT_ORIGIN_HINT: Record<LootOrigin, string> = {
+  monster: 'Tesouro individual do Livro do Mestre pela faixa de ND.',
+  body: 'Metade do tesouro individual.',
+  chest: 'Três tesouros individuais somados.',
+  safe: 'Metade das moedas de um covil.',
+  lair: 'Moedas do tesouro de covil do Livro do Mestre.',
+};
+
 // Faixa de ND das tabelas de moedas: 0–4, 5–10, 11–16, 17+.
 const BAND: Record<LootQuality, number> = { comum: 0, incomum: 0, raro: 1, 'muito raro': 2, lendário: 3 };
 
@@ -41,7 +58,7 @@ export interface LootOptions {
   kinds: LootKind[];
   quality: LootQuality;
   count: number; // itens (ou gemas, objetos de arte) de cada tipo
-  hoard: boolean; // moedas de um tesouro de covil em vez de um monstro só
+  origin: LootOrigin;
   edition: Edition;
   rng?: () => number;
 }
@@ -113,12 +130,7 @@ const HOARD_2014: CoinRoll[] = [
   { gp: '12d6*1000', pp: '8d6*1000' },
 ];
 
-export function rollCoins(
-  quality: LootQuality,
-  hoard: boolean,
-  edition: Edition,
-  rng: () => number = Math.random,
-): Purse {
+function rollTable(quality: LootQuality, hoard: boolean, edition: Edition, rng: () => number): Purse {
   const band = BAND[quality];
   let roll: CoinRoll;
   if (edition === '2014' && !hoard) {
@@ -129,6 +141,28 @@ export function rollCoins(
   }
   const out: Purse = { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 };
   for (const [c, f] of Object.entries(roll) as [Coin, string][]) out[c] = rollFormula(f, rng);
+  return out;
+}
+
+// Monstro: tesouro individual. Corpo: metade dele (o que sobrou nos bolsos). Baú: três
+// individuais somados. Cofre: metade do tesouro de covil. Covil: o acumulado inteiro.
+export function rollCoins(
+  quality: LootQuality,
+  origin: LootOrigin,
+  edition: Edition,
+  rng: () => number = Math.random,
+): Purse {
+  if (origin === 'lair') return rollTable(quality, true, edition, rng);
+  if (origin === 'safe' || origin === 'body') {
+    const p = rollTable(quality, origin === 'safe', edition, rng);
+    for (const c of Object.keys(p) as Coin[]) p[c] = Math.ceil(p[c] / 2);
+    return p;
+  }
+  const out = rollTable(quality, false, edition, rng);
+  for (let i = 1; i < (origin === 'chest' ? 3 : 1); i++) {
+    const more = rollTable(quality, false, edition, rng);
+    for (const c of Object.keys(out) as Coin[]) out[c] += more[c];
+  }
   return out;
 }
 
@@ -240,7 +274,7 @@ export function generateLoot(items: CatalogItem[], o: LootOptions): LootResult {
   for (const kind of Object.keys(LOOT_KINDS) as LootKind[]) {
     if (!o.kinds.includes(kind)) continue;
     if (kind === 'coins') {
-      lines.push(coinsLine(rollCoins(o.quality, o.hoard, o.edition, rng)));
+      lines.push(coinsLine(rollCoins(o.quality, o.origin, o.edition, rng)));
       continue;
     }
     const pool = lootPool(kind, o.quality, items);
@@ -262,7 +296,7 @@ export function generateLoot(items: CatalogItem[], o: LootOptions): LootResult {
 // Sorteia de novo uma linha, do mesmo tipo e quantidade.
 export function rerollLootLine(line: LootLine, items: CatalogItem[], o: LootOptions): LootLine {
   const rng = o.rng ?? Math.random;
-  if (line.kind === 'coins') return coinsLine(rollCoins(o.quality, o.hoard, o.edition, rng));
+  if (line.kind === 'coins') return coinsLine(rollCoins(o.quality, o.origin, o.edition, rng));
   const pool = lootPool(line.kind, o.quality, items);
   const others = pool.filter((x) => x !== line.item);
   const from = others.length ? others : pool;

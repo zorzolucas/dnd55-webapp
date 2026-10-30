@@ -3,6 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import {
   COIN_LABEL,
   LOOT_KINDS,
+  LOOT_ORIGINS,
+  LOOT_ORIGIN_HINT,
   LOOT_QUALITIES,
   LOOT_QUALITY_HINT,
   contentVisible,
@@ -15,6 +17,7 @@ import {
   type CharacterSummary,
   type LootKind,
   type LootLine,
+  type LootOrigin,
   type LootOptions,
   type LootQuality,
 } from '@dnd55/shared';
@@ -33,13 +36,13 @@ interface Prefs {
   kinds: LootKind[];
   quality: LootQuality;
   count: number;
-  hoard: boolean;
+  origin: LootOrigin;
 }
 const DEFAULT_PREFS: Prefs = {
   kinds: ['coins', 'gems', 'potions', 'magic'],
   quality: 'incomum',
   count: 2,
-  hoard: false,
+  origin: 'monster',
 };
 function loadPrefs(): Prefs {
   try {
@@ -49,7 +52,8 @@ function loadPrefs(): Prefs {
         kinds: v.kinds.filter((k: string) => KINDS.includes(k as LootKind)),
         quality: LOOT_QUALITIES.includes(v.quality) ? v.quality : DEFAULT_PREFS.quality,
         count: Math.max(1, Math.min(10, Math.trunc(v.count) || 1)),
-        hoard: !!v.hoard,
+        // Antes só havia monstro ou covil (hoard).
+        origin: v.origin in LOOT_ORIGINS ? v.origin : v.hoard ? 'lair' : 'monster',
       };
   } catch {
     // sem armazenamento: começa com o padrão
@@ -68,7 +72,7 @@ export function LootGeneratorPage() {
   const [params] = useSearchParams();
   const { edition } = useEdition();
   const [prefs, setPrefsState] = useState(loadPrefs);
-  const { kinds, quality, count, hoard } = prefs;
+  const { kinds, quality, count, origin } = prefs;
   const [lines, setLines] = useState<LootLine[] | null>(null);
   const [empty, setEmpty] = useState<LootKind[]>([]);
   const [characters, setCharacters] = useState<CharacterSummary[]>([]);
@@ -104,7 +108,7 @@ export function LootGeneratorPage() {
   }
   const toggleKind = (k: LootKind) =>
     setPrefs({ kinds: kinds.includes(k) ? kinds.filter((x) => x !== k) : [...kinds, k] });
-  const options: LootOptions = { kinds, quality, count, hoard, edition };
+  const options: LootOptions = { kinds, quality, count, origin, edition };
 
   function generate() {
     const r = generateLoot(items, options);
@@ -221,16 +225,17 @@ export function LootGeneratorPage() {
               {kinds.includes('coins') && (
                 <label className="field">
                   <span className="field-label">{t('Moedas')}</span>
-                  <select
-                    value={hoard ? 'hoard' : 'individual'}
-                    onChange={(e) => setPrefs({ hoard: e.target.value === 'hoard' })}
-                  >
-                    <option value="individual">{t('De um monstro (individual)')}</option>
-                    <option value="hoard">{t('De um covil (tesouro acumulado)')}</option>
+                  <select value={origin} onChange={(e) => setPrefs({ origin: e.target.value as LootOrigin })}>
+                    {(Object.entries(LOOT_ORIGINS) as [LootOrigin, string][]).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {t(v)}
+                      </option>
+                    ))}
                   </select>
                 </label>
               )}
             </div>
+            {kinds.includes('coins') && <p className="muted small loot-coins-hint">{t(LOOT_ORIGIN_HINT[origin])}</p>}
 
             {itemsError && (
               <p className="callout">{t('O catálogo de itens não está disponível; só as moedas podem ser geradas.')}</p>

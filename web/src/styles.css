@@ -1097,3 +1097,4 @@ button.roll.dice.temp { color: var(--gold); }
 .generated.loot .generated-list .muted { margin-left: 0; }
 .loot-actions { display: flex; gap: 6px; white-space: nowrap; }
 .loot-total { font-family: var(--serif); font-weight: 700; margin: 4px 0; }
+.loot-coins-hint { margin: -8px 0 12px; }
