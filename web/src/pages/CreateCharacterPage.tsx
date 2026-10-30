@@ -193,7 +193,22 @@ interface FeatInstance {
   feat: CatalogFeat;
   step: Step;
   presetOption?: number;
+  option?: boolean; // opção de classe (invocação, pacto...), não talento
 }
+
+// Opção de classe com magias vista como talento só de magias, para reaproveitar as escolhas.
+const optionAsFeat = (o: CatalogOptionalFeature): CatalogFeat => ({
+  ...o,
+  category: '',
+  exclusiveCategories: [],
+  grants: { fixed: [], choices: [] },
+  expertise: 0,
+  weapons: [],
+  armor: [],
+  abilities: [],
+  saveFromAbility: false,
+  repeatable: false,
+});
 
 const lc = (s: string) => s.toLowerCase();
 
@@ -483,23 +498,34 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
   const prepSig = allClasses
     .map((k) => `${k.key}:${k.subclass?.name}:${k.level}:${!!k.detail}:${spellOpt[k.key] ?? ''}`)
     .join(',');
-  const alwaysPrepared: CatalogSpell[] = useMemo(() => {
+  // Magias que a classe e a subclasse dão (sempre preparadas), por classe: as que já
+  // valem no nível atual e as próximas, para mostrar na etapa de magias.
+  const classGranted = useMemo(() => {
     if (!spellCatalog) return [];
-    const names = allClasses.flatMap((k) => {
+    const byName = (n: string) => {
+      const all = spellCatalog.filter((s) => s.name.toLowerCase() === n.toLowerCase());
+      return all.find((s) => s.legacy === is2014) ?? all[0];
+    };
+    return allClasses.flatMap((k) => {
       const sd = k.subclass && k.detail?.subclasses[catalogKey(k.subclass)];
-      const sub = subSpellOption(k)?.spells ?? sd?.spells ?? [];
-      return [...(k.detail?.spells ?? []), ...sub]
-        .filter((s) => s.level <= k.level)
-        .flatMap((s) => s.spells.map((n) => n.toLowerCase()));
+      const sub = subSpellOption(k)?.spells ?? (sd ? sd.spells : []);
+      const groups = [...(k.detail?.spells ?? []), ...sub]
+        .map((g) => ({ level: g.level, spells: g.spells.map(byName).filter((s): s is CatalogSpell => !!s) }))
+        .filter((g) => g.spells.length);
+      if (!groups.length) return [];
+      const now = groups.filter((g) => g.level <= k.level).flatMap((g) => g.spells);
+      const later = [...new Set(groups.map((g) => g.level).filter((l) => l > k.level))]
+        .sort((a, b) => a - b)
+        .map((level) => ({ level, spells: groups.filter((g) => g.level === level).flatMap((g) => g.spells) }));
+      const name = term(CLASSES[k.cls.classId].name);
+      return [{ key: k.key, label: k.subclass ? `${name} (${term(k.subclass.name)})` : name, now, later }];
     });
-    return [...new Set(names)]
-      .map((n) => {
-        const all = spellCatalog.filter((s) => s.name.toLowerCase() === n);
-        return all.find((s) => s.legacy === is2014) ?? all[0];
-      })
-      .filter((s): s is CatalogSpell => !!s);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prepSig, spellCatalog]);
+  }, [prepSig, spellCatalog, is2014]);
+  const alwaysPrepared: CatalogSpell[] = useMemo(() => {
+    const seen = new Set<string>();
+    return classGranted.flatMap((g) => g.now).filter((s) => !seen.has(s.name.toLowerCase()) && !!seen.add(s.name.toLowerCase()));
+  }, [classGranted]);
 
   const equipGroups: { id: string; label: string; options: EquipmentOption[] }[] = [
     ...(cls?.equipment ?? []).map((options, i) => ({ id: `c${i}`, label: `Classe: ${cls!.name}`, options })),
@@ -649,6 +675,15 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
         (validPicks[a.key] ?? []).flatMap((k) => {
           const f = optionOf(a, k) as CatalogFeat | undefined;
           return f ? [{ key: `${a.key}|${k}`, label: f.name, feat: f, step: 'magic' as Step }] : [];
+        }),
+      ),    // Opções de classe com magias (invocações, pactos, disciplinas, estilos de luta 2014):
+    // usam as mesmas escolhas de magia dos talentos.
+    ...activePicks
+      .filter((a) => a.pick.kind !== 'feat')
+      .flatMap((a) =>
+        (validPicks[a.key] ?? []).flatMap((k) => {
+          const o = optionOf(a, k) as CatalogOptionalFeature | undefined;
+          return o?.spells ? [{ key: `${a.key}|${k}`, label: o.name, feat: optionAsFeat(o), step: 'magic' as Step, option: true }] : [];
         }),
       ),
   ];
@@ -1076,7 +1111,10 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
     const n = r.spells.missing + r.ab.missing;
     if (n > 0)
       pending.push({
-        text: t('Talento {name}: faltam {n} escolha(s).', { name: term(r.inst.label), n }),
+        text: t(r.inst.option ? '{name}: faltam {n} escolha(s).' : 'Talento {name}: faltam {n} escolha(s).', {
+          name: term(r.inst.label, r.inst.option ? 'feature' : undefined),
+          n,
+        }),
         step: r.inst.step,
         blocking: false,
       });
@@ -2550,6 +2588,32 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
                 </>
               )}
 
+              {classGranted.length > 0 && (
+                <>
+                  <SectionHead
+                    icon="✨"
+                    title={t('Magias da classe e da subclasse')}
+                    hint={t('Sempre preparadas, sem contar no limite de magias. As próximas entram ao subir de nível.')}
+                  />
+                  {classGranted.map((g) => (
+                    <div key={g.key} className="small">
+                      <strong>{g.label}</strong>
+                      {g.now.length > 0 && (
+                        <p>
+                          {t('Sempre preparadas: {alwaysPrepared}.', {
+                            alwaysPrepared: g.now.map((x) => term(x.name, 'spell')).join(', '),
+                          })}
+                        </p>
+                      )}
+                      {g.later.map((l) => (
+                        <p key={l.level} className="muted">
+                          {t('No nível {n}: {spells}.', { n: l.level, spells: l.spells.map((x) => term(x.name, 'spell')).join(', ') })}
+                        </p>
+                      ))}
+                    </div>
+                  ))}
+                </>
+              )}
               {casters.map((k) => {
                 const list = spellLists[k.key] ?? [];
                 const sel = spellSel[k.key] ?? [];
@@ -2582,13 +2646,6 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
                         {t('Todas as magias')}
                       </label>
                     </SectionHead>
-                    {k.subclass && alwaysPrepared.length > 0 && k.key === allClasses[0]?.key && (
-                      <p className="muted small">
-                        {t('Sempre preparadas: {alwaysPrepared}.', {
-                          alwaysPrepared: alwaysPrepared.map((x) => term(x.name, 'spell')).join(', '),
-                        })}
-                      </p>
-                    )}
                     {!spellCatalog ? (
                       <p className="muted small">{t('Carregando magias…')}</p>
                     ) : (

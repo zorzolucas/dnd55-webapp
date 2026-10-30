@@ -2,6 +2,7 @@ import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { catalogKey, type CatalogOrigin } from '@dnd55/shared';
 import { useEdition } from '../lib/edition';
 import { getLocale, t, term } from '../lib/i18n';
+import { GoogleTranslateLink } from '../lib/googleTranslate';
 
 // Lista pesquisável de opções do catálogo do 5etools, com o livro de origem (e
 // a marca pré-5.5) em cada opção. Serve para escolha única (espécie, antecedente) ou múltipla
@@ -117,7 +118,10 @@ export function CatalogList<T extends CatalogOrigin>({
                   ⓘ
                 </button>
               </div>
-              {open === key && <div className="choice-details">{details(it) || t('Sem descrição.')}</div>}
+              {open === key && <div className="choice-details">
+                  {details(it) || t('Sem descrição.')}
+                  <GoogleTranslateLink text={details(it)} />
+                </div>}
             </Fragment>
           );
         })}
@@ -137,7 +141,10 @@ export function RulesText({ title, text, open = false }: { title: ReactNode; tex
   return (
     <details className="rules-text" open={open}>
       <summary>{title}</summary>
-      <div className="body">{text}</div>
+      <div className="body">
+        {text}
+        <GoogleTranslateLink text={text} />
+      </div>
     </details>
   );
 }

@@ -25,6 +25,17 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ### Adicionado
 
+- Ficha: **rolar uma magia de 1º círculo ou mais pede o espaço de magia**. O ataque (ou o
+  dano ou a cura, quando a magia não tem ataque) abre um aviso com os espaços do círculo da
+  magia e dos acima, quantos restam e o dano em cada círculo. "Gastar espaço e rolar" marca o
+  espaço como usado e rola já com o círculo escolhido; "Rolar sem gastar" serve para outro
+  raio da mesma conjuração, ritual ou conjuração gratuita. Truques rolam direto.
+  ([#45](https://github.com/zorzolucas/dnd55-webapp/pull/45))
+- Idioma: em português, as descrições que vêm do 5etools em inglês (magias, truques,
+  talentos, características, traços e itens) ganham o link **Traduzir no Google**, que abre
+  o texto no Google Tradutor do inglês para o português. Aparece na criação de personagem,
+  na ficha e no mercado; textos em português não mostram o link.
+  ([#46](https://github.com/zorzolucas/dnd55-webapp/pull/46))
 - Ficha: **atributo alternativo nos ataques com arma**. Abaixo do atributo de cada ataque
   aparecem as opções que a ficha libera: Pacto da Lâmina 5.5 (Carisma na arma vinculada,
   com proficiência), Guerreiro Maldito do Lâmina Maldita (Carisma, arma sem Duas Mãos),
@@ -40,6 +51,21 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
   a arma vinculada na própria seção.
   Na aba Traços, "Usável" mostra ou esconde qualquer característica dessa lista.
   ([#42](https://github.com/zorzolucas/dnd55-webapp/pull/42), [#44](https://github.com/zorzolucas/dnd55-webapp/pull/44))
+- Criação e edição de ficha: a etapa de magias tem a seção **Magias da classe e da
+  subclasse**, com as magias sempre preparadas que cada classe já dá no nível atual
+  (domínios, juramentos, patronos, círculos, Destruição Divina do Paladino, Marca do
+  Predador do Patrulheiro...) e as que entram nos próximos níveis. Aparece também para
+  classes que não são conjuradoras (Trilha do Coração Selvagem, Guerreiro das Sombras) e
+  para todas as classes da multiclasse; antes só aparecia uma linha na primeira classe,
+  e só se ela tivesse subclasse.
+  ([#43](https://github.com/zorzolucas/dnd55-webapp/pull/43))
+- Invocações, pactos, Disciplinas Elementais e os estilos de luta Guerreiro Abençoado e
+  Guerreiro Druídico **colocam as magias deles na ficha** (Armadura de Sombras → Armadura
+  Arcana, Pacto da Corrente → Convocar Familiar, Punho dos Quatro Trovões → Onda
+  Trovejante com o custo em Ki...). Quando a opção pede escolha, como os truques e rituais
+  do Pacto do Tomo, as magias são escolhidas logo abaixo dela; o ritual do Pacto do Tomo
+  e do Ritual Caster só mostra magias de ritual.
+  ([#43](https://github.com/zorzolucas/dnd55-webapp/pull/43))
 
 ### Corrigido
 

@@ -700,6 +700,19 @@ export const hasSpellCombat = (c: SpellCombat) => !!(c.attack || c.save || c.dam
 export const cantripTier = (characterLevel: number) =>
   1 + Number(characterLevel >= 5) + Number(characterLevel >= 11) + Number(characterLevel >= 17);
 
+// Espaços que podem conjurar uma magia do círculo `spellLevel`: o próprio círculo e os
+// acima, com quantos ainda restam. Truques não gastam espaço.
+export function slotOptions(slots: { max: number; used: number }[], spellLevel: number) {
+  if (spellLevel < 1) return [];
+  return slots
+    .map((s, i) => ({ level: i + 1, left: Math.max(0, s.max - s.used), max: s.max }))
+    .filter((o) => o.level >= spellLevel && o.max > 0);
+}
+
+// Gasta um espaço do círculo `level` (sem passar do máximo).
+export const spendSlot = <S extends { max: number; used: number }>(slots: S[], level: number): S[] =>
+  slots.map((s, i) => (i === level - 1 ? { ...s, used: Math.min(s.max, s.used + 1) } : s));
+
 // Dano da magia lançada no círculo `slot` (truques: pelo nível do personagem).
 export function spellDamage(spell: Spell, c: SpellCombat, characterLevel: number, slot = spell.level): string {
   if (!c.damage) return '';
