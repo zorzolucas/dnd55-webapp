@@ -12,6 +12,11 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ### Adicionado
 
+- Idioma: em português, as descrições que vêm do 5etools em inglês (magias, truques,
+  talentos, características, traços e itens) ganham o link **Traduzir no Google**, que abre
+  o texto no Google Tradutor do inglês para o português. Aparece na criação de personagem,
+  na ficha e no mercado; textos em português não mostram o link.
+
 - Ficha: **itens mágicos que dão bônus entram nas contas** quando estão equipados (e
   sintonizados, se o item pedir). Armas +1/+2/+3 somam no acerto e no dano; armaduras e
   escudos +N, na CA; Anel e Manto de Proteção dão +1 na CA e nas salvaguardas; Braceletes
