@@ -10,6 +10,13 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ## [Não lançado]
 
+### Adicionado
+
+- Gerador de encontros: com **Meu bestiário** como fonte, dá para escolher **quais monstros
+  podem ser enfrentados**. Em "Oponentes possíveis", "Só os que eu marcar" limita o sorteio
+  aos monstros marcados (com Marcar todos / Desmarcar todos e busca). A escolha fica salva
+  no navegador, e o ND máximo automático não esconde os monstros marcados.
+
 ### Alterado
 
 - Idioma: em português, **tudo que tem nome sai traduzido**, mesmo sem tradução oficial:
