@@ -1820,6 +1820,13 @@ function UsableFeatures({ sheet, readOnly, set }: { sheet: Sheet; readOnly: bool
                   </label>
                 )}
               </div>
+              {f.description && (
+                <details className="rules-text spell-details">
+                  <summary>{t('Descrição')}</summary>
+                  <div className="body">{f.description}</div>
+                  <FeatureDice name={f.name} text={f.description} />
+                </details>
+              )}
             </div>
           );
         })}

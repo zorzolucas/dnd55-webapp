@@ -375,17 +375,17 @@ input:disabled[type='checkbox'] { opacity: 0.7; }
 button.roll {
   background: none; border: 1px solid transparent; padding: 0 4px; border-radius: 6px; font-weight: 700; color: inherit;
 }
-/* Ícone de d20 nos bônus que rolam: discreto, acende no hover. */
-button.roll:not(.dice) { display: inline-flex; align-items: center; gap: 0.18em; }
+/* Ícone de dado nos botões que rolam (d20 nos bônus, dado da fórmula no dano/cura): discreto, acende no hover. */
+button.roll:not(.dice), button.roll.dice.with-die { display: inline-flex; align-items: center; gap: 0.18em; vertical-align: middle; }
 button.roll:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 button.roll.v { font-family: var(--serif); font-size: 1.45rem; display: flex; width: fit-content; margin: 0 auto; }
 button.roll.mod { grid-area: mod; justify-self: start; font-family: var(--serif); font-size: 1.7rem; padding: 0 4px; margin-left: -4px; }
 button.roll.bonus { width: 52px; justify-content: flex-end; }
-.d20-icon { width: clamp(11px, 0.7em, 18px); height: clamp(11px, 0.7em, 18px); flex: none; opacity: 0.5; transition: opacity 0.15s; }
-button.roll:hover .d20-icon, button.roll:focus-visible .d20-icon { opacity: 1; }
+.die-icon { width: clamp(14px, 0.85em, 22px); height: clamp(14px, 0.85em, 22px); flex: none; opacity: 0.55; transition: opacity 0.15s; }
+button.roll:hover .die-icon, button.roll:focus-visible .die-icon { opacity: 1; }
 /* Botões de rolar fora da ficha (iniciativa no combate). */
 .with-d20 { display: inline-flex; align-items: center; gap: 6px; }
-.with-d20 .d20-icon { width: 15px; height: 15px; opacity: 0.8; }
+.with-d20 .die-icon { width: 18px; height: 18px; opacity: 0.8; }
 .ability .save button.roll { font-size: 0.78rem; color: inherit; margin-left: 2px; }
 .roll-stack { position: fixed; right: 16px; bottom: 64px; display: flex; flex-direction: column; gap: 8px; z-index: 50; pointer-events: none; }
 .roll-toast {
