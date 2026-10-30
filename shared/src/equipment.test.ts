@@ -13,6 +13,8 @@ import {
   spellCombat,
   spellDamage,
   spellHealing,
+  slotOptions,
+  spendSlot,
   weaponProficient,
 } from './equipment';
 import { deriveStats } from './rules';
@@ -462,5 +464,31 @@ describe('itens customizados', () => {
     expect(armorEffects(s).armorClass).toBe(15 + 2); // sem sintonização: só a CA base
     s = { ...s, inventory: s.inventory.map((x) => ({ ...x, attuned: true })) };
     expect(armorEffects(s).armorClass).toBe(15 + 2 + 1);
+  });
+});
+
+describe('espaços de magia', () => {
+  const slots = [
+    { max: 4, used: 4 },
+    { max: 3, used: 1 },
+    { max: 2, used: 0 },
+    ...Array.from({ length: 6 }, () => ({ max: 0, used: 0 })),
+  ];
+
+  it('lista o círculo da magia e os acima que a ficha tem, com o que resta', () => {
+    expect(slotOptions(slots, 1)).toEqual([
+      { level: 1, left: 0, max: 4 },
+      { level: 2, left: 2, max: 3 },
+      { level: 3, left: 2, max: 2 },
+    ]);
+    expect(slotOptions(slots, 3)).toEqual([{ level: 3, left: 2, max: 2 }]);
+    expect(slotOptions(slots, 4)).toEqual([]);
+    expect(slotOptions(slots, 0)).toEqual([]);
+  });
+
+  it('gasta um espaço sem passar do máximo', () => {
+    expect(spendSlot(slots, 2)[1]).toEqual({ max: 3, used: 2 });
+    expect(spendSlot(slots, 1)[0]).toEqual({ max: 4, used: 4 });
+    expect(spendSlot(slots, 2)[0]).toBe(slots[0]);
   });
 });
