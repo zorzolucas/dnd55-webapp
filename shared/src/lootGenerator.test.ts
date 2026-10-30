@@ -66,7 +66,7 @@ const opts = (o: Partial<LootOptions>): LootOptions => ({
   kinds: [],
   quality: 'incomum',
   count: 1,
-  hoard: false,
+  origin: 'monster',
   edition: '55',
   ...o,
 });
@@ -80,17 +80,26 @@ describe('dados do tesouro', () => {
   });
 
   it('usa as moedas do DMG 2024 por faixa de ND', () => {
-    expect(rollCoins('incomum', false, '55', () => 0)).toMatchObject({ gp: 3, pp: 0 });
-    expect(rollCoins('muito raro', false, '55', () => 0)).toMatchObject({ gp: 0, pp: 20 });
-    expect(rollCoins('raro', true, '55', () => 0)).toMatchObject({ gp: 800 });
+    expect(rollCoins('incomum', 'monster', '55', () => 0)).toMatchObject({ gp: 3, pp: 0 });
+    expect(rollCoins('muito raro', 'monster', '55', () => 0)).toMatchObject({ gp: 0, pp: 20 });
+    expect(rollCoins('raro', 'lair', '55', () => 0)).toMatchObject({ gp: 800 });
   });
 
   it('usa a tabela de d100 do DMG 2014', () => {
     // d100 = 1: 5d6 PC
-    expect(rollCoins('comum', false, '2014', () => 0)).toMatchObject({ cp: 5, gp: 0 });
+    expect(rollCoins('comum', 'monster', '2014', () => 0)).toMatchObject({ cp: 5, gp: 0 });
     // d100 = 100: 1d6 PL
-    expect(rollCoins('comum', false, '2014', () => 0.999)).toMatchObject({ pp: 6, cp: 0 });
-    expect(rollCoins('lendário', true, '2014', () => 0)).toMatchObject({ gp: 12000, pp: 8000 });
+    expect(rollCoins('comum', 'monster', '2014', () => 0.999)).toMatchObject({ pp: 6, cp: 0 });
+    expect(rollCoins('lendário', 'lair', '2014', () => 0)).toMatchObject({ gp: 12000, pp: 8000 });
+  });
+
+  it('muda as moedas pelo lugar onde o tesouro foi achado', () => {
+    // Corpo: metade de 3d6 PO, arredondada para cima.
+    expect(rollCoins('incomum', 'body', '55', () => 0)).toMatchObject({ gp: 2 });
+    // Baú: três tesouros individuais (3d6 PO cada).
+    expect(rollCoins('incomum', 'chest', '55', () => 0)).toMatchObject({ gp: 9 });
+    // Cofre: metade do covil (2d4 × 100 PO).
+    expect(rollCoins('incomum', 'safe', '55', () => 0)).toMatchObject({ gp: 100 });
   });
 });
 

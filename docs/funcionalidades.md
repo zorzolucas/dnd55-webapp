@@ -137,7 +137,8 @@ Um assistente passo a passo seguindo o Livro do Jogador:
   armaduras e escudos, poções, pergaminhos, outros itens mágicos, equipamento) e a
   **qualidade** (comum a lendário).
 - A qualidade é a raridade dos itens mágicos; moedas seguem o tesouro individual ou de covil
-  do Livro do Mestre pela faixa de ND, e gemas e arte usam os valores das tabelas (10 a
+  do Livro do Mestre pela faixa de ND (também dá para calcular as de um corpo, de uma caixa
+  ou baú e de um cofre), e gemas e arte usam os valores das tabelas (10 a
   5.000 PO, 25 a 7.500 PO). Os itens vêm do catálogo do 5etools da edição em uso.
 - Cada linha pode ser sorteada de novo ou tirada; depois, **Dar à ficha** põe as moedas na
   bolsa e os itens no inventário (armas já viram ataque).
