@@ -10,22 +10,6 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ## [Não lançado]
 
-### Adicionado
-
-- Ficha: **atributo alternativo nos ataques com arma**. Abaixo do atributo de cada ataque
-  aparecem as opções que a ficha libera: Pacto da Lâmina 5.5 (Carisma na arma vinculada,
-  com proficiência), Guerreiro Maldito do Lâmina Maldita (Carisma, arma sem Duas Mãos),
-  Pronto para a Batalha do Ferreiro de Batalha (Inteligência em armas mágicas), Canção da
-  Lâmina do Cantor da Lâmina 5.5 (Inteligência), Artes Marciais do Monge (Destreza nas
-  armas de monge), Bordão Místico (atributo de conjuração na Clava e no Bordão), Golpe
-  Certeiro 5.5 e Disfarce Transcendental de Tasha. Um toque usa, outro volta ao normal.
-- Ficha: **características usáveis** na aba Ataques e magias, com o tipo de ação (Ação,
-  Ação Bônus, Reação), usos marcados ao usar e recuperáveis, e recarga no descanso. Os usos
-  vêm do texto ou da tabela da classe (Fúria, Forma Selvagem, Canalizar Divindade) e podem
-  ser trocados, e a descrição abre ali mesmo. Pacto da Lâmina e Guerreiro Maldito escolhem
-  a arma vinculada na própria seção.
-  Na aba Traços, "Usável" mostra ou esconde qualquer característica dessa lista.
-
 ### Alterado
 
 - Idioma: em português, **tudo que tem nome sai traduzido**, mesmo sem tradução oficial:
@@ -36,6 +20,26 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
   monstro continua no original.
 - Rolagens: **dano e cura mostram o ícone do dado** usado (d4, d6, d8, d10, d12) ao lado da
   fórmula, na ficha, nas magias e no bestiário. Os ícones de dados ficaram um pouco maiores.
+
+## 2026-10-30
+
+### Adicionado
+
+- Ficha: **atributo alternativo nos ataques com arma**. Abaixo do atributo de cada ataque
+  aparecem as opções que a ficha libera: Pacto da Lâmina 5.5 (Carisma na arma vinculada,
+  com proficiência), Guerreiro Maldito do Lâmina Maldita (Carisma, arma sem Duas Mãos),
+  Pronto para a Batalha do Ferreiro de Batalha (Inteligência em armas mágicas), Canção da
+  Lâmina do Cantor da Lâmina 5.5 (Inteligência), Artes Marciais do Monge (Destreza nas
+  armas de monge), Bordão Místico (atributo de conjuração na Clava e no Bordão), Golpe
+  Certeiro 5.5 e Disfarce Transcendental de Tasha. Um toque usa, outro volta ao normal.
+  ([#42](https://github.com/zorzolucas/dnd55-webapp/pull/42))
+- Ficha: **características usáveis** na aba Ataques e magias, com o tipo de ação (Ação,
+  Ação Bônus, Reação), usos marcados ao usar e recuperáveis, e recarga no descanso. Os usos
+  vêm do texto ou da tabela da classe (Fúria, Forma Selvagem, Canalizar Divindade) e podem
+  ser trocados, e a descrição abre ali mesmo. Pacto da Lâmina e Guerreiro Maldito escolhem
+  a arma vinculada na própria seção.
+  Na aba Traços, "Usável" mostra ou esconde qualquer característica dessa lista.
+  ([#42](https://github.com/zorzolucas/dnd55-webapp/pull/42), [#44](https://github.com/zorzolucas/dnd55-webapp/pull/44))
 
 ## 2026-10-29
 
