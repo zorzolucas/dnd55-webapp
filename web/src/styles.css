@@ -119,6 +119,15 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; margin: 0 14p
 /* Login */
 .auth { max-width: 400px; margin: 56px auto; display: flex; flex-direction: column; padding: 28px; }
 .auth h1 { margin-bottom: 4px; }
+.auth .forgot-link { align-self: flex-end; margin: -6px 0 12px; font-size: 0.85rem; }
+.auth .ok-note { color: var(--ok); }
+.password-input { position: relative; display: flex; }
+.password-input input { flex: 1; min-width: 0; padding-right: 42px; }
+.password-input button {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  display: grid; place-items: center; padding: 6px; border: none; color: var(--muted);
+}
+.password-input button:hover:not(:disabled) { color: var(--ink); }
 .auth button.primary { margin-top: 8px; padding: 11px; }
 
 /* Início */

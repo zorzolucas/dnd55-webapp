@@ -24,6 +24,11 @@ Produção própria: `npm run build && npm start` (o server entrega o front em :
 1. Importe o repositório em https://vercel.com/new (as configurações vêm do `vercel.json`).
 2. Em Storage, adicione um banco Neon (Postgres) ao projeto; ele cria `DATABASE_URL`.
 3. Faça redeploy. As tabelas são criadas sozinhas na primeira requisição.
+4. Para a recuperação de senha mandar e-mail, crie uma conta no [Resend](https://resend.com),
+   verifique um domínio e adicione as variáveis `RESEND_API_KEY` e `EMAIL_FROM`
+   (ex.: `Taverna 5.5e <nao-responda@seudominio.com>`). O link do e-mail usa o domínio de
+   produção da Vercel; para outro endereço, defina `APP_URL`. Sem `RESEND_API_KEY`, o link
+   só aparece no log do servidor.
 
 O `vercel.json` usa Vercel Services: um projeto, um domínio, dois serviços.
 

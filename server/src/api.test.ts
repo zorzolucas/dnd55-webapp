@@ -323,3 +323,35 @@ describe('histórico de rolagens da mesa', () => {
     expect((await call('POST', `/campaigns/${camp.id}/rolls`, player, { ...attack, kind: 'xyz' })).status).toBe(400);
   });
 });
+
+describe('recuperação de senha', () => {
+  it('gera link, troca a senha uma vez só e derruba as sessões antigas', async () => {
+    const email = `esqueci-${Date.now()}@x.com`;
+    const old = (await call('POST', '/auth/register', undefined, { email, displayName: 'Esq', password: 'segredo123' })).body.token;
+
+    // Sem chave do Resend, o e-mail vai para o log; capturamos o link de lá.
+    const logs: string[] = [];
+    const orig = console.log;
+    console.log = (...a: unknown[]) => void logs.push(a.join(' '));
+    try {
+      expect((await call('POST', '/auth/forgot-password', undefined, { email: 'ninguem@x.com' })).status).toBe(204);
+      expect(logs).toHaveLength(0);
+      expect((await call('POST', '/auth/forgot-password', undefined, { email: email.toUpperCase(), locale: 'en' })).status).toBe(204);
+    } finally {
+      console.log = orig;
+    }
+    expect(logs[0]).toContain('Reset your password');
+    const token = decodeURIComponent(logs[0].match(/redefinir-senha\?token=(\S+)/)![1]);
+
+    expect((await call('POST', '/auth/reset-password', undefined, { token: 'errado', password: 'novasenha1' })).status).toBe(400);
+    expect((await call('POST', '/auth/reset-password', undefined, { token, password: 'curta' })).status).toBe(400);
+    const ok = await call('POST', '/auth/reset-password', undefined, { token, password: 'novasenha1' });
+    expect(ok.status).toBe(200);
+    expect(ok.body.user.email).toBe(email);
+    expect((await call('GET', '/auth/me', ok.body.token)).status).toBe(200);
+    expect((await call('GET', '/auth/me', old)).status).toBe(401);
+    expect((await call('POST', '/auth/reset-password', undefined, { token, password: 'outrasenha' })).status).toBe(400);
+    expect((await call('POST', '/auth/login', undefined, { email, password: 'segredo123' })).status).toBe(401);
+    expect((await call('POST', '/auth/login', undefined, { email, password: 'novasenha1' })).status).toBe(200);
+  });
+});

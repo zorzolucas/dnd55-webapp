@@ -12,6 +12,11 @@ export const registerSchema = z.object({
   password: z.string().min(8).max(200),
 });
 export const loginSchema = z.object({ email: z.email(), password: z.string().min(1) });
+export const forgotPasswordSchema = z.object({ email: z.email(), locale: z.enum(['pt', 'en']).optional() });
+export const resetPasswordSchema = z.object({
+  token: z.string().min(1).max(200),
+  password: z.string().min(8).max(200),
+});
 
 export interface User {
   id: string;

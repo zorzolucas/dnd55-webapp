@@ -4,6 +4,7 @@ import { useAuth } from './lib/auth';
 import { EditionSwitch, useEdition } from './lib/edition';
 import { ChangelogPage, hasUnseenChanges } from './pages/ChangelogPage';
 import { CampaignPage } from './pages/CampaignPage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { CharacterPage } from './pages/CharacterPage';
 import { CharacterPrintPage } from './pages/CharacterPrintPage';
 import { CreateCharacterPage } from './pages/CreateCharacterPage';
@@ -92,6 +93,7 @@ export function App() {
           <Route path="/s/:token" element={<SharedCharacterPage />} />
           <Route path="/s/:token/imprimir" element={<CharacterPrintPage />} />
           <Route path="/novidades" element={<ChangelogPage />} />
+          <Route path="/redefinir-senha" element={<ResetPasswordPage />} />
           {user ? (
             <>
               <Route path="/" element={<HomePage />} />

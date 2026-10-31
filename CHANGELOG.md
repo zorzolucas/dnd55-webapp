@@ -25,6 +25,13 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ### Adicionado
 
+- Conta: **botão de olho nos campos de senha** (entrar, cadastro e nova senha) para ver o
+  que foi digitado. ([#66](https://github.com/zorzolucas/dnd55-webapp/pull/66))
+- Conta: **recuperar senha**. Em "Esqueci minha senha", o app manda por e-mail um link
+  que vale 1 hora e só pode ser usado uma vez; ao salvar a nova senha, as sessões abertas em
+  outros aparelhos são encerradas e você já entra na conta. O envio usa o Resend
+  (`RESEND_API_KEY` e `EMAIL_FROM`); sem a chave, o link aparece no log do servidor.
+  ([#66](https://github.com/zorzolucas/dnd55-webapp/pull/66))
 - Ficha: **subir de nível só com a liberação do mestre**. Numa ficha que está em campanha,
   o mestre usa o botão **Liberar subir de nível** (dá para liberar mais de um nível), e o
   jogador só vê o **Subir de nível** depois disso; cada nível ganho gasta uma liberação. O
