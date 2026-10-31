@@ -25,6 +25,11 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ### Adicionado
 
+- Magias: **filtros por escola, círculo e tipo** (ataque, salvaguarda, dano, cura ou
+  utilidade) na seção Magias da aba Ataques e magias, nas tabelas de truques e magias da
+  Conjuração e na escolha de magias da criação de ficha. Com um filtro ligado, o campo de
+  magia nova já lista as magias do livro que combinam, antes de digitar.
+  ([#63](https://github.com/zorzolucas/dnd55-webapp/pull/63))
 - Ficha: **imprimir no formato de ficha de papel**. O botão **🖨 Imprimir** (na ficha e no
   link público) abre a ficha pronta para imprimir ou salvar em PDF, em A4 ou Carta: atributos
   com salvaguardas e perícias na lateral, CA, iniciativa, PV e testes contra a morte no topo,

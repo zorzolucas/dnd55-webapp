@@ -58,6 +58,7 @@ import {
 import { Avatar, DiceButton, RollButton, RollModeToggle, Tile, useRoller } from './ui';
 import { BonusTip, type Breakdown } from './BonusBreakdown';
 import { SpellNameInput } from './SpellNameInput';
+import { matchSpell, NO_SPELL_FILTER, SpellFilters, spellFilterActive, type SpellFilter } from './SpellFilters';
 import { ItemPropsEditor } from './ItemPropsEditor';
 import { spellListNotes } from '../lib/spellLists';
 import { useCharacterCatalog, useSpellCatalog } from '../lib/catalog';
@@ -92,6 +93,9 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
   // todo. Nos dois casos, até o maior círculo que as classes alcançam no nível atual
   // (no mínimo o 1º, para magias de talentos como Iniciado em Magia).
   const [anySpell, setAnySpell] = useState(false);
+  // Filtros por escola, círculo e tipo: um para a seção Magias, outro para as tabelas da Conjuração.
+  const [bookFilter, setBookFilter] = useState<SpellFilter>(NO_SPELL_FILTER);
+  const [listFilter, setListFilter] = useState<SpellFilter>(NO_SPELL_FILTER);
   const spellTab = !readOnly && tab === 'Ataques e magias';
   const { data: spellCatalog } = useSpellCatalog(spellTab);
   const { data: charCatalog } = useCharacterCatalog(spellTab);
@@ -143,6 +147,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
     .filter((sp) => sp.name.trim() && (sp.level > 0 ? sp.prepared : hasSpellCombat(spellCombat(sp))))
     .map((sp) => ({ sp, combat: spellCombat(sp) }))
     .sort((a, b) => a.sp.level - b.sp.level || a.sp.name.localeCompare(b.sp.name));
+  const bookShown = spellBook.filter((x) => matchSpell(bookFilter, x.sp));
   // Resumo: só as armas que estão na mão (ataques sem item do inventário contam como prontos).
   const quickAttacks = sheet.attacks
     .map((atk, i) => ({ atk, derived: d.attacks[i] }))
@@ -196,7 +201,11 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
     const rows = sheet.spellcasting.spells.filter((sp) => (sp.level === 0) === cantrips);
     const limit = lists.reduce((n, l) => n + (cantrips ? l.cantrips : l.spells), 0);
     const have = rows.filter((sp) => sp.name.trim() && countsForClass(sp) && (cantrips || sp.prepared)).length;
-    const options = bookSpells.filter((s) => (s.level === 0) === cantrips);
+    const options = bookSpells.filter((s) => (s.level === 0) === cantrips && matchSpell(listFilter, s));
+    const filtering = spellFilterActive(listFilter);
+    // A linha nova (ainda sem nome) continua à vista com o filtro ligado.
+    const shown = rows.filter((sp) => pinned(sp) || !sp.name.trim() || matchSpell(listFilter, sp));
+    if (listFilter.level && (listFilter.level === '0') !== cantrips) return null;
     return (
       <>
         <h4 className="spell-table-title">
@@ -209,6 +218,9 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
             </span>
           )}
           {have > limit && limit > 0 && <span className="muted small"> {t('acima do limite do nível')}</span>}
+          {filtering && rows.length > 0 && (
+            <span className="muted small"> {t('{n} de {total} com o filtro', { n: shown.length, total: rows.length })}</span>
+          )}
         </h4>
         <table className="table spell-list align-top stack-sm">
           <thead>
@@ -221,7 +233,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
             </tr>
           </thead>
           <tbody>
-            {rows
+            {shown
               // A linha nova fica no fim enquanto o nome é digitado, para não pular de lugar.
               .sort((a, b) => pinned(a) - pinned(b) || a.level - b.level || a.name.localeCompare(b.name))
               .map((sp) => {
@@ -255,9 +267,12 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                           known={sheet.spellcasting.spells.map((x) => x.name)}
                           noteOf={(s) => (!anySpell && access(s) === 'pick' ? t('escolha fora da lista') : '')}
                           markLegacy={edition === '55'}
+                          browse={filtering}
                           autoFocus={sp.id === newSpell}
                           emptyHint={
-                            anySpell
+                            filtering
+                              ? t('Nenhuma magia com esse nome nos filtros escolhidos.')
+                              : anySpell
                               ? t('Nenhuma magia do livro até o {n}º círculo com esse nome.', { n: maxCircle })
                               : t('Nenhuma magia das suas classes com esse nome. Marque "Qualquer magia" para ver o livro todo.')
                           }
@@ -1072,6 +1087,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                 <p className="warn-line">{t('Vestindo armadura sem treinamento: não pode conjurar magias.')}</p>
               )}
               {slotBar()}
+              <SpellFilters value={bookFilter} onChange={setBookFilter} spells={spellBook.map((x) => x.sp)} />
               <table className="table spell-effects stack-sm">
                 <thead>
                   <tr>
@@ -1082,7 +1098,14 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                   </tr>
                 </thead>
                 <tbody>
-                  {spellBook.map(({ sp, combat }) => {
+                  {bookShown.length === 0 && (
+                    <tr>
+                      <td colSpan={4} className="muted">
+                        {t('Nenhuma magia preparada nesses filtros.')}
+                      </td>
+                    </tr>
+                  )}
+                  {bookShown.map(({ sp, combat }) => {
                     const slot = castLevel(sp);
                     const damage = spellDamage(sp, combat, d.level, slot);
                     const heal = spellHealing(sp, combat, slot, castingMod);
@@ -1231,6 +1254,11 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                 </span>
               </div>
             )}
+            <SpellFilters
+              value={listFilter}
+              onChange={setListFilter}
+              spells={[...sheet.spellcasting.spells.filter((sp) => sp.name.trim()), ...bookSpells]}
+            />
             {spellTable(true)}
             {spellTable(false)}
           </section>

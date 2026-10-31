@@ -16,18 +16,20 @@ interface Props {
   noteOf?: (spell: CatalogSpell) => string; // ex.: "escolha fora da lista"
   markLegacy?: boolean; // ficha 5.5: marca as magias pré-5.5
   emptyHint?: string; // mostrado quando nada combina
+  browse?: boolean; // com filtro ligado: lista as magias mesmo antes de digitar
   disabled?: boolean;
   autoFocus?: boolean;
 }
 
 const MAX = 8;
+const MAX_BROWSE = 40;
 const norm = (s: string) =>
   s
     .toLowerCase()
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '');
 
-export function SpellNameInput({ value, onChange, onPick, spells, classIds, known, noteOf, markLegacy, emptyHint, disabled, autoFocus }: Props) {
+export function SpellNameInput({ value, onChange, onPick, spells, classIds, known, noteOf, markLegacy, emptyHint, browse, disabled, autoFocus }: Props) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const locale = getLocale();
@@ -45,9 +47,18 @@ export function SpellNameInput({ value, onChange, onPick, spells, classIds, know
   );
   const matches = useMemo(() => {
     const q = norm(value.trim());
-    if (q.length < 2) return [];
+    const listAll = browse && !q;
+    if (q.length < 2 && !listAll) return [];
     const rank = (hay: string[]) =>
-      hay.some((h) => h.startsWith(q)) ? 0 : hay.some((h) => h.includes(` ${q}`)) ? 1 : hay.some((h) => h.includes(q)) ? 2 : -1;
+      listAll
+        ? 0
+        : hay.some((h) => h.startsWith(q))
+          ? 0
+          : hay.some((h) => h.includes(` ${q}`))
+            ? 1
+            : hay.some((h) => h.includes(q))
+              ? 2
+              : -1;
     return index
       .map((x) => ({ ...x, rank: rank(x.hay) }))
       .filter((x) => x.rank >= 0)
@@ -55,9 +66,9 @@ export function SpellNameInput({ value, onChange, onPick, spells, classIds, know
         (a, b) =>
           a.rank - b.rank || Number(b.own) - Number(a.own) || a.s.level - b.s.level || a.label.localeCompare(b.label),
       )
-      .slice(0, MAX);
-  }, [index, value]);
-  const shown = open && (matches.length > 0 || (!!emptyHint && norm(value.trim()).length >= 2));
+      .slice(0, listAll ? MAX_BROWSE : MAX);
+  }, [index, value, browse]);
+  const shown = open && (matches.length > 0 || (!!emptyHint && (browse || norm(value.trim()).length >= 2)));
 
   const pick = (s: CatalogSpell) => {
     setOpen(false);
@@ -125,7 +136,11 @@ export function SpellNameInput({ value, onChange, onPick, spells, classIds, know
             </li>
           ))}
           <li className="hint muted small" aria-hidden>
-            {matches.length ? t('Ou continue digitando para uma magia personalizada.') : emptyHint}
+            {!matches.length
+              ? emptyHint
+              : browse && !value.trim() && index.length > matches.length
+                ? t('Digite para buscar entre as {n} magias do filtro.', { n: index.length })
+                : t('Ou continue digitando para uma magia personalizada.')}
           </li>
         </ul>
       )}
