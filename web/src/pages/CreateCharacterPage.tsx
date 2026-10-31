@@ -8,6 +8,7 @@ import {
   CUSTOM_BACKGROUND_GP,
   BACKGROUNDS_2014,
   BACKGROUND_SKILLS,
+  grantsAllSkills,
   CLASS_SKILL_CHOICES,
   CLASSES,
   CLASS_IDS,
@@ -98,6 +99,7 @@ import {
 } from '@dnd55/shared';
 import { CatalogList, RulesText, SourceTag } from '../components/CatalogList';
 import { matchSpell, NO_SPELL_FILTER, SpellFilters, type SpellFilter } from '../components/SpellFilters';
+import { SkillFilter } from '../components/SkillFilter';
 import { FeatChoices, spellDetails } from '../components/FeatChoices';
 import { SectionHead, Tile } from '../components/ui';
 import { spellListNotes } from '../lib/spellLists';
@@ -359,6 +361,8 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
   const [allSpells, setAllSpells] = useState(init.allSpells);
   // Filtros por escola, círculo e tipo em cada lista de magias (só na tela, não vão para a ficha).
   const [spellFilters, setSpellFilters] = useState<Record<string, SpellFilter>>({});
+  // Perícias desejadas no filtro de antecedentes (só na tela).
+  const [bgSkills, setBgSkills] = useState<Skill[]>([]);
   const [equipSel, setEquipSel] = useState(init.equipSel);
   const [equipPicks, setEquipPicks] = useState(init.equipPicks); // armas à escolha, por grupo:opção:item:unidade
 
@@ -2343,10 +2347,13 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
                   )}
                 </div>
               )}
+              {(cat || !is2014) && <SkillFilter value={bgSkills} onChange={setBgSkills} />}
               {cat ? (
                 <>
                   <CatalogList
-                    items={visible(cat.backgrounds)}
+                    items={visible(cat.backgrounds).filter(
+                      (b) => grantsAllSkills(b, bgSkills) || catalogKey(b) === pick.background,
+                    )}
                     books={books}
                     selected={pick.background ? [pick.background] : []}
                     onToggle={chooseBackground}
@@ -2394,21 +2401,25 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
               ) : (
                 <>
                   <div className="choice-grid compact">
-                    {backgroundList.map((b) => (
-                      <button
-                        key={b}
-                        className={`choice ${!customBg.on && concept.background === b ? 'on' : ''}`}
-                        onClick={() => {
-                          setConcept({ ...concept, background: b });
-                          if (customBg.on) {
-                            setCustomBg({ ...customBg, on: false });
-                            clearBackgroundChoices();
-                          }
-                        }}
-                      >
-                        <strong>{term(b)}</strong>
-                      </button>
-                    ))}
+                    {backgroundList
+                      .filter(
+                        (b) => grantsAllSkills({ skills: BACKGROUND_SKILLS[b] ?? [] }, bgSkills) || concept.background === b,
+                      )
+                      .map((b) => (
+                        <button
+                          key={b}
+                          className={`choice ${!customBg.on && concept.background === b ? 'on' : ''}`}
+                          onClick={() => {
+                            setConcept({ ...concept, background: b });
+                            if (customBg.on) {
+                              setCustomBg({ ...customBg, on: false });
+                              clearBackgroundChoices();
+                            }
+                          }}
+                        >
+                          <strong>{term(b)}</strong>
+                        </button>
+                      ))}
                   </div>
                 </>
               )}
