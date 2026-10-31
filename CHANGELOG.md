@@ -10,6 +10,15 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ## [Não lançado]
 
+### Adicionado
+
+- Ficha: **imprimir no formato de ficha de papel**. O botão **🖨 Imprimir** (na ficha e no
+  link público) abre a ficha pronta para imprimir ou salvar em PDF, em A4 ou Carta: atributos
+  com salvaguardas e perícias na lateral, CA, iniciativa, PV e testes contra a morte no topo,
+  ataques e características na primeira página; magias, espaços, equipamento e moedas na
+  segunda; traços por extenso e história na terceira. PV atuais, espaços gastos e usos podem
+  sair em branco, para marcar a lápis durante a sessão.
+
 ### Alterado
 
 - Idioma: em português, **tudo que tem nome sai traduzido**, mesmo sem tradução oficial:
