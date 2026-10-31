@@ -1000,6 +1000,11 @@ button.roll.dice.temp { color: var(--gold); }
 .suggest-list li.active { background: var(--accent-soft); }
 .suggest-list li .meta { display: block; font-size: 0.75rem; color: var(--muted); }
 .suggest-list li.hint { cursor: default; padding-top: 4px; border-top: 1px solid var(--line); border-radius: 0; margin-top: 2px; }
+.spell-filters { margin: 10px 0; }
+/* A lista de sugestões da última linha não fica cortada pela rolagem horizontal do card. */
+.sheet-grid .span-all:has(.spell-suggest:focus-within) { overflow: visible; }
+.spell-filters select { flex: 1 1 150px; min-width: 0; max-width: 220px; }
+.spell-filters .link { white-space: nowrap; }
 .spell-table-title { display: flex; align-items: center; gap: 8px; margin: 16px 0 0; font-size: 0.95rem; }
 .tag.warn { color: var(--danger); border-color: rgba(226, 85, 63, 0.4); }
 

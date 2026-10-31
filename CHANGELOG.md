@@ -10,6 +10,13 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ## [Não lançado]
 
+### Adicionado
+
+- Magias: **filtros por escola, círculo e tipo** (ataque, salvaguarda, dano, cura ou
+  utilidade) na seção Magias da aba Ataques e magias, nas tabelas de truques e magias da
+  Conjuração e na escolha de magias da criação de ficha. Com um filtro ligado, o campo de
+  magia nova já lista as magias do livro que combinam, antes de digitar.
+
 ### Alterado
 
 - Idioma: em português, **tudo que tem nome sai traduzido**, mesmo sem tradução oficial:
