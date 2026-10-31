@@ -22,7 +22,7 @@ export async function sendEmail(email: Email): Promise<void> {
     method: 'POST',
     headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
     body: JSON.stringify({
-      from: process.env.EMAIL_FROM ?? 'Taverna 5.5e <onboarding@resend.dev>',
+      from: process.env.EMAIL_FROM?.trim() || 'Taverna 5.5e <onboarding@resend.dev>',
       to: [email.to],
       subject: email.subject,
       text: email.text,
