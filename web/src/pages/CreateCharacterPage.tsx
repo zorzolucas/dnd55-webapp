@@ -8,6 +8,7 @@ import {
   CUSTOM_BACKGROUND_GP,
   BACKGROUNDS_2014,
   BACKGROUND_SKILLS,
+  grantsAllSkills,
   CLASS_SKILL_CHOICES,
   CLASSES,
   CLASS_IDS,
@@ -97,6 +98,8 @@ import {
   type Skill,
 } from '@dnd55/shared';
 import { CatalogList, RulesText, SourceTag } from '../components/CatalogList';
+import { matchSpell, NO_SPELL_FILTER, SpellFilters, type SpellFilter } from '../components/SpellFilters';
+import { SkillFilter } from '../components/SkillFilter';
 import { FeatChoices, spellDetails } from '../components/FeatChoices';
 import { SectionHead, Tile } from '../components/ui';
 import { spellListNotes } from '../lib/spellLists';
@@ -356,6 +359,10 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
   const [spellOpt, setSpellOpt] = useState(init.spellOpt);
   const [multi, setMulti] = useState(init.multi);
   const [allSpells, setAllSpells] = useState(init.allSpells);
+  // Filtros por escola, círculo e tipo em cada lista de magias (só na tela, não vão para a ficha).
+  const [spellFilters, setSpellFilters] = useState<Record<string, SpellFilter>>({});
+  // Perícias desejadas no filtro de antecedentes (só na tela).
+  const [bgSkills, setBgSkills] = useState<Skill[]>([]);
   const [equipSel, setEquipSel] = useState(init.equipSel);
   const [equipPicks, setEquipPicks] = useState(init.equipPicks); // armas à escolha, por grupo:opção:item:unidade
 
@@ -2340,10 +2347,13 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
                   )}
                 </div>
               )}
+              {(cat || !is2014) && <SkillFilter value={bgSkills} onChange={setBgSkills} />}
               {cat ? (
                 <>
                   <CatalogList
-                    items={visible(cat.backgrounds)}
+                    items={visible(cat.backgrounds).filter(
+                      (b) => grantsAllSkills(b, bgSkills) || catalogKey(b) === pick.background,
+                    )}
                     books={books}
                     selected={pick.background ? [pick.background] : []}
                     onToggle={chooseBackground}
@@ -2391,21 +2401,25 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
               ) : (
                 <>
                   <div className="choice-grid compact">
-                    {backgroundList.map((b) => (
-                      <button
-                        key={b}
-                        className={`choice ${!customBg.on && concept.background === b ? 'on' : ''}`}
-                        onClick={() => {
-                          setConcept({ ...concept, background: b });
-                          if (customBg.on) {
-                            setCustomBg({ ...customBg, on: false });
-                            clearBackgroundChoices();
-                          }
-                        }}
-                      >
-                        <strong>{term(b)}</strong>
-                      </button>
-                    ))}
+                    {backgroundList
+                      .filter(
+                        (b) => grantsAllSkills({ skills: BACKGROUND_SKILLS[b] ?? [] }, bgSkills) || concept.background === b,
+                      )
+                      .map((b) => (
+                        <button
+                          key={b}
+                          className={`choice ${!customBg.on && concept.background === b ? 'on' : ''}`}
+                          onClick={() => {
+                            setConcept({ ...concept, background: b });
+                            if (customBg.on) {
+                              setCustomBg({ ...customBg, on: false });
+                              clearBackgroundChoices();
+                            }
+                          }}
+                        >
+                          <strong>{term(b)}</strong>
+                        </button>
+                      ))}
                   </div>
                 </>
               )}
@@ -2951,6 +2965,9 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
                 const offList = (x: CatalogSpell) => !allSpells && !sel.includes(catalogKey(x)) && acc(x) === 'full';
                 const pickNote = (x: CatalogSpell) => (!allSpells && acc(x) !== 'list' ? ` · ${t('escolha fora da lista')}` : '');
                 const setSel = (next: string[]) => setSpellSel({ ...spellSel, [k.key]: next });
+                const filter = spellFilters[k.key] ?? NO_SPELL_FILTER;
+                const filtered = list.filter((x) => matchSpell(filter, x));
+                const showCantrips = (k.sc.cantrips > 0 || allSpells) && (!filter.level || filter.level === '0');
                 return (
                   <div key={k.key}>
                     <SectionHead
@@ -2979,7 +2996,12 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
                       <p className="muted small">{t('Carregando magias…')}</p>
                     ) : (
                       <>
-                        {(k.sc.cantrips > 0 || allSpells) && (
+                        <SpellFilters
+                          value={filter}
+                          onChange={(f) => setSpellFilters({ ...spellFilters, [k.key]: f })}
+                          spells={k.sc.cantrips > 0 || allSpells ? list : list.filter((x) => x.level > 0)}
+                        />
+                        {showCantrips && (
                           <>
                             <span className="field-label">
                               {t('Truques ({have}/{total})', {
@@ -2988,7 +3010,7 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
                               })}
                             </span>
                             <CatalogList
-                              items={list.filter((x) => x.level === 0)}
+                              items={filtered.filter((x) => x.level === 0)}
                               books={books}
                               selected={sel}
                               describe={(x) => `${term(x.school)}${pickNote(x)}`}
@@ -3000,26 +3022,30 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
                             />
                           </>
                         )}
-                        <span className="field-label">
-                          {t('Magias ({have}/{total})', {
-                            have: mine.filter((x) => x.level > 0).length,
-                            total: k.sc.spells,
-                          })}
-                        </span>
-                        <CatalogList
-                          items={list.filter((x) => x.level > 0)}
-                          books={books}
-                          selected={sel}
-                          describe={(x) =>
-                            `${circle(x.level)} · ${term(x.school)}${x.concentration ? ' · C' : ''}${x.ritual ? ' · R' : ''}${pickNote(x)}`
-                          }
-                          details={spellDetails}
-                          disabled={(x) =>
-                            offList(x) ||
-                            (!allSpells && k.sc.spells > 0 && mine.filter((y) => y.level > 0).length >= k.sc.spells)
-                          }
-                          onToggle={(x) => setSel(toggle(sel, catalogKey(x)))}
-                        />
+                        {filter.level !== '0' && (
+                          <>
+                            <span className="field-label">
+                              {t('Magias ({have}/{total})', {
+                                have: mine.filter((x) => x.level > 0).length,
+                                total: k.sc.spells,
+                              })}
+                            </span>
+                            <CatalogList
+                              items={filtered.filter((x) => x.level > 0)}
+                              books={books}
+                              selected={sel}
+                              describe={(x) =>
+                                `${circle(x.level)} · ${term(x.school)}${x.concentration ? ' · C' : ''}${x.ritual ? ' · R' : ''}${pickNote(x)}`
+                              }
+                              details={spellDetails}
+                              disabled={(x) =>
+                                offList(x) ||
+                                (!allSpells && k.sc.spells > 0 && mine.filter((y) => y.level > 0).length >= k.sc.spells)
+                              }
+                              onToggle={(x) => setSel(toggle(sel, catalogKey(x)))}
+                            />
+                          </>
+                        )}
                         {mine.map((x) => (
                           <RulesText
                             key={catalogKey(x)}
