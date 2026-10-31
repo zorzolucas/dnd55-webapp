@@ -102,6 +102,7 @@ export function App() {
               <Route path="/personagens/:id/mercado" element={<MarketPage />} />
               <Route path="/personagens/:id/editar" element={<EditCharacterPage />} />
               <Route path="/personagens/:id/imprimir" element={<CharacterPrintPage />} />
+              <Route path="/personagens/:id/subir-nivel" element={<EditCharacterPage key="subir-nivel" levelUp />} />
               <Route path="/campanhas/:id" element={<CampaignPage />} />
               <Route path="/combates/:id" element={<EncounterPage />} />
               <Route path="/encontros/gerar" element={<EncounterGeneratorPage />} />
