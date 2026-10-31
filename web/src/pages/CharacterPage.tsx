@@ -126,6 +126,9 @@ export function CharacterPage() {
             {t('🛒 Mercado')}
           </Link>
         )}
+        <Link className="button" to={`/personagens/${id}/imprimir`} title={t('Ficha no formato de papel, para imprimir ou salvar em PDF')}>
+          {t('🖨 Imprimir')}
+        </Link>
         {dto.access === 'owner' && <button onClick={() => setShowShare(!showShare)}>{t('Compartilhar')}</button>}
         {dto.access === 'owner' && (
           <button

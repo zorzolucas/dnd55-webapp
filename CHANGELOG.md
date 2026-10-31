@@ -25,6 +25,13 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ### Adicionado
 
+- Ficha: **imprimir no formato de ficha de papel**. O botão **🖨 Imprimir** (na ficha e no
+  link público) abre a ficha pronta para imprimir ou salvar em PDF, em A4 ou Carta: atributos
+  com salvaguardas e perícias na lateral, CA, iniciativa, PV e testes contra a morte no topo,
+  ataques e características na primeira página; magias, espaços, equipamento e moedas na
+  segunda; traços por extenso e história na terceira. PV atuais, espaços gastos e usos podem
+  sair em branco, para marcar a lápis durante a sessão.
+  ([#62](https://github.com/zorzolucas/dnd55-webapp/pull/62))
 - Ficha: **subir de nível**. O botão **⬆ Subir de nível** abre um passo a passo com a classe
   que ganha o nível (ou uma classe nova, como multiclasse), a subclasse quando chega a hora,
   os PV (média fixa ou rolar o dado de vida, ou digitar o que saiu na mesa) e o que muda no

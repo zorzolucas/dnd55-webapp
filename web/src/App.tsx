@@ -5,6 +5,7 @@ import { EditionSwitch, useEdition } from './lib/edition';
 import { ChangelogPage, hasUnseenChanges } from './pages/ChangelogPage';
 import { CampaignPage } from './pages/CampaignPage';
 import { CharacterPage } from './pages/CharacterPage';
+import { CharacterPrintPage } from './pages/CharacterPrintPage';
 import { CreateCharacterPage } from './pages/CreateCharacterPage';
 import { EncounterGeneratorPage } from './pages/EncounterGeneratorPage';
 import { EncounterPage } from './pages/EncounterPage';
@@ -27,6 +28,7 @@ function crumb(path: string): string | null {
   if (path === '/campanhas') return t('Campanhas');
   if (path === '/personagens/novo') return t('Nova ficha');
   if (path.endsWith('/mercado')) return t('Mercado');
+  if (path.endsWith('/imprimir') && !path.startsWith('/monstros')) return t('Imprimir ficha');
   if (path.startsWith('/personagens/')) return t('Ficha');
   if (path === '/monstros') return t('Bestiário');
   if (path === '/monstros/importar') return t('Importar monstros');
@@ -88,6 +90,7 @@ export function App() {
       <main className={user ? 'with-tabs' : ''}>
         <Routes>
           <Route path="/s/:token" element={<SharedCharacterPage />} />
+          <Route path="/s/:token/imprimir" element={<CharacterPrintPage />} />
           <Route path="/novidades" element={<ChangelogPage />} />
           {user ? (
             <>
@@ -98,6 +101,7 @@ export function App() {
               <Route path="/personagens/:id" element={<CharacterPage />} />
               <Route path="/personagens/:id/mercado" element={<MarketPage />} />
               <Route path="/personagens/:id/editar" element={<EditCharacterPage />} />
+              <Route path="/personagens/:id/imprimir" element={<CharacterPrintPage />} />
               <Route path="/personagens/:id/subir-nivel" element={<EditCharacterPage key="subir-nivel" levelUp />} />
               <Route path="/campanhas/:id" element={<CampaignPage />} />
               <Route path="/combates/:id" element={<EncounterPage />} />

@@ -91,6 +91,13 @@ Um assistente passo a passo seguindo o Livro do Jogador:
 - **Resumo rápido** no topo da ficha: armas e magias com acerto, dano e cura
   clicáveis, salvaguardas, perícias proficientes e CD de magia.
 - Atributos em cards e perícias num card próprio, em ordem alfabética, com as passivas.
+- **Imprimir ficha** (botão "🖨 Imprimir", também no link público): a ficha no formato de
+  papel, em A4 ou Carta, para imprimir ou salvar em PDF. Página 1 com atributos, salvaguardas
+  e perícias na lateral, CA, iniciativa, PV, dados de vida e testes contra a morte no topo,
+  ataques, características e proficiências; página 2 com conjuração, espaços, magias,
+  equipamento, sintonização e moedas; página 3 (opcional) com os traços por extenso, aparência,
+  história e anotações. PV atuais, espaços, usos e testes contra a morte podem sair em branco
+  para marcar a lápis. Layout próprio, sem arte nem marcas da WotC.
 
 ## Mercado de itens
 
