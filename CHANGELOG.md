@@ -25,6 +25,12 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ### Adicionado
 
+- Ficha: **subir de nível só com a liberação do mestre**. Numa ficha que está em campanha,
+  o mestre usa o botão **Liberar subir de nível** (dá para liberar mais de um nível), e o
+  jogador só vê o **Subir de nível** depois disso; cada nível ganho gasta uma liberação. O
+  servidor também recusa a ficha com nível a mais sem liberação, inclusive pela edição de
+  escolhas. Fichas fora de campanha continuam subindo sozinhas, já que não têm mestre.
+  ([#64](https://github.com/zorzolucas/dnd55-webapp/pull/64))
 - Criação de ficha: **filtro de antecedentes por perícias**. Marque uma ou mais perícias e
   a lista mostra só os antecedentes que dão todas elas, fixas ou numa escolha restrita
   (ex.: "2 entre Enganação, Intuição, Persuasão e Furtividade"). Vale na 5e e na 5.5.

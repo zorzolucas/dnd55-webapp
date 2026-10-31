@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import {
+  applyLevelGate,
   characterSheetSchema,
   classLabel,
   totalLevel,
@@ -117,10 +118,17 @@ export function characterRoutes(db: Db) {
     const access = await characterAccess(db, req.params.id, req.user!.id);
     if (!access) return void res.status(404).json({ error: 'Ficha não encontrada.' });
     if (access === 'view') return void res.status(403).json({ error: 'Você só pode visualizar esta ficha.' });
-    const { version, data } = updateSchema.parse(req.body);
+    const parsed = updateSchema.parse(req.body);
+    const { version } = parsed;
     // A edição é escolhida na criação e não muda (as campanhas da ficha dependem dela).
     const stored = await getCharacterRow(db, req.params.id);
-    data.edition = (JSON.parse(stored!.data) as CharacterSheet).edition ?? '55';
+    const old = characterSheetSchema.parse(JSON.parse(stored!.data));
+    parsed.data.edition = old.edition ?? '55';
+    // Subir de nível numa ficha de campanha precisa da liberação do mestre.
+    const gm = await isCharacterGm(db, req.params.id, req.user!.id);
+    const inCampaign = !!(await db.get('SELECT 1 FROM campaign_characters WHERE character_id = ?', req.params.id));
+    const data = applyLevelGate(old, parsed.data, { gm, inCampaign });
+    if (!data) return void res.status(403).json({ error: 'O mestre precisa liberar o próximo nível.' });
     const result = await db.run(
       `UPDATE characters SET data = ?, name = ?, version = version + 1, updated_at = ?
        WHERE id = ? AND version = ?`,
@@ -133,9 +141,9 @@ export function characterRoutes(db: Db) {
     const dto = await toDto(db, (await getCharacterRow(db, req.params.id))!, access);
     if (result.changes === 0) {
       // Alguém salvou antes: devolve a versão atual para o cliente decidir.
-      return void res.status(409).json({ error: 'A ficha foi alterada por outra pessoa.', current: dto });
+      return void res.status(409).json({ error: 'A ficha foi alterada por outra pessoa.', current: { ...dto, gm } });
     }
-    res.json(dto);
+    res.json({ ...dto, gm });
   });
 
   r.delete('/characters/:id', async (req, res) => {

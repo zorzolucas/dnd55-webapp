@@ -27,7 +27,7 @@ export function mergeEditedSheet(old: CharacterSheet, next: CharacterSheet, opts
   const max = Math.max(1, next.hp.max + extra);
   out.hp = { max, current: Math.min(max, old.hp.current + (max - old.hp.max)), temp: old.hp.temp };
   out.hitDiceUsed = Math.min(totalLevel(out), old.hitDiceUsed);
-  for (const k of ['xp', 'deathSaves', 'exhaustion', 'conditions', 'heroicInspiration', 'initiativeBonus', 'acBonus'] as const)
+  for (const k of ['xp', 'deathSaves', 'exhaustion', 'conditions', 'heroicInspiration', 'initiativeBonus', 'acBonus', 'levelUps'] as const)
     (out as Record<string, unknown>)[k] = structuredClone(old[k]);
   for (const k of ['appearance', 'backstory', 'notes'] as const) out[k] = old[k];
   if (!next.backgroundDescription) out.backgroundDescription = old.backgroundDescription;

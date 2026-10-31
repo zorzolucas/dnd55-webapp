@@ -225,6 +225,8 @@ export const characterSheetSchema = z.object({
   backstory: z.string().max(10000).default(''),
   notes: z.string().max(10000).default(''),
   creation: creationSchema.optional(),
+  // Níveis que o mestre liberou e o jogador ainda não subiu (fichas em campanha).
+  levelUps: z.number().int().min(0).max(19).default(0),
 });
 
 export type CharacterSheet = z.infer<typeof characterSheetSchema>;
