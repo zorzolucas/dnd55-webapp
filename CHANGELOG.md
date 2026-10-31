@@ -10,6 +10,15 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ## [Não lançado]
 
+### Adicionado
+
+- Conta: **botão de olho nos campos de senha** (entrar, cadastro e nova senha) para ver o
+  que foi digitado.
+- Conta: **recuperar senha**. Em "Esqueci minha senha", o app manda por e-mail um link
+  que vale 1 hora e só pode ser usado uma vez; ao salvar a nova senha, as sessões abertas em
+  outros aparelhos são encerradas e você já entra na conta. O envio usa o Resend
+  (`RESEND_API_KEY` e `EMAIL_FROM`); sem a chave, o link aparece no log do servidor.
+
 ### Alterado
 
 - Idioma: em português, **tudo que tem nome sai traduzido**, mesmo sem tradução oficial:

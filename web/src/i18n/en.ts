@@ -941,6 +941,20 @@ export const EN: Record<string, string> = {
   Senha: 'Password',
   'Não tem conta? Cadastre-se': 'No account? Sign up',
   'Já tenho conta': 'I already have an account',
+  'Mostrar senha': 'Show password',
+  'Ocultar senha': 'Hide password',
+  'Esqueci minha senha': 'Forgot my password',
+  'Recuperar senha': 'Recover password',
+  'Digite o e-mail da sua conta e enviaremos um link para criar uma nova senha.':
+    "Enter your account's email and we'll send you a link to choose a new password.",
+  'Enviar link': 'Send link',
+  'Se existir uma conta com esse e-mail, enviamos um link para redefinir a senha. Ele vale por 1 hora.':
+    'If an account with that email exists, we sent a link to reset the password. It is valid for 1 hour.',
+  'Voltar para o login': 'Back to login',
+  'Nova senha': 'New password',
+  'Confirme a nova senha': 'Confirm the new password',
+  'Salvar nova senha': 'Save new password',
+  'As senhas não conferem.': "The passwords don't match.",
 
   // ---- Mercado ----
   Comuns: 'Mundane',
@@ -1350,6 +1364,7 @@ export const EN: Record<string, string> = {
   'Faça login para continuar.': 'Log in to continue.',
   'E-mail já cadastrado.': 'Email already registered.',
   'E-mail ou senha inválidos.': 'Invalid email or password.',
+  'Link de redefinição inválido ou expirado.': 'Invalid or expired reset link.',
   'Código de convite inválido.': 'Invalid invite code.',
   'Campanha não encontrada.': 'Campaign not found.',
   'Sem permissão.': 'Not allowed.',

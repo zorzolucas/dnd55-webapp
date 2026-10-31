@@ -18,13 +18,25 @@ export function verifyPassword(password: string, stored: string): boolean {
   return timingSafeEqual(expected, actual);
 }
 
-const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
+export const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
 // Guardamos só o hash do token, então um vazamento do banco não dá acesso às sessões.
 export async function createSession(db: Db, userId: string): Promise<string> {
   const token = randomBytes(32).toString('base64url');
   const expires = new Date(Date.now() + SESSION_DAYS * 86400_000).toISOString();
   await db.run('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)', sha256(token), userId, expires);
+  return token;
+}
+
+const RESET_MINUTES = 60;
+
+// Token de redefinição de senha: o link leva o token, o banco guarda só o hash.
+// Pedir de novo invalida os links anteriores.
+export async function createPasswordReset(db: Db, userId: string): Promise<string> {
+  const token = randomBytes(32).toString('base64url');
+  const expires = new Date(Date.now() + RESET_MINUTES * 60_000).toISOString();
+  await db.run('DELETE FROM password_resets WHERE user_id = ?', userId);
+  await db.run('INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES (?, ?, ?)', sha256(token), userId, expires);
   return token;
 }
 
