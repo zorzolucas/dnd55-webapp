@@ -570,6 +570,7 @@ button.roll { font-variant-numeric: tabular-nums; }
 .filters select { flex: none; }
 .monster-header { margin-bottom: 12px; }
 .monster-header .avatar.large.has-image { width: 96px; height: 96px; }
+.monster-header .token-download { align-self: flex-start; flex: none; }
 .monster-name { margin: 0; font-size: 2rem; }
 .monster-sub { margin: 2px 0 0; font-style: italic; }
 .monster-strip { margin-bottom: 12px; }

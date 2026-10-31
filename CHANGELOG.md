@@ -21,6 +21,17 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 - Rolagens: **dano e cura mostram o ícone do dado** usado (d4, d6, d8, d10, d12) ao lado da
   fórmula, na ficha, nas magias e no bestiário. Os ícones de dados ficaram um pouco maiores.
 
+## 2026-10-31
+
+### Adicionado
+
+- Bestiário: **baixar os tokens dos monstros**. O botão **Baixar tokens** junta num .zip os
+  tokens dos monstros mostrados (respeitando a busca e os filtros) ou, com a lista da
+  sessão aberta, os dos monstros marcados. No combate, o mestre baixa os tokens dos
+  monstros daquele combate, e cada statblock tem um link para baixar o token sozinho.
+  Monstros sem imagem disponível ficam de fora e o app avisa quais foram.
+  ([#59](https://github.com/zorzolucas/dnd55-webapp/pull/59))
+
 ## 2026-10-30
 
 ### Adicionado

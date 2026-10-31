@@ -12,8 +12,27 @@ import {
   statblockTextPt,
   type Monster,
 } from '@dnd55/shared';
+import { useState } from 'react';
 import { Avatar, DiceButton, RollButton, RollSource, Tile } from './ui';
 import { feet, getLocale, num, t, term, terms } from '../lib/i18n';
+import { downloadToken } from '../lib/tokens';
+
+function TokenDownload({ name, image }: { name: string; image: string }) {
+  const [state, setState] = useState<'' | 'busy' | 'missing'>('');
+  return (
+    <button
+      className="link small token-download no-print"
+      disabled={state === 'busy'}
+      title={t('Baixar a imagem do token deste monstro')}
+      onClick={async () => {
+        setState('busy');
+        setState((await downloadToken({ name, image })) === 'missing' ? 'missing' : '');
+      }}
+    >
+      {state === 'busy' ? t('Baixando…') : state === 'missing' ? t('Token não encontrado') : t('Baixar token')}
+    </button>
+  );
+}
 
 // Statblock no formato do Monster Manual 2024, com bônus e dados roláveis.
 export function MonsterStatblock({ monster: m }: { monster: Monster }) {
@@ -22,6 +41,7 @@ export function MonsterStatblock({ monster: m }: { monster: Monster }) {
   const size = m.size.map((x) => t(SIZE_NAMES[x])).join(` ${t('ou')} `);
   const subtitle = [`${size} ${terms(m.type)}`.trim(), terms(m.alignment)].filter(Boolean).join(', ');
   const hpRollable = m.hp.formula && rollDice(m.hp.formula);
+  const image = monsterImage(m);
 
   const props: [string, React.ReactNode][] = [];
   if (d.skills.length) {
@@ -53,7 +73,7 @@ export function MonsterStatblock({ monster: m }: { monster: Monster }) {
     <RollSource source={name}>
     <div className="statblock">
       <div className="card sheet-header monster-header">
-        <Avatar name={name} image={monsterImage(m)} large />
+        <Avatar name={name} image={image} large />
         <div className="grow">
           <h1 className="monster-name">{name}</h1>
           <p className="muted monster-sub">{subtitle}</p>
@@ -67,6 +87,7 @@ export function MonsterStatblock({ monster: m }: { monster: Monster }) {
             </span>
           )}
         </div>
+        {image && <TokenDownload name={name} image={image} />}
       </div>
 
       <div className="stat-strip monster-strip">

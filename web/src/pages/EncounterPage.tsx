@@ -26,6 +26,7 @@ import { useFollowEdition } from '../lib/edition';
 import { recordRoll, useRollCampaigns } from '../lib/rollHistory';
 import { classLabelText, num, t, term, tk } from '../lib/i18n';
 import { useRememberTab } from '../lib/nav';
+import { downloadTokensZip } from '../lib/tokens';
 
 const POLL_MS = 3000;
 
@@ -221,6 +222,7 @@ export function EncounterPage() {
               {t('Imprimir monstros')}
             </Link>
           )}
+          {gm && <EncounterTokens name={dto.name} combatants={dto.combatants} />}
           {dto.status === 'active' && <span className="round-badge">{t('Rodada {round}', { round: dto.round })}</span>}
           {dto.status !== 'active' && <span className="badge">{t(STATUS_LABEL[dto.status])}</span>}
           {gm && dto.status !== 'ended' && (
@@ -347,6 +349,30 @@ export function EncounterPage() {
 }
 
 type Act = (a: EncounterAction) => Promise<void>;
+
+// Tokens dos monstros do combate num .zip (um por monstro: "Goblin 2" usa o do Goblin).
+function EncounterTokens({ name, combatants }: { name: string; combatants: CombatantView[] }) {
+  const [progress, setProgress] = useState<string | null>(null);
+  const items = combatants.flatMap((c) =>
+    c.kind === 'monster' && c.image ? [{ name: c.name.replace(/\s+#?\d+$/, ''), image: c.image }] : [],
+  );
+  if (!items.length) return null;
+  return (
+    <button
+      disabled={progress !== null}
+      title={t('Baixa num .zip os tokens dos monstros deste combate')}
+      onClick={async () => {
+        const { failed } = await downloadTokensZip(items, t('tokens {name}', { name }), (done, total) =>
+          setProgress(`${done}/${total}`),
+        );
+        setProgress(null);
+        if (failed.length) alert(t('Sem imagem disponível: {names}.', { names: failed.join(', ') }));
+      }}
+    >
+      {progress ? t('Baixando {progress}…', { progress }) : t('Baixar tokens')}
+    </button>
+  );
+}
 
 function InitiativeInput({ c, act }: { c: CombatantView; act: Act }) {
   return (
