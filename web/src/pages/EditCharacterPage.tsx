@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { mergeEditedSheet, type CharacterDto, type CharacterSheet } from '@dnd55/shared';
+import { canLevelUp, mergeEditedSheet, type CharacterDto, type CharacterSheet } from '@dnd55/shared';
 import { ApiError, api } from '../lib/api';
 import { useCharacterCatalog } from '../lib/catalog';
 import { wizardStateFor } from '../lib/characterWizard';
@@ -49,6 +49,8 @@ export function EditCharacterPage({ levelUp = false }: { levelUp?: boolean } = {
   if (error) return <p className="error center">{error}</p>;
   if (!dto || !initial) return <p className="center muted">{t('Carregando…')}</p>;
   if (dto.access === 'view') return <p className="error center">{t('Você só pode ver esta ficha.')}</p>;
+  if (levelUp && !canLevelUp(dto.data, { gm: !!dto.gm, inCampaign: dto.campaignIds.length > 0 }))
+    return <p className="error center">{t('O mestre da campanha ainda não liberou o próximo nível.')}</p>;
   return (
     <CreateCharacterPage
       edit={{

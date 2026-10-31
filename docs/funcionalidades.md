@@ -56,6 +56,9 @@ Um assistente passo a passo seguindo o Livro do Jogador:
   A primeira etapa escolhe a classe (uma das atuais ou uma nova, com o aviso dos 13 no
   atributo), a subclasse quando o nível chega, os PV (média ou dado rolado) e mostra o que
   muda; depois vêm só Proficiências, Talentos e magias e Revisão. O inventário não muda.
+  Numa ficha de campanha, o mestre libera o nível ("Liberar subir de nível", campo
+  `levelUps` da ficha) e o jogador só sobe depois; o servidor confere (`applyLevelGate`, em
+  `shared/src/levelUp.ts`). Fora de campanha, o dono sobe sozinho.
 
 ## Ficha de personagem
 

@@ -77,6 +77,22 @@ describe('fichas e compartilhamento', () => {
     await call('DELETE', `/characters/${id}/share-link`, player);
     expect((await call('GET', `/shared/${shareToken}`)).status).toBe(404);
 
+    // Subir de nível na campanha: só com a liberação do mestre.
+    const cur = (await call('GET', `/characters/${id}`, player)).body;
+    const up = (sheet: typeof cur.data, levelUps = sheet.levelUps) => ({
+      ...sheet,
+      levelUps,
+      classes: [{ ...sheet.classes[0], level: sheet.classes[0].level + 1 }],
+    });
+    const blocked = await call('PUT', `/characters/${id}`, player, { version: cur.version, data: up(cur.data, 1) });
+    expect(blocked.status).toBe(403);
+    const released = await call('PUT', `/characters/${id}`, gm, { version: cur.version, data: { ...cur.data, levelUps: 1 } });
+    expect(released.body.data.levelUps).toBe(1);
+    const leveled = await call('PUT', `/characters/${id}`, player, { version: released.body.version, data: up(released.body.data) });
+    expect(leveled.status).toBe(200);
+    expect(leveled.body.data.classes[0].level).toBe(2);
+    expect(leveled.body.data.levelUps).toBe(0);
+
     expect((await call('GET', '/characters', gm)).body).toHaveLength(1);
     expect((await call('DELETE', `/characters/${id}`, gm)).status).toBe(403);
   });

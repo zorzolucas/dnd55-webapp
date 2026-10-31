@@ -10,6 +10,14 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ## [Não lançado]
 
+### Adicionado
+
+- Ficha: **subir de nível só com a liberação do mestre**. Numa ficha que está em campanha,
+  o mestre usa o botão **Liberar subir de nível** (dá para liberar mais de um nível), e o
+  jogador só vê o **Subir de nível** depois disso; cada nível ganho gasta uma liberação. O
+  servidor também recusa a ficha com nível a mais sem liberação, inclusive pela edição de
+  escolhas. Fichas fora de campanha continuam subindo sozinhas, já que não têm mestre.
+
 ### Alterado
 
 - Idioma: em português, **tudo que tem nome sai traduzido**, mesmo sem tradução oficial:

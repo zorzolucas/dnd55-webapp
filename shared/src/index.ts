@@ -25,3 +25,4 @@ export * from './characterEdit';
 export * from './featureUses';
 export * from './lootGenerator';
 export * from './zip';
+export * from './levelUp';

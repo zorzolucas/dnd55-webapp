@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { CampaignDto, CharacterDto, CharacterSheet as Sheet } from '@dnd55/shared';
-import { totalLevel } from '@dnd55/shared';
+import { canLevelUp, totalLevel } from '@dnd55/shared';
 import { CharacterSheet } from '../components/CharacterSheet';
 import { RollSource } from '../components/ui';
 import { ApiError, api } from '../lib/api';
@@ -92,6 +92,7 @@ export function CharacterPage() {
   if (error && !sheet) return <p className="error center">{error}</p>;
   if (!dto || !sheet) return <p className="center muted">{t('Carregando…')}</p>;
   const readOnly = dto.access === 'view';
+  const levelGate = { gm: !!dto.gm, inCampaign: dto.campaignIds.length > 0 };
 
   return (
     <div>
@@ -103,7 +104,28 @@ export function CharacterPage() {
           {readOnly && ` · ${t('somente leitura')}`}
         </span>
         {!readOnly && <span className={`save-state ${state}`}>{t(SAVE_LABEL[state])}</span>}
-        {!readOnly && totalLevel(sheet) < 20 && (
+        {!readOnly && totalLevel(sheet) < 20 && levelGate.gm && levelGate.inCampaign && (
+          <span className="row" style={{ gap: 6 }}>
+            <button
+              onClick={() => onChange({ ...sheet, levelUps: Math.min(19, sheet.levelUps + 1) })}
+              title={t('Libera o jogador para subir um nível')}
+            >
+              {sheet.levelUps
+                ? t('⬆ Níveis liberados: {n}', { n: sheet.levelUps })
+                : t('⬆ Liberar subir de nível')}
+            </button>
+            {sheet.levelUps > 0 && (
+              <button
+                className="link"
+                onClick={() => onChange({ ...sheet, levelUps: sheet.levelUps - 1 })}
+                title={t('Tira uma liberação')}
+              >
+                −
+              </button>
+            )}
+          </span>
+        )}
+        {!readOnly && totalLevel(sheet) < 20 && canLevelUp(sheet, levelGate) && (
           <Link
             className="button primary"
             to={`/personagens/${id}/subir-nivel`}
@@ -111,6 +133,11 @@ export function CharacterPage() {
           >
             {t('⬆ Subir de nível')}
           </Link>
+        )}
+        {!readOnly && totalLevel(sheet) < 20 && !canLevelUp(sheet, levelGate) && (
+          <button disabled title={t('O mestre da campanha libera o próximo nível.')}>
+            {t('⬆ Aguardando o mestre liberar o nível')}
+          </button>
         )}
         {!readOnly && (
           <Link
