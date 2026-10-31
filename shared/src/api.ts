@@ -139,7 +139,7 @@ export interface EncounterSummary {
 export interface CombatantView {
   id: string;
   kind: Combatant['kind'];
-  refId: string | null; // ficha (personagem) ou monstro; monstro só para o mestre
+  refId: string | null; // ficha (personagem) ou monstro; só para o mestre e o dono da ficha
   name: string;
   initiative: number | null;
   initiativeBonus: number;
@@ -150,7 +150,7 @@ export interface CombatantView {
   ownerName?: string; // jogador dono da ficha
   image?: string; // retrato do monstro
   level?: number; // personagens, para a dificuldade
-  // Números ficam ocultos dos jogadores quando o combatente é monstro ou avulso.
+  // Números ficam ocultos dos jogadores, exceto no personagem do próprio jogador.
   ac?: number;
   hp?: CombatHp;
   cr?: string;

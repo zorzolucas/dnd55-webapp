@@ -32,12 +32,37 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ### Adicionado
 
+- Ficha: **imprimir no formato de ficha de papel**. O botão **🖨 Imprimir** (na ficha e no
+  link público) abre a ficha pronta para imprimir ou salvar em PDF, em A4 ou Carta: atributos
+  com salvaguardas e perícias na lateral, CA, iniciativa, PV e testes contra a morte no topo,
+  ataques e características na primeira página; magias, espaços, equipamento e moedas na
+  segunda; traços por extenso e história na terceira. PV atuais, espaços gastos e usos podem
+  sair em branco, para marcar a lápis durante a sessão.
+  ([#62](https://github.com/zorzolucas/dnd55-webapp/pull/62))
+- Ficha: **subir de nível**. O botão **⬆ Subir de nível** abre um passo a passo com a classe
+  que ganha o nível (ou uma classe nova, como multiclasse), a subclasse quando chega a hora,
+  os PV (média fixa ou rolar o dado de vida, ou digitar o que saiu na mesa) e o que muda no
+  nível: características novas, bônus de proficiência, espaços de magia e as escolhas novas
+  (Aumento de Atributo ou talento, invocações, magias), que seguem nas etapas Proficiências e
+  Talentos e magias. Inventário, dano sofrido, condições e espaços gastos continuam.
+  ([#61](https://github.com/zorzolucas/dnd55-webapp/pull/61))
 - Bestiário: **baixar os tokens dos monstros**. O botão **Baixar tokens** junta num .zip os
   tokens dos monstros mostrados (respeitando a busca e os filtros) ou, com a lista da
   sessão aberta, os dos monstros marcados. No combate, o mestre baixa os tokens dos
   monstros daquele combate, e cada statblock tem um link para baixar o token sozinho.
   Monstros sem imagem disponível ficam de fora e o app avisa quais foram.
   ([#59](https://github.com/zorzolucas/dnd55-webapp/pull/59))
+
+### Alterado
+
+- Campanhas: **cada jogador só vê a própria ficha**. Só o mestre vê e edita todas as fichas
+  da campanha. Na lista da campanha o jogador vê só as fichas dele, e no combate os
+  personagens dos outros jogadores aparecem como os monstros: nome, saúde e condições, sem
+  CA, PV nem link para a ficha. A regra vale no servidor, não só na tela.
+  ([#60](https://github.com/zorzolucas/dnd55-webapp/pull/60))
+- Combate: na lista de iniciativa, **aliados e monstros têm cores diferentes** (faixa verde
+  e etiqueta “aliado” nas fichas, faixa vermelha e etiqueta “monstro” nos monstros).
+  ([#60](https://github.com/zorzolucas/dnd55-webapp/pull/60))
 
 ## 2026-10-30
 

@@ -56,6 +56,8 @@ import {
   editionMode,
   deriveStats,
   formatModifier,
+  proficiencyBonus,
+  totalLevel,
   newCharacterSheet,
   armorEffects,
   pointBuyCost,
@@ -101,7 +103,14 @@ import { SectionHead, Tile } from '../components/ui';
 import { spellListNotes } from '../lib/spellLists';
 import { api } from '../lib/api';
 import { roll3d, type Die } from '../lib/dice3d';
-import { defaultWizardState, type Method, type Scores, type WizardState } from '../lib/characterWizard';
+import {
+  defaultWizardState,
+  levelUpState,
+  type LevelTarget,
+  type Method,
+  type Scores,
+  type WizardState,
+} from '../lib/characterWizard';
 import { useCharacterCatalog, useClassDetail, useClassDetails, useItemCatalog, useSpellCatalog } from '../lib/catalog';
 import { EditionTag, useEdition } from '../lib/edition';
 import { circle, classLabelText, feet, num, t, term, terms, tk } from '../lib/i18n';
@@ -112,8 +121,9 @@ import { circle, classLabelText, feet, num, t, term, terms, tk } from '../lib/i1
 // (classes, subclasses, espécies, antecedentes, talentos, magias e itens) e o
 // texto das regras vai para a ficha; sem ele, valem as listas do SRD.
 
-type Step = 'identity' | 'class' | 'abilities' | 'prof' | 'magic' | 'equip' | 'review';
+type Step = 'level' | 'identity' | 'class' | 'abilities' | 'prof' | 'magic' | 'equip' | 'review';
 const STEP_LABELS: Record<Step, string> = {
+  level: tk('Novo nível'),
   identity: tk('Identidade'),
   class: tk('Classe'),
   abilities: tk('Atributos + Antecedente'),
@@ -294,17 +304,30 @@ export interface WizardEdit {
   sheet: CharacterSheet;
   initial: WizardState;
   legacy: boolean; // ficha sem registro da criação
-  save(next: CharacterSheet, keepInventory: boolean): Promise<void>;
+  // Subir de nível: começa com um nível a mais e mostra só as etapas que mudam.
+  levelUp?: boolean;
+  // extraHp: PV rolados ao subir de nível menos a média fixa.
+  save(next: CharacterSheet, keepInventory: boolean, extraHp?: number): Promise<void>;
   cancel(): void;
 }
 
 export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
   const navigate = useNavigate();
-  const [init] = useState<WizardState>(() => edit?.initial ?? defaultWizardState());
-  const [step, setStep] = useState<Step>('identity');
+  const levelUp = !!edit?.levelUp;
+  // Subir de nível: por padrão o nível novo vai para a classe inicial.
+  const [target, setTarget] = useState<LevelTarget | null>(() =>
+    levelUp && totalLevel(edit!.sheet) < 20 ? { index: 0 } : null,
+  );
+  const [init] = useState<WizardState>(() => {
+    const s = edit?.initial ?? defaultWizardState();
+    return target ? { ...s, ...levelUpState(s, target) } : s;
+  });
+  const [hpMode, setHpMode] = useState<'average' | 'roll'>('average');
+  const [hpRoll, setHpRoll] = useState<number | null>(null);
+  const [step, setStep] = useState<Step>(levelUp ? 'level' : 'identity');
   // Na edição todas as etapas contam como vistas (carrega magias e itens já de início).
   const [visited, setVisited] = useState<Set<Step>>(
-    new Set(edit ? ['identity', 'class', 'abilities', 'prof', 'magic', 'equip', 'review'] : ['identity']),
+    new Set(edit ? ['level', 'identity', 'class', 'abilities', 'prof', 'magic', 'equip', 'review'] : ['identity']),
   );
   const [error, setError] = useState('');
   const [keepInventory, setKeepInventory] = useState(true);
@@ -437,10 +460,6 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
   );
   const { data: itemCatalog } = useItemCatalog(!!cat && (visited.has('equip') || visited.has('magic')));
 
-  const STEPS: Step[] = cat
-    ? ['identity', 'class', 'abilities', 'prof', 'magic', 'equip', 'review']
-    : ['identity', 'class', 'abilities', 'prof', 'review'];
-  const stepIndex = STEPS.indexOf(step);
 
   const activePicks: ActivePick[] = allClasses
     .flatMap((k, i) =>
@@ -1163,7 +1182,78 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
           blocking: false,
         });
     }
+  // Subir de nível: a subclasse se escolhe na etapa do nível novo.
+  if (levelUp) for (const p of pending) if (p.step === 'class') p.step = 'level';
+  if (levelUp && !target) pending.unshift({ text: t('O personagem já está no nível 20.'), step: 'level', blocking: true });
+
+  // ---- Subir de nível: a classe que ganha o nível, PV e o que muda ----
+  const before = edit?.sheet;
+  const targetIndex = !target ? -1 : 'index' in target ? target.index : allClasses.length - 1;
+  const targetEntry = allClasses[targetIndex] as ClassEntry | undefined;
+  const targetClassId: ClassId = targetEntry?.cls.classId ?? classId;
+  const targetLevel = targetEntry?.level ?? concept.level;
+  const hitDie = targetEntry?.cls.hitDie ?? CLASSES[targetClassId].hitDie;
+  const averageHp = hitDie / 2 + 1;
+  const extraHp = levelUp && hpMode === 'roll' && hpRoll ? hpRoll - averageHp : 0;
+  // Como mergeEditedSheet: PV da ficha nova + o que a antiga tinha acima da sugestão.
+  const levelUpHp = before ? Math.max(1, preview.hp.max + before.hp.max - suggestedMaxHp(before) + extraHp) : preview.hp.max;
+  const newFeatures = targetEntry
+    ? [
+        ...(targetEntry.detail?.features ?? []).map((f) => ({ ...f, from: CLASSES[targetClassId].name })),
+        ...((targetEntry.subclass && targetEntry.detail?.subclasses[catalogKey(targetEntry.subclass)]?.features) || []).map(
+          (f) => ({ ...f, from: targetEntry.subclass!.name }),
+        ),
+      ].filter((f) => f.level === targetLevel)
+    : [];
+  const newPicks = targetEntry
+    ? [...targetEntry.cls.picks, ...(targetEntry.subclass?.picks ?? [])].filter(
+        (p) => atLevel(p.counts, targetLevel) > atLevel(p.counts, targetLevel - 1),
+      )
+    : [];
+  const newSlots = before
+    ? preview.spellcasting.slots
+        .map((sl, i) => ({ circle: i + 1, from: before.spellcasting.slots[i]?.max ?? 0, to: sl.max }))
+        .filter((x) => x.to !== x.from)
+    : [];
+  // Classes que a ficha ainda não tem, para multiclasse.
+  const originalIds = new Set(
+    [edit?.initial.pick.cls, ...(edit?.initial.multi ?? []).map((m) => m.cls)].map((k) => find(cat?.classes, k ?? '')?.classId),
+  );
+  const newClassOptions = cat && levelUp ? visible(cat.classes).filter((c) => !originalIds.has(c.classId)) : [];
+
+  function chooseTarget(next: LevelTarget) {
+    // Classe nova trocada ou desfeita: as escolhas e magias dela saem.
+    const old = target && 'add' in target ? target.add : '';
+    if (old && !('add' in next && next.add === old)) {
+      setPicks(Object.fromEntries(Object.entries(picks).filter(([k]) => !k.startsWith(`${old}:`))));
+      setSpellSel(Object.fromEntries(Object.entries(spellSel).filter(([k]) => k !== old)));
+      setProfPicks(Object.fromEntries(Object.entries(profPicks).filter(([k]) => k !== `multi:${old}` && k !== `multi-tools:${old}`)));
+    }
+    const s = levelUpState(edit!.initial, next, { concept, multi });
+    setConcept(s.concept);
+    setMulti(s.multi);
+    setTarget(next);
+    setHpRoll(null);
+  }
+
+  function rollHp() {
+    const value = 1 + Math.floor(Math.random() * hitDie);
+    setHpMode('roll');
+    setHpRoll(value);
+    void roll3d([{ sides: hitDie, value }]);
+  }
   const blocking = pending.filter((p) => p.blocking);
+
+  // Ao subir de nível só aparecem as etapas que mudam (e as que ainda têm pendências,
+  // nas fichas antigas).
+  const STEPS: Step[] = levelUp
+    ? (['level', 'identity', 'abilities', 'prof', 'magic', 'review'] as Step[]).filter(
+        (s) => (s !== 'magic' || !!cat) && (!['identity', 'abilities'].includes(s) || s === step || pending.some((p) => p.step === s)),
+      )
+    : cat
+      ? ['identity', 'class', 'abilities', 'prof', 'magic', 'equip', 'review']
+      : ['identity', 'class', 'abilities', 'prof', 'review'];
+  const stepIndex = STEPS.indexOf(step);
 
   function go(s: Step) {
     setStep(s);
@@ -1187,7 +1277,7 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
       if (loadingCatalog) return;
       setSaving(true);
       try {
-        await edit.save(buildSheet(base!), keepInventory);
+        await edit.save(buildSheet(base!), keepInventory, extraHp);
       } catch (err) {
         setError((err as Error).message);
         setSaving(false);
@@ -1312,7 +1402,7 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
     </>
   );
 
-  const keepInventoryToggle = edit && (
+  const keepInventoryToggle = edit && !levelUp && (
     <label className="check-row small">
       <input type="checkbox" checked={keepInventory} onChange={(e) => setKeepInventory(e.target.checked)} />
       <span>
@@ -1325,16 +1415,26 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
       </span>
     </label>
   );
-  const finishLabel = edit ? (saving ? t('Salvando…') : t('Salvar alterações')) : t('Criar ficha');
+  const finishLabel = edit
+    ? saving
+      ? t('Salvando…')
+      : levelUp
+        ? t('Subir para o nível {level}', { level: charLevel })
+        : t('Salvar alterações')
+    : t('Criar ficha');
 
   return (
     <div>
       {edit && (
         <div className="banner">
           <span style={{ flex: 1 }}>
-            {t('Editando {name}. PV perdidos, condições, espaços de magia gastos, XP e história continuam como estão.', {
-              name: edit.sheet.name,
-            })}
+            {levelUp
+              ? t('Subindo {name} de nível. Inventário, PV perdidos, condições, espaços de magia gastos, XP e história continuam como estão.', {
+                  name: edit.sheet.name,
+                })
+              : t('Editando {name}. PV perdidos, condições, espaços de magia gastos, XP e história continuam como estão.', {
+                  name: edit.sheet.name,
+                })}
             {edit.legacy && (
               <span className="muted small" style={{ display: 'block' }}>
                 {t('Esta ficha foi criada antes da edição guiada: perícias, talentos, opções de classe e magias precisam ser escolhidos de novo.')}
@@ -1368,6 +1468,235 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
               <EditionTag edition={edition} />
             </div>
           </div>
+
+          {step === 'level' && edit && (
+            <>
+              <SectionHead
+                icon="⬆️"
+                title={t('Classe do novo nível')}
+                hint={
+                  target
+                    ? t('Nível de personagem {from} → {to}. Escolha a classe que ganha o nível ou comece uma nova (multiclasse).', {
+                        from: charLevel - 1,
+                        to: charLevel,
+                      })
+                    : t('O personagem já está no nível 20.')
+                }
+              />
+              {target && (
+                <div className="choice-grid">
+                  {[
+                    { classId: classId, level: edit.initial.concept.level, sub: subclassName },
+                    ...extraClasses.slice(0, edit.initial.multi.length).map((e, i) => ({
+                      classId: e.cls.classId,
+                      level: edit.initial.multi[i].level,
+                      sub: e.subclass?.name ?? '',
+                    })),
+                  ].map((k, i) => (
+                    <button
+                      key={`${k.classId}-${i}`}
+                      className={`choice ${targetIndex === i && 'index' in target ? 'on' : ''}`}
+                      onClick={() => chooseTarget({ index: i })}
+                    >
+                      <span className="emoji">{CLASS_BLURB[k.classId as ClassId][0]}</span>
+                      <span>
+                        <strong>
+                          {term(CLASSES[k.classId as ClassId].name)} {k.level} → {k.level + 1}
+                        </strong>
+                        {k.sub && <span className="desc">{term(k.sub)}</span>}
+                        <span className="tags">
+                          <span className="tag">{t('d{hitDie}', { hitDie: CLASSES[k.classId as ClassId].hitDie })}</span>
+                        </span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {target && newClassOptions.length > 0 && (
+                <label className="field">
+                  <span className="field-label">{t('Nova classe (multiclasse)')}</span>
+                  <select
+                    value={'add' in target ? target.add : ''}
+                    onChange={(e) => chooseTarget(e.target.value ? { add: e.target.value } : { index: 0 })}
+                  >
+                    <option value="">—</option>
+                    {newClassOptions.map((c) => (
+                      <option key={catalogKey(c)} value={catalogKey(c)}>
+                        {term(CLASSES[c.classId].name)} ({c.source}) · {t('d{hitDie}', { hitDie: c.hitDie })}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {target && 'add' in target && targetEntry && finalAbilities && (
+                <>
+                  {!meetsMulticlass(targetEntry.cls.classId, finalAbilities) && (
+                    <p className="muted small">
+                      {t('⚠ {name} pede 13 no atributo principal (o mestre pode liberar).', {
+                        name: term(CLASSES[targetEntry.cls.classId].name),
+                      })}
+                    </p>
+                  )}
+                  {!meetsMulticlass(classId, finalAbilities) && (
+                    <p className="muted small">
+                      {t('⚠ Para multiclasse, {name} também pede 13 no atributo principal.', { name: term(classInfo.name) })}
+                    </p>
+                  )}
+                </>
+              )}
+
+              {targetEntry && targetLevel >= targetEntry.cls.subclassLevel && visible(targetEntry.cls.subclasses).length > 0 &&
+                (!targetEntry.subclass || targetLevel === targetEntry.cls.subclassLevel) && (
+                  <>
+                    <SectionHead
+                      icon="🎓"
+                      title={term(targetEntry.cls.subclassTitle) || t('Subclasse')}
+                      hint={t('{name} {level}: hora de escolher a subclasse.', {
+                        name: term(CLASSES[targetClassId].name),
+                        level: targetLevel,
+                      })}
+                    />
+                    <CatalogList
+                      items={visible(targetEntry.cls.subclasses)}
+                      books={books}
+                      compact={false}
+                      selected={targetEntry.subclass ? [catalogKey(targetEntry.subclass)] : []}
+                      onToggle={(sc) => {
+                        const key = targetEntry.subclass && catalogKey(targetEntry.subclass) === catalogKey(sc) ? '' : catalogKey(sc);
+                        if (targetIndex === 0) {
+                          setPick({ ...pick, sub: key });
+                          setPicks(
+                            Object.fromEntries(
+                              Object.entries(picks).filter(([k]) => k.includes(':') || targetEntry.cls.picks.some((p) => p.name === k)),
+                            ),
+                          );
+                        } else updateMulti(targetIndex - 1, { sub: key });
+                      }}
+                      describe={(sc) => (sc.adapted ? t('Pré-5.5, adaptada às regras 5.5') : '')}
+                    />
+                  </>
+                )}
+              {!cat && (
+                <label>
+                  <span className="field-label">{t('Subclasse')}</span>
+                  <input
+                    placeholder={concept.level < 3 ? t('A partir do nível 3') : t('Ex.: Campeão')}
+                    value={concept.subclass}
+                    onChange={(e) => setConcept({ ...concept, subclass: e.target.value })}
+                  />
+                </label>
+              )}
+              {targetEntry && spellOptionsOf(targetEntry).length > 1 && (
+                <label>
+                  <span className="field-label">{t('Magias de {name}', { name: term(targetEntry.subclass!.name) })}</span>
+                  <select
+                    value={subSpellOption(targetEntry)?.name ?? ''}
+                    onChange={(e) => setSpellOpt({ ...spellOpt, [targetEntry.key]: e.target.value })}
+                  >
+                    {spellOptionsOf(targetEntry).map((o) => (
+                      <option key={o.name} value={o.name}>
+                        {optionLabel(o)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+
+              {target && (
+                <>
+                  <SectionHead
+                    icon="♥"
+                    title={t('Pontos de vida')}
+                    hint={t('Dado de vida d{hitDie}: pegue a média fixa ou role. O modificador de Constituição entra nos dois.', {
+                      hitDie,
+                    })}
+                  />
+                  <div className="choice-grid compact">
+                    <button className={`choice ${hpMode === 'average' ? 'on' : ''}`} onClick={() => setHpMode('average')}>
+                      <span>
+                        <strong>{t('Média: {n}', { n: averageHp })}</strong>
+                        <span className="desc">{t('Valor fixo da classe')}</span>
+                      </span>
+                    </button>
+                    <button className={`choice ${hpMode === 'roll' ? 'on' : ''}`} onClick={rollHp}>
+                      <span>
+                        <strong>
+                          {hpRoll ? t('Rolou {n}', { n: hpRoll }) : t('🎲 Rolar d{hitDie}', { hitDie })}
+                        </strong>
+                        <span className="desc">{hpRoll ? t('Toque para rolar de novo') : t('Ou digite o que tirou na mesa')}</span>
+                      </span>
+                    </button>
+                  </div>
+                  {hpMode === 'roll' && (
+                    <label className="field">
+                      <span className="field-label">{t('Resultado do d{hitDie}', { hitDie })}</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={hitDie}
+                        value={hpRoll ?? ''}
+                        onChange={(e) => {
+                          const v = Math.round(Number(e.target.value));
+                          setHpRoll(e.target.value === '' ? null : Math.min(hitDie, Math.max(1, v || 1)));
+                        }}
+                      />
+                    </label>
+                  )}
+                  <p>
+                    {t('PV máximo: {from} → {to}', { from: edit.sheet.hp.max, to: levelUpHp })}{' '}
+                    <span className="muted small">
+                      ({formatModifier(levelUpHp - edit.sheet.hp.max)})
+                    </span>
+                  </p>
+
+                  <SectionHead icon="✨" title={t('O que muda no nível {level}', { level: charLevel })} />
+                  <ul className="small" style={{ margin: '0 0 12px', paddingLeft: 18 }}>
+                    {proficiencyBonus(charLevel) !== proficiencyBonus(charLevel - 1) && (
+                      <li>
+                        {t('Bônus de proficiência: {from} → {to}', {
+                          from: formatModifier(proficiencyBonus(charLevel - 1)),
+                          to: formatModifier(proficiencyBonus(charLevel)),
+                        })}
+                      </li>
+                    )}
+                    {newSlots.map((x) => (
+                      <li key={x.circle}>
+                        {t('Espaços de {circle}: {from} → {to}', { circle: circle(x.circle), from: x.from, to: x.to })}
+                      </li>
+                    ))}
+                    {newPicks.map((p) => (
+                      <li key={p.name}>
+                        <button className="link" onClick={() => go('magic')}>
+                          {t('Nova escolha: {name}', { name: term(p.name, 'feature') })} →
+                        </button>
+                      </li>
+                    ))}
+                    {!cat && <li className="muted">{t('Acrescente as características novas na ficha depois de subir.')}</li>}
+                    {cat && targetEntry?.detail && !newFeatures.length && (
+                      <li className="muted">{t('Nenhuma característica nova de classe neste nível.')}</li>
+                    )}
+                  </ul>
+                  {targetEntry && !targetEntry.detail && <p className="muted small">{t('Carregando características…')}</p>}
+                  {newFeatures.length > 0 && (
+                    <div className="feature-list">
+                      {newFeatures.map((f, i) => (
+                        <RulesText
+                          key={`${f.name}-${i}`}
+                          title={
+                            <>
+                              <span className="lvl">{t('Nv {level}', { level: f.level })}</span> {term(f.name, 'feature')}{' '}
+                              <span className="muted small">· {term(f.from)}</span>
+                            </>
+                          }
+                          text={f.text}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </>
+          )}
 
           {step === 'identity' && (
             <>
@@ -2875,7 +3204,7 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
               </div>
               <SectionHead icon="📊" title={t('Estatísticas derivadas')} />
               <div className="stat-tiles" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))' }}>
-                <Tile label={t('Pontos de vida')} value={preview.hp.max} />
+                <Tile label={t('Pontos de vida')} value={levelUp ? levelUpHp : preview.hp.max} />
                 <Tile label={t('Classe de armadura')} value={preview.armorClass} />
                 <Tile label={t('Iniciativa')} value={formatModifier(stats.initiative)} />
                 <Tile label={t('Deslocamento')} value={feet(stats.speed)} />
@@ -2921,7 +3250,7 @@ export function CreateCharacterPage({ edit }: { edit?: WizardEdit } = {}) {
               </div>
               <div className="preview-section">
                 <div className="stat-tiles">
-                  <Tile icon="♥" label={t('PV')} value={hasClass ? preview.hp.max : '—'} />
+                  <Tile icon="♥" label={t('PV')} value={hasClass ? (levelUp ? levelUpHp : preview.hp.max) : '—'} />
                   <Tile icon="⛨" label={t('CA')} value={preview.armorClass} />
                   <Tile icon="⚡" label={t('Ini')} value={formatModifier(stats.initiative)} />
                   <Tile icon="➜" label={t('Desl')} value={`${stats.speed}`} />

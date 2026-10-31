@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { CampaignDto, CharacterDto, CharacterSheet as Sheet } from '@dnd55/shared';
+import { totalLevel } from '@dnd55/shared';
 import { CharacterSheet } from '../components/CharacterSheet';
 import { RollSource } from '../components/ui';
 import { ApiError, api } from '../lib/api';
@@ -102,6 +103,15 @@ export function CharacterPage() {
           {readOnly && ` · ${t('somente leitura')}`}
         </span>
         {!readOnly && <span className={`save-state ${state}`}>{t(SAVE_LABEL[state])}</span>}
+        {!readOnly && totalLevel(sheet) < 20 && (
+          <Link
+            className="button primary"
+            to={`/personagens/${id}/subir-nivel`}
+            title={t('Escolhe a classe do novo nível, os PV, as características, os talentos e as magias novas')}
+          >
+            {t('⬆ Subir de nível')}
+          </Link>
+        )}
         {!readOnly && (
           <Link
             className="button"
@@ -116,6 +126,9 @@ export function CharacterPage() {
             {t('🛒 Mercado')}
           </Link>
         )}
+        <Link className="button" to={`/personagens/${id}/imprimir`} title={t('Ficha no formato de papel, para imprimir ou salvar em PDF')}>
+          {t('🖨 Imprimir')}
+        </Link>
         {dto.access === 'owner' && <button onClick={() => setShowShare(!showShare)}>{t('Compartilhar')}</button>}
         {dto.access === 'owner' && (
           <button
@@ -192,7 +205,7 @@ function SharePanel({ dto, onChange }: { dto: CharacterDto; onChange(d: Characte
       ) : (
         <p className="muted small">{t('Você não está em nenhuma campanha desta edição.')}</p>
       )}
-      <p className="muted small">{t('O mestre da campanha pode editar; os outros jogadores só visualizam.')}</p>
+      <p className="muted small">{t('O mestre da campanha vê e edita; os outros jogadores não veem a ficha.')}</p>
       <h3>{t('Link público (só leitura)')}</h3>
       {link ? (
         <div className="row">

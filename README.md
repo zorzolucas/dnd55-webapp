@@ -57,7 +57,7 @@ Para testar o build localmente: `vercel build`; para rodar os dois serviços jun
   (CA, salvaguardas, testes, atributos, bônus de proficiência, ataque e CD de magia, dano).
 - Magias: truques e magias preparadas com ataque, CD de salvaguarda, dano ou cura, inclusive
   valores fixos (truques pelo nível, círculos maiores somam dados).
-- Campanhas com código de convite; mestre edita as fichas da campanha, jogadores veem.
+- Campanhas com código de convite; mestre vê e edita as fichas da campanha; cada jogador só vê a própria.
 - Link público só leitura, revogável.
 - Bestiário do mestre: monstros no formato do statblock 2024, com editor, prévia ao vivo
   e rolagem de ataques, dano, salvaguardas e PV. Monstros podem ficar numa campanha

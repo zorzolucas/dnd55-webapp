@@ -82,7 +82,7 @@ export function characterRoutes(db: Db) {
     const rows = await db.all<CharacterRow>(
       `${SELECT} WHERE c.owner_id = ? OR c.id IN (
          SELECT cc.character_id FROM campaign_characters cc
-         JOIN campaign_members m ON m.campaign_id = cc.campaign_id WHERE m.user_id = ?)
+         JOIN campaign_members m ON m.campaign_id = cc.campaign_id WHERE m.user_id = ? AND m.role = 'gm')
        ORDER BY c.updated_at DESC`,
       uid,
       uid,

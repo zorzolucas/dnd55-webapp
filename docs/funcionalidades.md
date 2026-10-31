@@ -12,7 +12,7 @@ Situação em 27/10/2026: tudo abaixo está no `main`.
   Novidades). Cada aba volta para a última ficha, campanha ou combate aberto na edição em
   uso; tocar de novo na aba da seção atual leva à lista.
 - **Campanhas** com código de convite: quem cria é o mestre, os jogadores entram pelo código.
-- O mestre edita as fichas da campanha (PV, condições etc.); os outros jogadores só veem.
+- O mestre edita as fichas da campanha (PV, condições etc.); os outros jogadores não veem as fichas uns dos outros.
 - **Link público** de uma ficha, só leitura e sem login, que o dono pode revogar.
 - Salvamento automático. Se duas pessoas editam a mesma ficha, o app avisa e pergunta o que
   manter; sem alterações locais, a ficha aberta se atualiza sozinha.
@@ -48,10 +48,14 @@ Um assistente passo a passo seguindo o Livro do Jogador:
 - Tudo vem com o texto das regras para a ficha. O conteúdo vem do 5etools quando os dados
   estão instalados; sem eles, o assistente usa as listas do SRD.
 - **Edição guiada**: o botão "✎ Editar escolhas" na ficha pronta reabre o assistente com as
-  escolhas dela (também serve para subir de nível). Ao salvar, os valores derivados são
+  escolhas dela. Ao salvar, os valores derivados são
   recalculados e o estado de jogo (PV perdidos, condições, espaços gastos, XP, história) e o
   que foi acrescentado depois continuam; o inventário fica, a não ser que se troque o
   equipamento inicial.
+- **Subir de nível**: o botão "⬆ Subir de nível" abre a mesma edição com um nível a mais.
+  A primeira etapa escolhe a classe (uma das atuais ou uma nova, com o aviso dos 13 no
+  atributo), a subclasse quando o nível chega, os PV (média ou dado rolado) e mostra o que
+  muda; depois vêm só Proficiências, Talentos e magias e Revisão. O inventário não muda.
 
 ## Ficha de personagem
 
@@ -87,6 +91,13 @@ Um assistente passo a passo seguindo o Livro do Jogador:
 - **Resumo rápido** no topo da ficha: armas e magias com acerto, dano e cura
   clicáveis, salvaguardas, perícias proficientes e CD de magia.
 - Atributos em cards e perícias num card próprio, em ordem alfabética, com as passivas.
+- **Imprimir ficha** (botão "🖨 Imprimir", também no link público): a ficha no formato de
+  papel, em A4 ou Carta, para imprimir ou salvar em PDF. Página 1 com atributos, salvaguardas
+  e perícias na lateral, CA, iniciativa, PV, dados de vida e testes contra a morte no topo,
+  ataques, características e proficiências; página 2 com conjuração, espaços, magias,
+  equipamento, sintonização e moedas; página 3 (opcional) com os traços por extenso, aparência,
+  história e anotações. PV atuais, espaços, usos e testes contra a morte podem sair em branco
+  para marcar a lápis. Layout próprio, sem arte nem marcas da WotC.
 
 ## Mercado de itens
 

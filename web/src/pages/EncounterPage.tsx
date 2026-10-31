@@ -432,7 +432,7 @@ function CombatantRow({
   return (
     <li
       id={`c-${c.id}`}
-      className={`combatant ${turn ? 'turn' : ''} ${selected ? 'selected' : ''} ${c.health === 'down' ? 'down' : ''} ${c.hidden ? 'hidden-c' : ''}`}
+      className={`combatant side-${c.kind} ${turn ? 'turn' : ''} ${selected ? 'selected' : ''} ${c.health === 'down' ? 'down' : ''} ${c.hidden ? 'hidden-c' : ''}`}
       onClick={onSelect}
     >
       <span className="init">{c.canEdit ? <InitiativeInput c={c} act={act} /> : <strong>{c.initiative ?? '—'}</strong>}</span>
@@ -440,6 +440,8 @@ function CombatantRow({
       <span className="grow who">
         <strong>{nameOf(c.name)}</strong>
         <span className="tags">
+          {c.kind === 'character' && <span className="tag ok">{t('aliado')}</span>}
+          {c.kind === 'monster' && <span className="tag warn">{t('monstro')}</span>}
           {c.kind === 'character' && c.ownerName && <span className="tag gold">{c.ownerName}</span>}
           {c.cr && <span className="tag">{t('ND {cr}', { cr: c.cr })}</span>}
           {c.kind === 'custom' && <span className="tag">{t('avulso')}</span>}
