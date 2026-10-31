@@ -90,7 +90,7 @@ interface RollMeta extends RollSourceInfo {
 }
 
 interface Dice {
-  d20(label: string, bonus: number, forced: RollMode, meta: RollMeta): void;
+  d20(label: string, bonus: number, forced: RollMode, meta: RollMeta, count?: number): void; // count: um d20 por raio
   formula(label: string, formula: string, meta: RollMeta): void; // dano, PV: "2d6 + 3"
   settings(): void; // abre a personalização dos dados 3D
   mode: RollMode;
@@ -121,31 +121,34 @@ export function DiceProvider({ children }: { children: ReactNode }) {
       detail: rollBreakdown(rec) + (rec.d20 ? outcomeText(rec.outcome) : ''),
       kind: rec.d20 && rec.outcome ? rec.outcome : 'normal',
     };
-    setRolls((prev) => [roll, ...prev].slice(0, 4));
+    setRolls((prev) => [roll, ...prev].slice(0, 6));
     setTimeout(() => setRolls((prev) => prev.filter((x) => x.id !== roll.id)), 6000);
   }, []);
   const dice = useMemo<Dice>(
     () => ({
-      d20(label, bonus, forced, meta) {
+      d20(label, bonus, forced, meta, count = 1) {
         const how = combine(mode, forced);
         setMode('normal');
         const d = () => 1 + Math.floor(Math.random() * 20);
-        const pair = how === 'normal' ? [d()] : [d(), d()];
-        const die = how === 'advantage' ? Math.max(...pair) : how === 'disadvantage' ? Math.min(...pair) : pair[0];
-        void roll3d(pair.map((value) => ({ sides: 20, value }))).then(() =>
-          show(
-            {
-              kind: meta.kind,
-              label,
-              source: meta.source ?? '',
-              total: die + bonus,
-              d20: { rolls: pair, bonus, mode: how },
-              detail: '',
-              outcome: die === 20 ? 'crit' : die === 1 ? 'fumble' : undefined,
-              gmOnly: !!meta.gmOnly,
-            },
-            meta.campaignIds,
-          ),
+        // Vários raios (Raio Ardente, Rajada Mística): um ataque para cada, rolados juntos.
+        const pairs = Array.from({ length: Math.max(1, count) }, () => (how === 'normal' ? [d()] : [d(), d()]));
+        void roll3d(pairs.flat().map((value) => ({ sides: 20, value }))).then(() =>
+          pairs.forEach((pair, i) => {
+            const die = how === 'advantage' ? Math.max(...pair) : how === 'disadvantage' ? Math.min(...pair) : pair[0];
+            show(
+              {
+                kind: meta.kind,
+                label: pairs.length > 1 ? `${label} (${t('raio {i} de {n}', { i: i + 1, n: pairs.length })})` : label,
+                source: meta.source ?? '',
+                total: die + bonus,
+                d20: { rolls: pair, bonus, mode: how },
+                detail: '',
+                outcome: die === 20 ? 'crit' : die === 1 ? 'fumble' : undefined,
+                gmOnly: !!meta.gmOnly,
+              },
+              meta.campaignIds,
+            );
+          }),
         );
       },
       formula(label, formula, meta) {
@@ -266,7 +269,8 @@ export function useRoller() {
   const dice = useContext(DiceContext);
   const source = useContext(RollSourceContext);
   return {
-    d20: (label: string, bonus: number, forced: RollMode, kind: RollKind) => dice.d20(label, bonus, forced, { ...source, kind }),
+    d20: (label: string, bonus: number, forced: RollMode, kind: RollKind, count = 1) =>
+      dice.d20(label, bonus, forced, { ...source, kind }, count),
     formula: (label: string, formula: string, kind: RollKind) => dice.formula(label, formula, { ...source, kind }),
   };
 }
@@ -280,6 +284,7 @@ export function RollButton({
   disadvantage,
   kind,
   breakdown,
+  count = 1,
 }: {
   label: string;
   bonus: number;
@@ -287,6 +292,7 @@ export function RollButton({
   disadvantage?: string;
   kind: RollKind;
   breakdown?: Omit<Breakdown, 'title'> & { title?: string };
+  count?: number; // raios: rola um ataque para cada
 }) {
   const roll = useContext(DiceContext).d20;
   const source = useContext(RollSourceContext);
@@ -303,11 +309,12 @@ export function RollButton({
       className={`roll ${className} ${disadvantage ? 'dis' : ''}`}
       title={info ? undefined : title}
       aria-label={info ? `${title} (${formatModifier(bonus)})` : undefined}
-      onClick={() => roll(label, bonus, disadvantage ? 'disadvantage' : 'normal', { ...source, kind })}
+      onClick={() => roll(label, bonus, disadvantage ? 'disadvantage' : 'normal', { ...source, kind }, count)}
       {...props}
     >
       <D20Icon />
       {formatModifier(bonus)}
+      {count > 1 && <span className="roll-count">×{count}</span>}
       {popover}
     </button>
   );

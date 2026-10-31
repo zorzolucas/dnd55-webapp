@@ -13,6 +13,7 @@ export * from './prerequisites';
 export * from './multiclass';
 export * from './market';
 export * from './equipment';
+export * from './spellScaling';
 export * from './proficiencies';
 export * from './featChoices';
 export * from './monsterCatalog';

@@ -937,6 +937,8 @@ button.roll.dice.temp { color: var(--gold); }
 .quick-attacks li { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name hit' 'dmg dmg'; grid-template-rows: auto auto; gap: 8px 10px; align-items: center; align-content: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card-2); }
 .quick-name { grid-area: name; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .quick-level { margin-left: 4px; font-size: 0.72rem; font-weight: 500; color: var(--muted); }
+.upcast-notes { display: block; margin-top: 2px; font-size: 0.75rem; font-weight: 500; color: var(--accent, var(--muted)); }
+.roll-count { margin-left: 3px; font-size: 0.75em; font-weight: 600; opacity: 0.8; }
 .quick-attacks li > button.roll, .quick-attacks li > .spell-save { grid-area: hit; justify-self: end; font-size: 1.1rem; }
 .quick-attacks li > .spell-save { font-size: 0.85rem; font-weight: 600; }
 .quick-damage { grid-area: dmg; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }

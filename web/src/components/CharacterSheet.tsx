@@ -10,7 +10,6 @@ import {
   EXHAUSTION_2014,
   SKILLS,
   SKILL_KEYS,
-  cantripTier,
   classLabel,
   contentVisible,
   editionMode,
@@ -31,6 +30,8 @@ import {
   spellCombat,
   spellDamage,
   spellHealing,
+  spellProjectiles,
+  upcastNotes,
   slotOptions,
   spendSlot,
   pactMagic,
@@ -503,18 +504,18 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                   );
                 })}
                 {spellAttacks.map(({ sp, combat }) => {
-                  const damage = spellDamage(sp, combat, d.level, castLevel(sp));
-                  const heal = spellHealing(sp, combat, castLevel(sp), castingMod);
-                  const name = term(sp.name, 'spell') || t('Magia');
+                  const { damage, heal, name, rollName, rays, extra } = spellAt(sp, combat, castLevel(sp));
                   return (
                     <li key={sp.id} className="spell">
                       <span className="quick-name">
                         {name} <span className="quick-level">{sp.level === 0 ? t('Truque') : t('{n}º', { n: sp.level })}</span>
+                        {extra}
                       </span>
                       {combat.attack && castable ? (
                         <RollButton
                           kind="attack"
-                          label={t('Ataque: {name}', { name })}
+                          label={t('Ataque: {name}', { name: rollName })}
+                          count={rays}
                           bonus={d.spellAttack!}
                           className="strong"
                           disadvantage={d.armor.noSpellcasting ? armorReason : undefined}
@@ -528,7 +529,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                         <span className="spell-save" />
                       )}
                       <span className="quick-damage">
-                        <SpellEffect name={name} combat={combat} damage={damage} heal={heal} />
+                        <SpellEffect name={rollName} combat={combat} damage={damage} heal={heal} />
                       </span>
                       {sp.level > 0 && castButton(sp, combat)}
                     </li>
@@ -1107,17 +1108,13 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                   )}
                   {bookShown.map(({ sp, combat }) => {
                     const slot = castLevel(sp);
-                    const damage = spellDamage(sp, combat, d.level, slot);
-                    const heal = spellHealing(sp, combat, slot, castingMod);
-                    const name = term(sp.name, 'spell') || t('Magia');
+                    const { damage, heal, name, rollName, rays, extra } = spellAt(sp, combat, slot);
                     const options = slotOptions(sheet.spellcasting.slots, sp.level);
                     return (
                       <tr key={sp.id} className={lastCast[sp.id] ? 'cast' : ''}>
                         <td className="cell-name">
                           <strong>{name}</strong> <span className="quick-level">{sp.level === 0 ? t('Truque') : t('{n}º', { n: sp.level })}</span>
-                          {combat.beams && d.level >= 5 && (
-                            <span className="muted small"> {t('{n} raios', { n: cantripTier(d.level) })}</span>
-                          )}
+                          {extra}
                           {lastCast[sp.id] && (
                             <span className="tag ok">{t('conjurada no {n}º', { n: lastCast[sp.id] })}</span>
                           )}
@@ -1148,7 +1145,8 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                           {combat.attack && castable && (
                             <RollButton
                               kind="attack"
-                              label={t('Ataque: {name}', { name })}
+                              label={t('Ataque: {name}', { name: rollName })}
+                              count={rays}
                               bonus={d.spellAttack!}
                               className="strong"
                               disadvantage={d.armor.noSpellcasting ? armorReason : undefined}
@@ -1163,7 +1161,7 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
                           {(!combat.attack || !castable) && !combat.save && <span className="muted">—</span>}
                         </td>
                         <td data-label={t('Dano ou cura')} className="cell-effect">
-                          <SpellEffect name={name} combat={combat} damage={damage} heal={heal} />
+                          <SpellEffect name={rollName} combat={combat} damage={damage} heal={heal} />
                         </td>
                       </tr>
                     );
@@ -1544,15 +1542,46 @@ export function CharacterSheet({ sheet, readOnly = false, onChange }: Props) {
     );
   }
 
+  // O que a magia faz no círculo `slot`: dano e cura já com o aumento, quantos raios ou
+  // dardos e as notas do que muda (alvos, duração...). rollName leva o círculo quando é maior.
+  function spellAt(sp: SheetSpell, combat: SpellCombat, slot: number) {
+    const name = term(sp.name, 'spell') || t('Magia');
+    const proj = spellProjectiles(sp, combat, d.level, slot);
+    const notes = upcastNotes(sp, slot, sheet.edition === '2014' ? '2014' : '2024');
+    const extra = (
+      <>
+        {proj && proj.count > 1 && (
+          <span className="muted small">
+            {' '}
+            {proj.kind === 'dart'
+              ? t('{n} dardos de {f}', { n: proj.count, f: combat.damage ?? '' })
+              : t('{n} raios', { n: proj.count })}
+          </span>
+        )}
+        {notes.length > 0 && (
+          <span className="upcast-notes" title={t('Em círculos superiores')}>
+            {notes.map((n) => t(n.text, n.params)).join(' · ')}
+          </span>
+        )}
+      </>
+    );
+    return {
+      name,
+      rollName: sp.level > 0 && slot > sp.level ? `${name} (${t('{n}º', { n: slot })})` : name,
+      damage: spellDamage(sp, combat, d.level, slot),
+      heal: spellHealing(sp, combat, slot, castingMod),
+      rays: proj && proj.kind !== 'dart' ? proj.count : 1,
+      extra,
+    };
+  }
+
   function cast(sp: SheetSpell, combat: SpellCombat, level: number) {
     set({ spellcasting: { ...sheet.spellcasting, slots: spendSlot(sheet.spellcasting.slots, level) } });
     setCastAt({ ...castAt, [sp.id]: level });
     setLastCast({ ...lastCast, [sp.id]: level });
-    const name = term(sp.name, 'spell') || t('Magia');
-    const damage = spellDamage(sp, combat, d.level, level);
-    const heal = spellHealing(sp, combat, level, castingMod);
+    const { rollName: name, damage, heal, rays } = spellAt(sp, combat, level);
     const dice = (v: string) => !!v && !/^\d+$/.test(v);
-    if (combat.attack && castable) roller.d20(t('Ataque: {name}', { name }), d.spellAttack!, 'normal', 'attack');
+    if (combat.attack && castable) roller.d20(t('Ataque: {name}', { name }), d.spellAttack!, 'normal', 'attack', rays);
     else if (dice(damage)) roller.formula(t('Dano: {name}', { name }), damage, 'damage');
     else if (dice(heal))
       roller.formula(combat.tempHp ? t('PV temporários: {name}', { name }) : t('Cura: {name}', { name }), heal, 'hp');
@@ -1736,7 +1765,7 @@ function SpellEffect({ name, combat, damage, heal }: { name: string; combat: Spe
               {damage}
             </span>
           ) : (
-            <DamageButtons name={name} damage={damage} crit={combat.attack ? critFormula(damage) : ''} />
+            <DamageButtons name={name} damage={damage} crit={combat.attack || combat.onHit ? critFormula(damage) : ''} />
           )}
           {combat.damageType && <span className="tag">{term(combat.damageType)}</span>}
         </span>

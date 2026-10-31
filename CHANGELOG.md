@@ -10,6 +10,23 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ## [Não lançado]
 
+### Adicionado
+
+- Magias: **efeitos de círculo superior**. Ao conjurar num espaço maior (e no círculo do
+  pacto do Bruxo), a ficha mostra o que muda: alvos a mais (Imobilizar Pessoa, Bênção),
+  área, duração e concentração (Bruxaria, Marca do Caçador, Rogar Maldição), bônus (Arma
+  Mágica), criaturas invocadas e anular magias até o círculo usado. **Raio Ardente** e
+  **Rajada Mística** rolam um ataque por raio; **Mísseis Mágicos** somam um dardo por círculo.
+  O crítico vale também para o dano extra no acerto (Destruição Divina, Bruxaria, Marca do
+  Caçador), já com os dados do círculo maior.
+
+### Corrigido
+
+- Magias: aumento **a cada dois círculos** (Arma Espiritual e Lâmina Flamejante de 2014),
+  limite de **6d10** da Hail of Thorns 2014, dano por faixa de círculo da Arma Elemental
+  e da Shadow Blade, +5 PV temporários por círculo da Vida Falsa e truques que trocam o
+  dado (Bordão Místico 2024). A Ice Knife não soma mais o dado da explosão ao perfurante.
+
 ### Alterado
 
 - Idioma: em português, **tudo que tem nome sai traduzido**, mesmo sem tradução oficial:
