@@ -17,6 +17,7 @@ import { Avatar } from '../components/ui';
 import { api } from '../lib/api';
 import { useEdition } from '../lib/edition';
 import { getLocale, t, term, terms, tk } from '../lib/i18n';
+import { downloadTokensZip } from '../lib/tokens';
 
 // Com `selected`, os cartões viram caixas de seleção (lista para imprimir).
 export function MonsterList({
@@ -238,6 +239,21 @@ export function MonstersPage() {
 
   const gmCampaigns = campaigns.filter((c) => c.role === 'gm');
 
+  // Tokens: os da lista da sessão quando ela está aberta e tem monstros; senão os mostrados.
+  const [tokens, setTokens] = useState<{ done: number; total: number } | { saved: number; failed: string[] } | null>(null);
+  const tokenSource = selecting && picked.length ? (monsters ?? []).filter((m) => picked.includes(m.id)) : shown;
+  const withToken = tokenSource.filter((m) => m.image);
+  async function downloadTokens() {
+    if (withToken.length > 150 && !confirm(t('Baixar {n} tokens? Pode levar alguns minutos.', { n: withToken.length }))) return;
+    const result = await downloadTokensZip(
+      withToken.map((m) => ({ name: term(m.name, 'monster'), image: m.image })),
+      t('tokens-bestiario'),
+      (done, total) => setTokens({ done, total }),
+    );
+    setTokens(result);
+  }
+  const busy = tokens !== null && 'done' in tokens;
+
   return (
     <>
       <div className="page-head">
@@ -250,6 +266,17 @@ export function MonstersPage() {
           <button className={selecting ? 'primary' : ''} onClick={() => setSelecting(!selecting)}>
             {t('Fichas para impressão')}
             {picked.length ? ` (${picked.length})` : ''}
+          </button>
+          <button
+            onClick={downloadTokens}
+            disabled={busy || !withToken.length}
+            title={
+              selecting && picked.length
+                ? t('Baixa num .zip os tokens dos monstros da lista da sessão')
+                : t('Baixa num .zip os tokens dos monstros mostrados (respeita a busca e os filtros)')
+            }
+          >
+            {busy ? t('Baixando {progress}…', { progress: `${tokens.done}/${tokens.total}` }) : t('Baixar tokens ({n})', { n: withToken.length })}
           </button>
           <Link className="button" to="/encontros/gerar">
             {t('Gerar encontro')}
@@ -265,6 +292,16 @@ export function MonstersPage() {
           </button>
         </div>
       </div>
+      {tokens && 'saved' in tokens && (
+        <p className={`warn-line ${tokens.failed.length ? '' : 'soft'}`}>
+          {t('{n} tokens baixados.', { n: tokens.saved })}
+          {tokens.failed.length > 0 &&
+            ` ${t('Sem imagem disponível: {names}.', { names: tokens.failed.join(', ') })}`}{' '}
+          <button className="link" onClick={() => setTokens(null)}>
+            {t('Fechar')}
+          </button>
+        </p>
+      )}
       {selecting && (
         <section className="card print-pick">
           <div className="row wrap">

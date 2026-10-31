@@ -10,6 +10,14 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ## [Não lançado]
 
+### Adicionado
+
+- Bestiário: **baixar os tokens dos monstros**. O botão **Baixar tokens** junta num .zip os
+  tokens dos monstros mostrados (respeitando a busca e os filtros) ou, com a lista da
+  sessão aberta, os dos monstros marcados. No combate, o mestre baixa os tokens dos
+  monstros daquele combate, e cada statblock tem um link para baixar o token sozinho.
+  Monstros sem imagem disponível ficam de fora e o app avisa quais foram.
+
 ### Alterado
 
 - Idioma: em português, **tudo que tem nome sai traduzido**, mesmo sem tradução oficial:
