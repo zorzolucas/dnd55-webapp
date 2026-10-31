@@ -1070,6 +1070,7 @@ export const EN: Record<string, string> = {
   'Todos os tipos': 'All types',
   Utilidade: 'Utility',
   'Limpar filtros': 'Clear filters',
+  'Filtrar por perícias': 'Filter by skills',
   '{n} de {total} com o filtro': '{n} of {total} match the filter',
   'Nenhuma magia com esse nome nos filtros escolhidos.': 'No spell with that name matches the filters.',
   'Nenhuma magia preparada nesses filtros.': 'No prepared spell matches these filters.',

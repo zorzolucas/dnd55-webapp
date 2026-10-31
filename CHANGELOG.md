@@ -10,6 +10,12 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ## [Não lançado]
 
+### Adicionado
+
+- Criação de ficha: **filtro de antecedentes por perícias**. Marque uma ou mais perícias e
+  a lista mostra só os antecedentes que dão todas elas, fixas ou numa escolha restrita
+  (ex.: "2 entre Enganação, Intuição, Persuasão e Furtividade"). Vale na 5e e na 5.5.
+
 ### Alterado
 
 - Idioma: em português, **tudo que tem nome sai traduzido**, mesmo sem tradução oficial:

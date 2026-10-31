@@ -74,3 +74,14 @@ export const SPECIES_SKILL_CHOICES: Record<string, SkillChoice> = {
   Elfo: { count: 1, from: ['insight', 'perception', 'survival'] },
   Humano: { count: 1, from: [...SKILL_KEYS] },
 };
+
+// Filtro de antecedentes por perícias: o antecedente serve se der todas as perícias
+// pedidas, fixas ou numa escolha restrita (ex.: "1 entre Arcanismo e História").
+// Escolhas livres ("qualquer perícia") não contam, senão o filtro casaria com tudo.
+export function grantsAllSkills(bg: { skills: readonly Skill[]; skillChoice?: SkillChoice }, wanted: readonly Skill[]) {
+  const missing = wanted.filter((s) => !bg.skills.includes(s));
+  if (!missing.length) return true;
+  const c = bg.skillChoice;
+  if (!c || c.from.length >= SKILL_KEYS.length) return false;
+  return missing.length <= c.count && missing.every((s) => c.from.includes(s));
+}

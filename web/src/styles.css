@@ -1271,3 +1271,8 @@ button.roll, .bonus-tip { -webkit-touch-callout: none; -webkit-user-select: none
   .cs-page.cs-fixed { height: 280mm; padding-bottom: 3mm; }
   .paper-letter .cs-page.cs-fixed { height: 262.4mm; }
 }
+
+/* Filtro de antecedentes por perícias */
+.skill-filter .field-label { display: flex; align-items: center; gap: 10px; }
+.skill-filter .pills { gap: 6px; }
+.skill-filter .pill { padding: 3px 10px; font-size: 0.8rem; }
