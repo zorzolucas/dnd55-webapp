@@ -110,4 +110,11 @@ describe('edição guiada da ficha', () => {
     expect(out.acMode).toBe('manual');
     expect(out.armorClass).toBe(17);
   });
+
+  it('subir de nível com o dado rolado: a diferença da média entra no máximo e no atual', () => {
+    // Mago d6: média 4; rolou 2.
+    const out = mergeEditedSheet(played(), rebuilt(), { keepInventory: true, extraHp: -2 });
+    expect(out.hp.max).toBe(rebuilt().hp.max - 2);
+    expect(out.hp.current).toBe(out.hp.max - 3);
+  });
 });

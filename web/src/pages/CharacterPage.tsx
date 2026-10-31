@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { CampaignDto, CharacterDto, CharacterSheet as Sheet } from '@dnd55/shared';
+import { totalLevel } from '@dnd55/shared';
 import { CharacterSheet } from '../components/CharacterSheet';
 import { RollSource } from '../components/ui';
 import { ApiError, api } from '../lib/api';
@@ -102,6 +103,15 @@ export function CharacterPage() {
           {readOnly && ` · ${t('somente leitura')}`}
         </span>
         {!readOnly && <span className={`save-state ${state}`}>{t(SAVE_LABEL[state])}</span>}
+        {!readOnly && totalLevel(sheet) < 20 && (
+          <Link
+            className="button primary"
+            to={`/personagens/${id}/subir-nivel`}
+            title={t('Escolhe a classe do novo nível, os PV, as características, os talentos e as magias novas')}
+          >
+            {t('⬆ Subir de nível')}
+          </Link>
+        )}
         {!readOnly && (
           <Link
             className="button"

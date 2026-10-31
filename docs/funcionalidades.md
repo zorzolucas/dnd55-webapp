@@ -48,10 +48,14 @@ Um assistente passo a passo seguindo o Livro do Jogador:
 - Tudo vem com o texto das regras para a ficha. O conteúdo vem do 5etools quando os dados
   estão instalados; sem eles, o assistente usa as listas do SRD.
 - **Edição guiada**: o botão "✎ Editar escolhas" na ficha pronta reabre o assistente com as
-  escolhas dela (também serve para subir de nível). Ao salvar, os valores derivados são
+  escolhas dela. Ao salvar, os valores derivados são
   recalculados e o estado de jogo (PV perdidos, condições, espaços gastos, XP, história) e o
   que foi acrescentado depois continuam; o inventário fica, a não ser que se troque o
   equipamento inicial.
+- **Subir de nível**: o botão "⬆ Subir de nível" abre a mesma edição com um nível a mais.
+  A primeira etapa escolhe a classe (uma das atuais ou uma nova, com o aviso dos 13 no
+  atributo), a subclasse quando o nível chega, os PV (média ou dado rolado) e mostra o que
+  muda; depois vêm só Proficiências, Talentos e magias e Revisão. O inventário não muda.
 
 ## Ficha de personagem
 
