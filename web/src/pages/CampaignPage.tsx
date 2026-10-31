@@ -129,7 +129,7 @@ export function CampaignPage() {
           <CharacterList items={campaign.characters} />
           <p className="muted small">
             {t(
-              'Para incluir uma ficha ({edition}, como a campanha), abra-a e marque esta campanha em “Compartilhar”. O mestre pode editar as fichas da campanha; os demais jogadores só visualizam.',
+              'Para incluir uma ficha ({edition}, como a campanha), abra-a e marque esta campanha em “Compartilhar”. Só você e o mestre veem a sua ficha; o mestre vê e edita todas as fichas da campanha.',
               {
                 edition: campaign.edition === '2014' ? '5e 2014' : '5.5',
               },

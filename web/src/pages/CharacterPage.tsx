@@ -192,7 +192,7 @@ function SharePanel({ dto, onChange }: { dto: CharacterDto; onChange(d: Characte
       ) : (
         <p className="muted small">{t('Você não está em nenhuma campanha desta edição.')}</p>
       )}
-      <p className="muted small">{t('O mestre da campanha pode editar; os outros jogadores só visualizam.')}</p>
+      <p className="muted small">{t('O mestre da campanha vê e edita; os outros jogadores não veem a ficha.')}</p>
       <h3>{t('Link público (só leitura)')}</h3>
       {link ? (
         <div className="row">

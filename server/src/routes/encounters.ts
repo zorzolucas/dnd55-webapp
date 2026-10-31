@@ -99,7 +99,8 @@ function toDto(
   const visible = state.combatants.filter((c) => gm || !c.hidden);
   const combatants = visible.map((c): CombatantView => {
     const ch = c.kind === 'character' && c.refId ? chars.get(c.refId) : undefined;
-    const numbers = gm || c.kind === 'character';
+    // Números (CA, PV) e o link da ficha: só o mestre e o dono do personagem.
+    const numbers = gm || (!!ch && ch.ownerId === userId);
     return {
       id: c.id,
       kind: c.kind,
@@ -111,7 +112,7 @@ function toDto(
       health: healthOf(c.hp),
       conditions: c.conditions,
       canEdit: gm || ch?.ownerId === userId,
-      ...(ch && { ownerName: ch.ownerName, level: totalLevel(ch.sheet) }),
+      ...(ch && { ownerName: ch.ownerName, ...(numbers && { level: totalLevel(ch.sheet) }) }),
       ...(c.image && { image: c.image }),
       ...(numbers && { ac: c.ac, hp: c.hp }),
       ...(gm && { notes: c.notes, ...(c.kind === 'monster' && { cr: c.cr, xp: crXp(c.cr) }) }),

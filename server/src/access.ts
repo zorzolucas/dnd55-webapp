@@ -2,21 +2,12 @@ import type { Access, Edition } from '@dnd55/shared';
 import type { Db } from './db';
 
 // Dono edita tudo; mestre de uma campanha onde a ficha está também edita
-// (ajustar PV, condições...); demais membros da campanha só visualizam.
+// (ajustar PV, condições...). Os demais jogadores da campanha não veem a ficha.
 export async function characterAccess(db: Db, characterId: string, userId: string): Promise<Access | null> {
   const row = await db.get<{ owner_id: string }>('SELECT owner_id FROM characters WHERE id = ?', characterId);
   if (!row) return null;
   if (row.owner_id === userId) return 'owner';
-  const roles = await db.all<{ role: string }>(
-    `SELECT m.role FROM campaign_characters cc
-     JOIN campaign_members m ON m.campaign_id = cc.campaign_id
-     WHERE cc.character_id = ? AND m.user_id = ?`,
-    characterId,
-    userId,
-  );
-  if (roles.some((r) => r.role === 'gm')) return 'edit';
-  if (roles.length) return 'view';
-  return null;
+  return (await isCharacterGm(db, characterId, userId)) ? 'edit' : null;
 }
 
 // Mestre de alguma campanha onde a ficha está (mesmo sendo o dono dela).

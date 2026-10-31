@@ -12,7 +12,7 @@ Situação em 27/10/2026: tudo abaixo está no `main`.
   Novidades). Cada aba volta para a última ficha, campanha ou combate aberto na edição em
   uso; tocar de novo na aba da seção atual leva à lista.
 - **Campanhas** com código de convite: quem cria é o mestre, os jogadores entram pelo código.
-- O mestre edita as fichas da campanha (PV, condições etc.); os outros jogadores só veem.
+- O mestre edita as fichas da campanha (PV, condições etc.); os outros jogadores não veem as fichas uns dos outros.
 - **Link público** de uma ficha, só leitura e sem login, que o dono pode revogar.
 - Salvamento automático. Se duas pessoas editam a mesma ficha, o app avisa e pergunta o que
   manter; sem alterações locais, a ficha aberta se atualiza sozinha.

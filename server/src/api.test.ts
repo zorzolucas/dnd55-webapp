@@ -52,8 +52,18 @@ describe('fichas e compartilhamento', () => {
     expect(asGm.body.access).toBe('edit');
     expect(asGm.body.gm).toBe(true);
     expect((await call('GET', `/characters/${id}`, player)).body.gm).toBe(false);
-    expect((await call('GET', `/characters/${id}`, other)).body.access).toBe('view');
-    expect((await call('PUT', `/characters/${id}`, other, asGm.body)).status).toBe(403);
+    // Outro jogador da campanha não vê nem edita a ficha, nem a encontra nas listas.
+    expect((await call('GET', `/characters/${id}`, other)).status).toBe(404);
+    expect((await call('PUT', `/characters/${id}`, other, asGm.body)).status).toBe(404);
+    expect((await call('GET', '/characters', other)).body).toHaveLength(0);
+    const otherSheet = (await call('POST', '/characters', other, { data: newCharacterSheet('Mira', 'wizard') })).body;
+    await call('PUT', `/characters/${otherSheet.id}/campaigns`, other, { campaignIds: [camp.id] });
+    const names = async (token: string) =>
+      (await call('GET', `/campaigns/${camp.id}`, token)).body.characters.map((c: { name: string }) => c.name).sort();
+    expect(await names(other)).toEqual(['Mira']);
+    expect(await names(player)).toEqual(['Thorin']);
+    expect(await names(gm)).toEqual(['Mira', 'Thorin']);
+    await call('DELETE', `/characters/${otherSheet.id}`, other);
 
     const data = { ...asGm.body.data, hp: { ...asGm.body.data.hp, current: 3 } };
     const saved = await call('PUT', `/characters/${id}`, gm, { version: asGm.body.version, data });
@@ -216,6 +226,12 @@ describe('combates', () => {
     expect(pOgre.hp).toBeUndefined();
     expect(pOgre.health).toBe('unhurt');
     expect(asPlayer.combatants.find((c: { id: string }) => c.id === lia.id).canEdit).toBe(true);
+    expect(asPlayer.combatants.find((c: { id: string }) => c.id === lia.id).hp).toEqual({ current: 12, max: 12, temp: 0 });
+    // Outro jogador vê a Lia como vê os monstros: sem números nem link para a ficha.
+    const asOther = (await call('GET', `/encounters/${id}`, other)).body.combatants.find((c: { id: string }) => c.id === lia.id);
+    expect(asOther).toMatchObject({ name: 'Lia', refId: null, canEdit: false, health: 'unhurt' });
+    expect(asOther.hp).toBeUndefined();
+    expect(asOther.ac).toBeUndefined();
     expect(asPlayer.log.some((l: { text: string }) => l.text.includes('Batedor'))).toBe(false);
 
     // Polling: sem mudanças responde 204.
