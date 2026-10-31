@@ -10,6 +10,15 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ## [Não lançado]
 
+### Adicionado
+
+- Ficha: **subir de nível**. O botão **⬆ Subir de nível** abre um passo a passo com a classe
+  que ganha o nível (ou uma classe nova, como multiclasse), a subclasse quando chega a hora,
+  os PV (média fixa ou rolar o dado de vida, ou digitar o que saiu na mesa) e o que muda no
+  nível: características novas, bônus de proficiência, espaços de magia e as escolhas novas
+  (Aumento de Atributo ou talento, invocações, magias), que seguem nas etapas Proficiências e
+  Talentos e magias. Inventário, dano sofrido, condições e espaços gastos continuam.
+
 ### Alterado
 
 - Idioma: em português, **tudo que tem nome sai traduzido**, mesmo sem tradução oficial:
