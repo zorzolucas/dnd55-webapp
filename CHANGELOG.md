@@ -10,12 +10,6 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ## [Não lançado]
 
-### Adicionado
-
-- Criação de ficha: **filtro de antecedentes por perícias**. Marque uma ou mais perícias e
-  a lista mostra só os antecedentes que dão todas elas, fixas ou numa escolha restrita
-  (ex.: "2 entre Enganação, Intuição, Persuasão e Furtividade"). Vale na 5e e na 5.5.
-
 ### Alterado
 
 - Idioma: em português, **tudo que tem nome sai traduzido**, mesmo sem tradução oficial:
@@ -31,6 +25,10 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ### Adicionado
 
+- Criação de ficha: **filtro de antecedentes por perícias**. Marque uma ou mais perícias e
+  a lista mostra só os antecedentes que dão todas elas, fixas ou numa escolha restrita
+  (ex.: "2 entre Enganação, Intuição, Persuasão e Furtividade"). Vale na 5e e na 5.5.
+  ([#65](https://github.com/zorzolucas/dnd55-webapp/pull/65))
 - Magias: **filtros por escola, círculo e tipo** (ataque, salvaguarda, dano, cura ou
   utilidade) na seção Magias da aba Ataques e magias, nas tabelas de truques e magias da
   Conjuração e na escolha de magias da criação de ficha. Com um filtro ligado, o campo de
