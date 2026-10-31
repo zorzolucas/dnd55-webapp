@@ -12,6 +12,8 @@ export interface EditOptions {
   // Mantém inventário, moedas e ataques; senão o equipamento inicial é trocado e as
   // compras ficam.
   keepInventory: boolean;
+  // PV a mais (ou a menos) que a média fixa, quando o jogador rolou o dado ao subir de nível.
+  extraHp?: number;
 }
 
 export function mergeEditedSheet(old: CharacterSheet, next: CharacterSheet, opts: EditOptions): CharacterSheet {
@@ -21,7 +23,7 @@ export function mergeEditedSheet(old: CharacterSheet, next: CharacterSheet, opts
   const out: CharacterSheet = structuredClone(next);
 
   // PV: mantém a diferença do PV rolado/ajustado e o dano sofrido.
-  const extra = old.hp.max - suggestedMaxHp(old);
+  const extra = old.hp.max - suggestedMaxHp(old) + (opts.extraHp ?? 0);
   const max = Math.max(1, next.hp.max + extra);
   out.hp = { max, current: Math.min(max, old.hp.current + (max - old.hp.max)), temp: old.hp.temp };
   out.hitDiceUsed = Math.min(totalLevel(out), old.hitDiceUsed);

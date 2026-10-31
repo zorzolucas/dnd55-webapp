@@ -9,8 +9,9 @@ import { t } from '../lib/i18n';
 import { CreateCharacterPage } from './CreateCharacterPage';
 
 // Edição guiada de uma ficha pronta: o assistente de criação reabre com as escolhas
-// dela, e ao salvar a ficha refeita é mesclada com o que aconteceu em jogo.
-export function EditCharacterPage() {
+// dela, e ao salvar a ficha refeita é mesclada com o que aconteceu em jogo. Subir de
+// nível (levelUp) é a mesma edição, com um nível a mais e só as etapas que mudam.
+export function EditCharacterPage({ levelUp = false }: { levelUp?: boolean } = {}) {
   const { id } = useParams();
   const navigate = useNavigate();
   const [dto, setDto] = useState<CharacterDto | null>(null);
@@ -26,12 +27,12 @@ export function EditCharacterPage() {
   const initial = useMemo(() => (dto && catalogDone ? wizardStateFor(dto.data, catalog) : null), [dto, catalogDone, catalog]);
 
   const save = useCallback(
-    async (built: CharacterSheet, keepInventory: boolean) => {
+    async (built: CharacterSheet, keepInventory: boolean, extraHp = 0) => {
       if (!dto) return;
       const put = (current: CharacterDto) =>
         api<CharacterDto>('PUT', `/characters/${id}`, {
           version: current.version,
-          data: mergeEditedSheet(current.data, built, { keepInventory }),
+          data: mergeEditedSheet(current.data, built, { keepInventory, extraHp }),
         });
       try {
         await put(dto);
@@ -54,6 +55,7 @@ export function EditCharacterPage() {
         sheet: dto.data,
         initial: initial.state,
         legacy: initial.legacy,
+        levelUp,
         save,
         cancel: () => navigate(`/personagens/${id}`),
       }}

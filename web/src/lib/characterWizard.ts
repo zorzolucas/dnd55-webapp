@@ -196,3 +196,24 @@ export function wizardStateFor(sheet: CharacterSheet, catalog: CharacterCatalog 
   }
   return { state: d, legacy: true };
 }
+
+// Subir de nível: a classe que ganha o nível (índice em [classe inicial, ...multi]) ou
+// uma classe nova da multiclasse (chave do catálogo).
+export type LevelTarget = { index: number } | { add: string };
+
+// Classes e níveis com um nível a mais no alvo, a partir do estado da ficha (base). A
+// subclasse já escolhida no assistente (cur) continua.
+export function levelUpState(
+  base: WizardState,
+  target: LevelTarget,
+  cur: Pick<WizardState, 'concept' | 'multi'> = base,
+): Pick<WizardState, 'concept' | 'multi'> {
+  const idx = 'index' in target ? target.index : -1;
+  return {
+    concept: { ...cur.concept, level: base.concept.level + (idx === 0 ? 1 : 0) },
+    multi: [
+      ...base.multi.map((m, i) => ({ ...m, sub: cur.multi[i]?.sub ?? m.sub, level: m.level + (idx === i + 1 ? 1 : 0) })),
+      ...('add' in target ? [{ cls: target.add, sub: '', level: 1 }] : []),
+    ],
+  };
+}

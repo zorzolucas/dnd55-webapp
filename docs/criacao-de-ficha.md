@@ -62,6 +62,11 @@ acrescentou, o dano sofrido, a diferença do PV rolado, condições, espaços ga
 história. Fichas sem `creation` (anteriores) são remontadas pelo que a ficha mostra:
 identidade, classes, espécie, antecedente, atributos e maestrias.
 
+"⬆ Subir de nível" (`/personagens/:id/subir-nivel`) é a mesma edição com um nível a mais
+(`levelUpState` em `characterWizard.ts`): a etapa "Novo nível" escolhe a classe, a
+subclasse e os PV, e mostra as características, escolhas e espaços novos. O PV rolado
+entra como `extraHp` (dado − média fixa) em `mergeEditedSheet`, e o inventário é mantido.
+
 ### Proficiências (perícias, ferramentas, idiomas e especialização)
 
 Tudo vem das escolhas anteriores, cada fonte na sua área e com o seu limite:
