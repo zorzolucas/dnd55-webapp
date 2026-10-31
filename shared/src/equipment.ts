@@ -642,6 +642,12 @@ export interface SpellCombat {
   healMod?: boolean;
   tempHp?: boolean; // a "cura" são PV temporários (Armadura de Agathys, Vida Falsa)
   beams?: boolean; // Rajada Mística: os truques criam mais raios em vez de mais dados
+  upcastEvery?: number; // 2: o aumento vem a cada dois círculos (Arma Espiritual 2014)
+  upcastMax?: number; // círculo a partir do qual não aumenta mais (Chuva de Espinhos 2014: 6d10)
+  upcastSteps?: [number, string][]; // dano que passa a valer a partir do círculo (Arma Elemental)
+  cantripDice?: string[]; // dano do truque nos níveis 1, 5, 11 e 17 (Bordão Místico: d8, d10, d12, 2d6)
+  projectiles?: { base: number; kind: 'ray' | 'dart' }; // Raio Ardente, Mísseis Mágicos: +1 por círculo
+  onHit?: boolean; // dano extra num acerto (Destruição Divina, Marca do Caçador): o crítico dobra os dados
 }
 
 const ABILITY_WORDS: Record<string, Ability> = {
@@ -706,15 +712,85 @@ export function spellCombat(spell: Spell): SpellCombat {
   if (damage) out.damage = damage;
   const damageType = spell.damageType ?? (dmg ? damageTypeName(dmg[2]) : undefined);
   if (damageType) out.damageType = damageType;
+  const steps = spell.level > 0 ? upcastStepsFromText(text) : [];
   const upcast =
     spell.upcast ??
-    /increases? by (?:an additional )?(\d+d\d+|\d+) for each (?:spell )?slot level above/i.exec(text)?.[1] ??
+    /increases? by (?:an additional )?(\d+d\d+|\d+) for (?:each|every) (?:spell )?slot level above/i.exec(text)?.[1] ??
+    /\b(\d+) additional temporary hit points for each (?:spell )?slot level above/i.exec(text)?.[1] ??
+    /increases? by (\d+d\d+) for every two (?:spell )?slot levels above/i.exec(text)?.[1] ??
     /aumenta(?:m)? em (\d+d\d+|\d+) para cada (?:c[ií]rculo|n[ií]vel)/i.exec(text)?.[1];
-  if (upcast && spell.level > 0) out.upcast = upcast;
+  if (steps.length) out.upcastSteps = steps;
+  // Dado diferente do dano base: o aumento é de outra parte (Faca de Gelo: a explosão de frio).
+  else if (upcast && spell.level > 0 && !differentDie(damage, upcast)) {
+    out.upcast = upcast;
+    if (/for every two (?:spell )?slot levels above|a cada dois (?:c[ií]rculos|n[ií]veis)/i.test(text)) out.upcastEvery = 2;
+    // "(to a maximum of 6d10)": o círculo em que o dano chega ao máximo.
+    const max = /to a maximum of (\d+)d(\d+)/i.exec(text);
+    const base = /^(\d+)d(\d+)/.exec(damage ?? '');
+    const inc = /^(\d+)d(\d+)$/.exec(upcast);
+    if (max && base && inc && max[2] === base[2] && base[2] === inc[2])
+      out.upcastMax = spell.level + Math.floor((Number(max[1]) - Number(base[1])) / Number(inc[1]));
+  }
   const heal = healingFromText(text);
   if (heal) Object.assign(out, heal);
   if (spell.level === 0 && /\bbeams?\b|raios? adiciona/i.test(text)) out.beams = true;
+  if (spell.level === 0 && damage) {
+    const table = cantripTableFromText(text, damage);
+    if (table) out.cantripDice = table;
+  }
+  const missiles =
+    /creates? one more dart|cria um dardo a mais|um dardo adicional/i.test(text)
+      ? 'dart'
+      : /one additional ray|um raio adicional/i.test(text)
+        ? 'ray'
+        : undefined;
+  if (missiles && spell.level > 0) {
+    const word = new RegExp(`\\b(two|three|four|dois|tr[êe]s|quatro)\\b[^.]{0,30}?\\b(?:${missiles === 'dart' ? 'darts|dardos' : 'rays|raios'})`, 'i').exec(text)?.[1];
+    out.projectiles = { base: COUNT_WORDS[word?.toLowerCase() ?? ''] ?? 3, kind: missiles };
+  }
+  if (damage && new RegExp(`\\b(?:an? )?extra ${damage.replace(/\+/g, '\\+')}\\b|\\b${damage.replace(/\+/g, '\\+')} (?:de dano )?(?:extra|adicional)`, 'i').test(text))
+    out.onHit = true;
   return out;
+}
+
+const differentDie = (base: string | undefined, extra: string) => {
+  const a = /d(\d+)/.exec(base ?? '')?.[1];
+  const b = /d(\d+)/.exec(extra)?.[1];
+  return !!a && !!b && a !== b;
+};
+
+const COUNT_WORDS: Record<string, number> = { two: 2, three: 3, four: 4, dois: 2, 'três': 3, tres: 3, quatro: 4 };
+
+// Parágrafo "At Higher Levels" / "Using a Higher-Level Spell Slot" do texto da magia.
+export function higherLevelText(text: string): string {
+  const m = /(?:^|\n)\s*(?:At Higher Levels|Using a Higher-Level Spell Slot|Em (?:C[ií]rculos|N[ií]veis) Superiores|Usando um Espa[çc]o de Magia de C[ií]rculo Superior)\.?\s*([^\n]+)/i.exec(text);
+  return m?.[1] ?? '';
+}
+
+const SLOT_IN_SENTENCE = /\blevel (\d)\b|\b(\d)(?:st|nd|rd|th)(?:[ -]level|-? or)|\b(\d)º/i;
+
+// "the extra damage increases to 2d4" com o círculo na mesma frase (Arma Elemental).
+function upcastStepsFromText(text: string): [number, string][] {
+  const out: [number, string][] = [];
+  for (const sentence of higherLevelText(text).split(/\.\s+/)) {
+    const dice = /\bdamage increases to (\d+d\d+)|dano (?:extra )?aumenta para (\d+d\d+)/i.exec(sentence);
+    const slot = SLOT_IN_SENTENCE.exec(sentence);
+    if (dice && slot) out.push([Number(slot[1] ?? slot[2] ?? slot[3]), dice[1] ?? dice[2]]);
+  }
+  return out;
+}
+
+// "levels 5 (2d10), 11 (3d10), and 17 (4d10)" ou "5th level (2d10)...": dano do truque por
+// faixa de nível, quando o texto diz (Bordão Místico troca o dado, não multiplica).
+function cantripTableFromText(text: string, base: string): string[] | undefined {
+  const at = (lvl: number) => {
+    const m = new RegExp(`\\b(?:levels? |n[ií]vel )?${lvl}(?:th|º)?(?: level)? \\(([^)]+)\\)`, 'i').exec(text);
+    const dice = m?.[1].split(/ or | ou | and | e /)[0].trim();
+    return dice && /^\d*d\d+$/.test(dice) ? (dice.startsWith('d') ? `1${dice}` : dice) : undefined;
+  };
+  const tiers = [at(5), at(11), at(17)];
+  if (tiers.some((x) => !x)) return undefined;
+  return [base, ...(tiers as string[])];
 }
 
 const AMOUNT = '(\\d+d\\d+(?:\\s*\\+\\s*\\d+)?|\\d+)';
@@ -780,11 +856,43 @@ export function recoverPactSlots<S extends { max: number; used: number }>(slots:
 export const spendSlot = <S extends { max: number; used: number }>(slots: S[], level: number): S[] =>
   slots.map((s, i) => (i === level - 1 ? { ...s, used: Math.min(s.max, s.used + 1) } : s));
 
-// Dano da magia lançada no círculo `slot` (truques: pelo nível do personagem).
+// Quantas vezes o aumento por círculo se aplica no círculo `slot` (a cada um ou a cada
+// dois círculos, até o máximo da magia).
+export function upcastTimes(spell: Pick<Spell, 'level'>, c: SpellCombat, slot: number): number {
+  const top = c.upcastMax ? Math.min(slot, c.upcastMax) : slot;
+  return Math.max(0, Math.floor((top - spell.level) / (c.upcastEvery ?? 1)));
+}
+
+// Multiplica dados e valores fixos ("1d4+1" ×3 → "3d4+3").
+export const timesFormula = (formula: string, k: number) =>
+  scaleDice(formula, k).replace(/([+-])(\d+)(?!d)/g, (_, sign: string, n: string) => `${sign}${Number(n) * k}`);
+
+// Raios ou dardos da magia no círculo `slot` (Rajada Mística: pelo nível do personagem).
+export function spellProjectiles(
+  spell: Pick<Spell, 'level'>,
+  c: SpellCombat,
+  characterLevel: number,
+  slot = spell.level,
+): { count: number; kind: 'ray' | 'dart' | 'beam' } | undefined {
+  if (spell.level === 0) return c.beams ? { count: cantripTier(characterLevel), kind: 'beam' } : undefined;
+  if (!c.projectiles) return undefined;
+  return { count: c.projectiles.base + Math.max(0, slot - spell.level), kind: c.projectiles.kind };
+}
+
+// Dano da magia lançada no círculo `slot` (truques: pelo nível do personagem). Raios fazem
+// um ataque e um dano cada (o valor é de um raio); dardos acertam juntos (o valor é a soma).
 export function spellDamage(spell: Spell, c: SpellCombat, characterLevel: number, slot = spell.level): string {
   if (!c.damage) return '';
-  if (spell.level === 0) return c.beams ? c.damage : scaleDice(c.damage, cantripTier(characterLevel));
-  return c.upcast ? addDice(c.damage, c.upcast, slot - spell.level) : c.damage;
+  if (spell.level === 0) {
+    if (c.beams) return c.damage;
+    const tier = cantripTier(characterLevel);
+    return c.cantripDice?.[tier - 1] ?? scaleDice(c.damage, tier);
+  }
+  let dmg = c.damage;
+  if (c.upcastSteps) dmg = [...c.upcastSteps].reverse().find(([lvl]) => slot >= lvl)?.[1] ?? c.damage;
+  else if (c.upcast) dmg = addDice(c.damage, c.upcast, upcastTimes(spell, c, slot));
+  const p = spellProjectiles(spell, c, characterLevel, slot);
+  return p?.kind === 'dart' ? timesFormula(dmg, p.count) : dmg;
 }
 
 // Cura (ou PV temporários) da magia lançada no círculo `slot`, já com o modificador de conjuração.
@@ -793,7 +901,7 @@ export function spellHealing(spell: Spell, c: SpellCombat, slot = spell.level, c
   // Sem dano, o aumento por círculo é da cura (Curar Ferimentos); com dano, só quando é
   // valor fixo dos dois (Armadura de Agathys: PV temporários e dano sobem 5).
   const up = c.upcast && (!c.damage || /^\d+$/.test(c.upcast)) ? c.upcast : '';
-  const base = up ? addDice(c.heal, up, slot - spell.level) : c.heal;
+  const base = up ? addDice(c.heal, up, upcastTimes(spell, c, slot)) : c.heal;
   if (!c.healMod || !castingMod) return base;
   return castingMod > 0 ? addDice(base, String(castingMod), 1) : `${base}${castingMod}`;
 }

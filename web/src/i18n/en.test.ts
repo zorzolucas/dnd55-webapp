@@ -28,6 +28,7 @@ import {
   MONSTER_TYPE_NAMES,
   ROLL_KIND_NAMES,
   SIZE_NAMES,
+  UPCAST_TEXTS,
   difficultyLabel,
 } from '@dnd55/shared';
 import { DICE_MATERIALS, DICE_TEXTURES } from '../lib/dice3d';
@@ -97,6 +98,7 @@ const sharedKeys = [
   ...Object.values(LOOT_QUALITY_HINT),
   ...Object.values(DICE_TEXTURES),
   ...Object.values(DICE_MATERIALS),
+  ...UPCAST_TEXTS,
 ];
 
 const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
