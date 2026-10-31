@@ -25,9 +25,13 @@ export function campaignRoutes(db: Db) {
        WHERE m.campaign_id = ? ORDER BY m.role, u.display_name`,
       id,
     );
+    // Jogador só vê as próprias fichas; o mestre vê todas.
     const charIds = await db.all<{ character_id: string }>(
-      'SELECT character_id FROM campaign_characters WHERE campaign_id = ?',
+      `SELECT cc.character_id FROM campaign_characters cc JOIN characters c ON c.id = cc.character_id
+       WHERE cc.campaign_id = ? AND (? = 'gm' OR c.owner_id = ?)`,
       id,
+      role,
+      userId,
     );
     return {
       id: c.id,

@@ -46,6 +46,17 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
   Monstros sem imagem disponível ficam de fora e o app avisa quais foram.
   ([#59](https://github.com/zorzolucas/dnd55-webapp/pull/59))
 
+### Alterado
+
+- Campanhas: **cada jogador só vê a própria ficha**. Só o mestre vê e edita todas as fichas
+  da campanha. Na lista da campanha o jogador vê só as fichas dele, e no combate os
+  personagens dos outros jogadores aparecem como os monstros: nome, saúde e condições, sem
+  CA, PV nem link para a ficha. A regra vale no servidor, não só na tela.
+  ([#60](https://github.com/zorzolucas/dnd55-webapp/pull/60))
+- Combate: na lista de iniciativa, **aliados e monstros têm cores diferentes** (faixa verde
+  e etiqueta “aliado” nas fichas, faixa vermelha e etiqueta “monstro” nos monstros).
+  ([#60](https://github.com/zorzolucas/dnd55-webapp/pull/60))
+
 ## 2026-10-30
 
 ### Adicionado

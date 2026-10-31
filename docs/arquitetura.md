@@ -108,7 +108,8 @@ permissões ficam em tabelas normais.
 
 - Dono: edita, exclui, compartilha.
 - Mestre de uma campanha onde a ficha está: edita (PV, condições etc.).
-- Outros membros da campanha: só leitura.
+- Outros jogadores da campanha: não veem a ficha. Na lista da campanha só aparecem as
+  próprias fichas; no combate veem o nome, a saúde (sem números) e as condições dos aliados.
 - Link público (`/s/:token`): só leitura, sem login, revogável.
 
 ### Monstros

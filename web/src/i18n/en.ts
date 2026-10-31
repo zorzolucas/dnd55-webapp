@@ -358,8 +358,8 @@ export const EN: Record<string, string> = {
   'gere um encontro': 'generate an encounter',
   'pela dificuldade.': 'by difficulty.',
   'Fichas na campanha': 'Sheets in the campaign',
-  'Para incluir uma ficha ({edition}, como a campanha), abra-a e marque esta campanha em “Compartilhar”. O mestre pode editar as fichas da campanha; os demais jogadores só visualizam.':
-    'To add a sheet ({edition}, like the campaign), open it and tick this campaign under “Share”. The DM can edit the campaign’s sheets; other players can only view them.',
+  'Para incluir uma ficha ({edition}, como a campanha), abra-a e marque esta campanha em “Compartilhar”. Só você e o mestre veem a sua ficha; o mestre vê e edita todas as fichas da campanha.':
+    'To add a sheet ({edition}, like the campaign), open it and tick this campaign under “Share”. Only you and the DM see your sheet; the DM sees and edits every sheet in the campaign.',
   'Monstros da campanha': 'Campaign monsters',
   'Só os mestres veem os monstros. Ligue um monstro à campanha na ficha dele.':
     'Only DMs see monsters. Link a monster to the campaign from its stat block.',
@@ -430,8 +430,8 @@ export const EN: Record<string, string> = {
   'Manter as minhas': 'Keep mine',
   Campanhas: 'Campaigns',
   'Você não está em nenhuma campanha desta edição.': 'You are not in any campaign of this edition.',
-  'O mestre da campanha pode editar; os outros jogadores só visualizam.':
-    'The campaign DM can edit; other players can only view.',
+  'O mestre da campanha vê e edita; os outros jogadores não veem a ficha.':
+    'The campaign DM can see and edit it; other players can’t see the sheet.',
   'Link público (só leitura)': 'Public link (read-only)',
   Copiar: 'Copy',
   Revogar: 'Revoke',
@@ -815,6 +815,8 @@ export const EN: Record<string, string> = {
   'Iniciativa de {name}': 'Initiative of {name}',
   'ND {cr}': 'CR {cr}',
   avulso: 'custom',
+  aliado: 'ally',
+  monstro: 'monster',
   oculto: 'hidden',
   'ficha fora da campanha': 'sheet outside the campaign',
   'Subir (desempate)': 'Move up (tiebreak)',
