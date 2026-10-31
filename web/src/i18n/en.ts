@@ -785,6 +785,8 @@ export const EN: Record<string, string> = {
   'Iniciativa de {name}': 'Initiative of {name}',
   'ND {cr}': 'CR {cr}',
   avulso: 'custom',
+  aliado: 'ally',
+  monstro: 'monster',
   oculto: 'hidden',
   'ficha fora da campanha': 'sheet outside the campaign',
   'Subir (desempate)': 'Move up (tiebreak)',

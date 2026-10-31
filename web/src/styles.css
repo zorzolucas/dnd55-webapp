@@ -657,6 +657,10 @@ a.link-banner .small { margin-left: auto; color: var(--accent); }
 .combatant.down { opacity: 0.55; }
 .combatant.down .who strong { text-decoration: line-through; }
 .combatant.hidden-c { border-style: dashed; }
+/* Lado no combate: aliados (fichas) em verde, monstros em vermelho; avulsos ficam neutros. */
+.combatant { border-left-width: 4px; }
+.combatant.side-character { border-left-color: var(--ok); }
+.combatant.side-monster { border-left-color: var(--danger); }
 .combatant .init { width: 52px; flex: none; text-align: center; font-family: var(--serif); font-size: 1.3rem; }
 .combatant .init-input { width: 52px; padding: 4px 2px; text-align: center; font-family: var(--serif); font-weight: 700; font-size: 1.1rem; }
 .combatant .who { display: flex; flex-direction: column; gap: 3px; min-width: 0; }

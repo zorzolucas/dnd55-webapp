@@ -16,6 +16,8 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
   da campanha. Na lista da campanha o jogador vê só as fichas dele, e no combate os
   personagens dos outros jogadores aparecem como os monstros: nome, saúde e condições, sem
   CA, PV nem link para a ficha. A regra vale no servidor, não só na tela.
+- Combate: na lista de iniciativa, **aliados e monstros têm cores diferentes** (faixa verde
+  e etiqueta “aliado” nas fichas, faixa vermelha e etiqueta “monstro” nos monstros).
 - Idioma: em português, **tudo que tem nome sai traduzido**, mesmo sem tradução oficial:
   magias, itens, talentos, subclasses, espécies, antecedentes, monstros e os nomes das
   ações e traços dos statblocks. Só nomes próprios (Strahd, Blackrazor) ficam no original.
