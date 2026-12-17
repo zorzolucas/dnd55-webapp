@@ -27,3 +27,4 @@ export * from './featureUses';
 export * from './lootGenerator';
 export * from './zip';
 export * from './levelUp';
+export * from './journal';

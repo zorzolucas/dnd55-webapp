@@ -12,6 +12,9 @@ import { EncounterGeneratorPage } from './pages/EncounterGeneratorPage';
 import { EncounterPage } from './pages/EncounterPage';
 import { CampaignsPage, CharactersPage, HomePage } from './pages/HomePage';
 import { ImportMonstersPage } from './pages/ImportMonstersPage';
+import { JournalPage } from './pages/JournalPage';
+import { SessionPage } from './pages/SessionPage';
+import { WikiIndexPage, WikiPageView } from './pages/WikiPage';
 import { LoginPage } from './pages/LoginPage';
 import { LootGeneratorPage } from './pages/LootGeneratorPage';
 import { MarketPage } from './pages/MarketPage';
@@ -36,6 +39,8 @@ function crumb(path: string): string | null {
   if (path === '/monstros/catalogo') return t('Catálogo de monstros');
   if (path === '/monstros/imprimir') return t('Referência rápida');
   if (path.startsWith('/monstros/')) return t('Monstro');
+  if (/^\/campanhas\/[^/]+\/diario/.test(path)) return t('Diário');
+  if (/^\/campanhas\/[^/]+\/wiki/.test(path)) return t('Wiki');
   if (path.startsWith('/campanhas/')) return t('Campanha');
   if (path.startsWith('/combates/')) return t('Combate');
   if (path === '/encontros/gerar') return t('Gerar encontro');
@@ -106,6 +111,10 @@ export function App() {
               <Route path="/personagens/:id/imprimir" element={<CharacterPrintPage />} />
               <Route path="/personagens/:id/subir-nivel" element={<EditCharacterPage key="subir-nivel" levelUp />} />
               <Route path="/campanhas/:id" element={<CampaignPage />} />
+              <Route path="/campanhas/:id/diario" element={<JournalPage />} />
+              <Route path="/campanhas/:id/diario/:sid" element={<SessionPage />} />
+              <Route path="/campanhas/:id/wiki" element={<WikiIndexPage />} />
+              <Route path="/campanhas/:id/wiki/:slug" element={<WikiPageView />} />
               <Route path="/combates/:id" element={<EncounterPage />} />
               <Route path="/encontros/gerar" element={<EncounterGeneratorPage />} />
               <Route path="/tesouro/gerar" element={<LootGeneratorPage />} />

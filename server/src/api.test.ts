@@ -324,6 +324,70 @@ describe('histórico de rolagens da mesa', () => {
   });
 });
 
+describe('diário e wiki da campanha', () => {
+  it('mestre escreve; jogador lê só o publicado e as páginas visíveis; resumo pega as rolagens', async () => {
+    const gm = await register('mestre');
+    const player = await register('jogador');
+    const other = await register('de-fora');
+    const camp = (await call('POST', '/campaigns', gm, { name: 'Crônicas' })).body;
+    await call('POST', '/campaigns/join', player, { inviteCode: camp.inviteCode });
+    await call('POST', `/campaigns/${camp.id}/rolls`, player, {
+      kind: 'attack', label: 'Ataque: Machado', source: 'Thorin', total: 24, d20: { rolls: [20], bonus: 4, mode: 'normal' }, outcome: 'crit',
+    });
+
+    expect((await call('POST', `/campaigns/${camp.id}/sessions`, player, { playedOn: '2026-12-10' })).status).toBe(403);
+    const s1 = await call('POST', `/campaigns/${camp.id}/sessions`, gm, { title: 'A mina', playedOn: '2026-12-10' });
+    expect(s1.status).toBe(201);
+    expect(s1.body.number).toBe(1);
+    expect(s1.body.summary.rolls).toEqual([expect.objectContaining({ source: 'Thorin', outcome: 'crit', userName: 'jogador' })]);
+
+    // Rascunho não aparece para o jogador.
+    expect((await call('GET', `/campaigns/${camp.id}/sessions`, player)).body).toEqual([]);
+    expect((await call('GET', `/campaigns/${camp.id}/sessions/${s1.body.id}`, player)).status).toBe(404);
+
+    const update = { title: 'A mina', playedOn: '2026-12-10', gmNotes: 'O anão é o traidor', recap: 'O grupo conheceu o [[Velho Bram]].', published: true };
+    const saved = await call('PUT', `/campaigns/${camp.id}/sessions/${s1.body.id}`, gm, { ...update, version: s1.body.version });
+    expect(saved.status).toBe(200);
+    expect((await call('PUT', `/campaigns/${camp.id}/sessions/${s1.body.id}`, gm, { ...update, version: s1.body.version })).status).toBe(409);
+    const read = (await call('GET', `/campaigns/${camp.id}/sessions/${s1.body.id}`, player)).body;
+    expect(read.recap).toContain('Velho Bram');
+    expect(read.gmNotes).toBeUndefined();
+    expect(read.summary).toBeUndefined();
+
+    // A segunda sessão resume só o que veio depois da primeira.
+    const s2 = (await call('POST', `/campaigns/${camp.id}/sessions`, gm, { playedOn: '2026-12-17' })).body;
+    expect(s2.number).toBe(2);
+    expect(s2.summary.rolls).toEqual([]);
+
+    // Wiki
+    expect((await call('POST', `/campaigns/${camp.id}/wiki`, player, { title: 'X' })).status).toBe(403);
+    const bram = await call('POST', `/campaigns/${camp.id}/wiki`, gm, { title: 'Velho Bram', kind: 'npc', body: 'Ferreiro de [[Pedravila]].', gmSecret: 'Espião' });
+    expect(bram.status).toBe(201);
+    expect(bram.body.slug).toBe('velho-bram');
+    expect(bram.body.backlinks).toEqual([{ kind: 'session', title: '1. A mina', sessionId: s1.body.id }]);
+    expect((await call('POST', `/campaigns/${camp.id}/wiki`, gm, { title: 'velho  bram' })).status).toBe(409);
+    await call('POST', `/campaigns/${camp.id}/wiki`, gm, { title: 'Pedravila', kind: 'place' });
+    await call('POST', `/campaigns/${camp.id}/wiki`, gm, { title: 'Plano do vilão', gmOnly: true });
+
+    const index = (await call('GET', `/campaigns/${camp.id}/wiki`, player)).body;
+    expect(index.pages.map((p: { title: string }) => p.title)).toEqual(['Pedravila', 'Velho Bram']);
+    expect((await call('GET', `/campaigns/${camp.id}/wiki/plano-do-vilao`, player)).status).toBe(404);
+    const town = (await call('GET', `/campaigns/${camp.id}/wiki/pedravila`, player)).body;
+    expect(town.backlinks).toEqual([{ kind: 'page', title: 'Velho Bram', slug: 'velho-bram' }]);
+    const bramAsPlayer = (await call('GET', `/campaigns/${camp.id}/wiki/velho-bram`, player)).body;
+    expect(bramAsPlayer.gmSecret).toBeUndefined();
+
+    const renamed = await call('PUT', `/campaigns/${camp.id}/wiki/velho-bram`, gm, { ...bram.body, title: 'Bram, o Ferreiro' });
+    expect(renamed.body.slug).toBe('bram-o-ferreiro');
+    expect((await call('GET', `/campaigns/${camp.id}/wiki`, other)).status).toBe(404);
+
+    // IA sem chave no servidor: desligada.
+    expect((await call('GET', `/campaigns/${camp.id}/ai`, gm)).body.enabled).toBe(!!process.env.ANTHROPIC_API_KEY);
+    if (!process.env.ANTHROPIC_API_KEY)
+      expect((await call('POST', `/campaigns/${camp.id}/sessions/${s2.id}/ai-recap`, gm, {})).status).toBe(503);
+  });
+});
+
 describe('recuperação de senha', () => {
   it('gera link, troca a senha uma vez só e derruba as sessões antigas', async () => {
     const email = `esqueci-${Date.now()}@x.com`;

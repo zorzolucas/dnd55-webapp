@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import type { CampaignDto, EncounterDto, EncounterSummary, MonsterSummary } from '@dnd55/shared';
+import type { CampaignDto, EncounterDto, EncounterSummary, MonsterSummary, SessionSummaryItem } from '@dnd55/shared';
+import { WikiText } from '../components/WikiText';
+import { formatDate, sessionTitle } from './JournalPage';
 import { Avatar } from '../components/ui';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -26,6 +28,7 @@ export function CampaignPage() {
   const [monsters, setMonsters] = useState<MonsterSummary[]>([]);
   const [encounters, setEncounters] = useState<EncounterSummary[]>([]);
   const [encounterName, setEncounterName] = useState('');
+  const [sessions, setSessions] = useState<SessionSummaryItem[]>([]);
 
   const load = () =>
     api<CampaignDto>('GET', `/campaigns/${id}`)
@@ -33,6 +36,7 @@ export function CampaignPage() {
       .catch((e) => setError(e.message));
   useEffect(() => void load(), [id]);
   useEffect(() => void api<EncounterSummary[]>('GET', `/campaigns/${id}/encounters`).then(setEncounters), [id]);
+  useEffect(() => void api<SessionSummaryItem[]>('GET', `/campaigns/${id}/sessions`).then(setSessions), [id]);
   useEffect(() => {
     if (campaign?.role === 'gm') api<MonsterSummary[]>('GET', `/monsters?campaign=${id}`).then(setMonsters);
   }, [id, campaign?.role]);
@@ -53,6 +57,9 @@ export function CampaignPage() {
     navigate(`/combates/${enc.id}`);
   }
   const active = encounters.filter((e) => e.status === 'active');
+  const lastRecap =
+    sessions.find((s) => s.recap.trim() && (s.published || !isGm)) ??
+    (isGm ? sessions.find((s) => s.recap.trim()) : undefined);
 
   async function remove(userId: string) {
     await api('DELETE', `/campaigns/${id}/members/${userId}`);
@@ -148,29 +155,57 @@ export function CampaignPage() {
             </>
           )}
         </section>
-        <section className="card">
-          <h2>{t('Membros')}</h2>
-          <ul className="list">
-            {campaign.members.map((m) => (
-              <li key={m.userId} className="row between">
-                <span className="row">
-                  <Avatar name={m.displayName} />
-                  <span>
-                    {m.displayName}{' '}
-                    <span className={`tag ${m.role === 'gm' ? 'gold' : ''}`}>
-                      {m.role === 'gm' ? t('mestre') : t('jogador')}
+        <div className="campaign-side">
+          <section className="card campaign-journal">
+            <h2>{t('Diário e wiki')}</h2>
+            {lastRecap ? (
+              <>
+                <span className="eyebrow">
+                  {formatDate(lastRecap.playedOn)} · {sessionTitle(lastRecap)}
+                </span>
+                <WikiText text={lastRecap.recap} campaignId={id!} />
+                <Link to={`/campanhas/${id}/diario`}>{t('Ler o diário →')}</Link>
+              </>
+            ) : (
+              <p className="muted small">
+                {isGm
+                  ? t('Escreva um recap a cada sessão; o app junta os combates e as rolagens marcantes.')
+                  : t('Quando o mestre publicar o recap de uma sessão, ele aparece aqui.')}
+              </p>
+            )}
+            <div className="row wrap">
+              {isGm && !lastRecap && (
+                <Link className="button primary" to={`/campanhas/${id}/diario`}>
+                  {t('Abrir o diário')}
+                </Link>
+              )}
+              <Link to={`/campanhas/${id}/wiki`}>{t('Wiki da campanha')}</Link>
+            </div>
+          </section>
+          <section className="card">
+            <h2>{t('Membros')}</h2>
+            <ul className="list">
+              {campaign.members.map((m) => (
+                <li key={m.userId} className="row between">
+                  <span className="row">
+                    <Avatar name={m.displayName} />
+                    <span>
+                      {m.displayName}{' '}
+                      <span className={`tag ${m.role === 'gm' ? 'gold' : ''}`}>
+                        {m.role === 'gm' ? t('mestre') : t('jogador')}
+                      </span>
                     </span>
                   </span>
-                </span>
-                {m.role !== 'gm' && (isGm || m.userId === user!.id) && (
-                  <button className="link" onClick={() => remove(m.userId)}>
-                    {m.userId === user!.id ? t('Sair') : t('Remover')}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
+                  {m.role !== 'gm' && (isGm || m.userId === user!.id) && (
+                    <button className="link" onClick={() => remove(m.userId)}>
+                      {m.userId === user!.id ? t('Sair') : t('Remover')}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
       </div>
     </>
   );

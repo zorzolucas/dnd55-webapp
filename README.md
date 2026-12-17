@@ -29,6 +29,10 @@ Produção própria: `npm run build && npm start` (o server entrega o front em :
    (ex.: `Taverna 5.5e <nao-responda@seudominio.com>`). O link do e-mail usa o domínio de
    produção da Vercel; para outro endereço, defina `APP_URL`. Sem `RESEND_API_KEY`, o link
    só aparece no log do servidor.
+5. Para o botão **Escrever com IA** do diário da campanha, adicione `ANTHROPIC_API_KEY`
+   (chave da API da Anthropic, em https://platform.claude.com). Opcionais: `AI_MODEL`
+   (padrão `claude-opus-5-5`) e `AI_MONTHLY_LIMIT_USD` (teto por campanha no mês, padrão 2).
+   Sem a chave, o botão não aparece. Vale pôr também um limite de gasto no Console.
 
 O `vercel.json` usa Vercel Services: um projeto, um domínio, dois serviços.
 

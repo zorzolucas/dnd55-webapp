@@ -138,6 +138,16 @@ Um assistente passo a passo seguindo o Livro do Jogador:
   próprio personagem e veem os monstros só como Ileso/Ferido/Sangrando/Abatido.
 - A tela se atualiza sozinha a cada poucos segundos para todos.
 
+## Diário e wiki da campanha
+
+- **Diário**: uma entrada por sessão, com notas só do mestre e o recap que os jogadores
+  leem depois de publicado. O app monta um **resumo automático** dos combates e das
+  rolagens de 20 e 1 naturais desde a sessão anterior.
+- **Escrever com IA** (opcional, precisa da chave da API no servidor): rascunho do recap em
+  prosa a partir das notas e do resumo, sem revelar segredos, e sugestões de páginas da wiki.
+- **Wiki**: PdMs, locais, facções, itens, missões e história, ligados por `[[Nome]]`, com
+  "citada em", segredo do mestre e páginas escondidas dos jogadores.
+
 ## Gerador de encontros
 
 - A partir dos níveis do grupo e da dificuldade (Fácil, Baixa, Moderada, Alta, Mortal ou

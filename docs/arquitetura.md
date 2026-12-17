@@ -102,6 +102,10 @@ permissões ficam em tabelas normais.
 | `campaign_characters` | em quais campanhas cada ficha aparece |
 | `monsters` | statblock 5.5e: dono, campanha opcional, origem (`custom` ou `import`), documento JSON, `version` |
 | `encounters` | combate de uma campanha: nome, `status`, documento JSON (rodada, turno, combatentes, registro), `version` |
+| `campaign_rolls` | histórico de rolagens da mesa |
+| `campaign_sessions` | diário: uma sessão jogada, com notas do mestre, recap, resumo automático (JSON) e `published` |
+| `wiki_pages` | wiki da campanha: `slug` único por campanha, tipo, texto, segredo do mestre, `gm_only` |
+| `ai_usage` | cada chamada à IA: tokens e custo, para o limite mensal por campanha |
 | `campaign_rolls` | histórico de rolagens da mesa: quem rolou, `gm_only` e a rolagem em JSON (últimas 200 por campanha) |
 
 ### Permissões
@@ -231,6 +235,21 @@ permissões ficam em tabelas normais.
   /api/campaigns/:id/rolls?since=...` a cada 4 s aberta e 15 s minimizada (para o número
   de novas). `gm_only`: rolagens do statblock no combate, que só os mestres (e quem rolou)
   veem. A iniciativa rolada no combate entra só no histórico local (já vai no registro).
+
+### Diário e wiki da campanha
+
+- Regras em `shared/src/journal.ts`; rotas em `server/src/routes/journal.ts`
+  (`/api/campaigns/:id/sessions` e `/api/campaigns/:id/wiki`). Mestre escreve; jogadores
+  leem os recaps publicados e as páginas sem `gm_only`, sem as notas e os segredos.
+- Resumo automático (`buildSessionSummary`): combates atualizados e rolagens de 20 e 1
+  naturais (sem as `gm_only`) entre o fim do resumo da sessão anterior e agora. Refeito sob
+  pedido, porque o mestre pode criar a entrada antes de jogar.
+- Links `[[Nome]]` viram `wikiSlug(Nome)`; o "citada em" procura links nas páginas e
+  recaps visíveis na hora (sem tabela de links). Renomear muda o `slug`.
+- IA (`server/src/ai.ts`): só com `ANTHROPIC_API_KEY`. Uma chamada com saída estruturada
+  devolve o rascunho do recap e sugestões de páginas; nada é gravado até o mestre salvar.
+  Cada chamada vai para `ai_usage`; `AI_MONTHLY_LIMIT_USD` (padrão 2) limita o gasto por
+  campanha no mês.
 
 ### Concorrência
 
