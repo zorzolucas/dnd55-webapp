@@ -65,6 +65,8 @@ export interface SessionDto extends SessionSummaryItem {
   version: number;
   gmNotes?: string; // só o mestre
   summary?: SessionSummary; // só o mestre
+  discord?: 'sent' | 'failed'; // na resposta de publicar, quando a campanha tem webhook
+  hasDiscord?: boolean; // só o mestre: a campanha publica no Discord
 }
 
 const EVENTS_PER_ENCOUNTER = 15;
@@ -254,4 +256,40 @@ export interface AiRecapDto {
   recap: string;
   suggestions: { title: string; kind: WikiKind; body: string }[]; // páginas novas para a wiki
   costUsd: number;
+}
+
+// ---- Discord ----
+
+// Só webhooks do Discord (o servidor faz POST nesse endereço; nada de URL livre).
+export const DISCORD_WEBHOOK_RE = /^https:\/\/(?:(?:ptb|canary)\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/;
+export const discordWebhookSchema = z.object({
+  webhookUrl: z.union([z.literal(''), z.string().trim().regex(DISCORD_WEBHOOK_RE)]),
+});
+
+const DISCORD_EMBED_MAX = 4000; // o Discord aceita 4096 na descrição de um embed
+
+// Recap no Markdown do Discord: [[Nome|texto]] vira link para a wiki (ou só o texto) e o
+// texto é cortado em pedaços que cabem num embed, sem partir parágrafos quando dá.
+export function recapForDiscord(text: string, wikiBase?: string): string[] {
+  const md = text
+    .replace(/\r\n/g, '\n')
+    .replace(/\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g, (_m, name: string, label?: string) => {
+      const shown = (label ?? '').trim() || name.trim();
+      return wikiBase ? `[${shown}](${wikiBase}/${wikiSlug(name)})` : shown;
+    })
+    .trim();
+  const chunks: string[] = [];
+  let cur = '';
+  for (const para of md.split(/\n\s*\n/)) {
+    const pieces = para.length > DISCORD_EMBED_MAX ? para.match(new RegExp(`[\\s\\S]{1,${DISCORD_EMBED_MAX}}`, 'g'))! : [para];
+    for (const p of pieces) {
+      if (cur && cur.length + 2 + p.length > DISCORD_EMBED_MAX) {
+        chunks.push(cur);
+        cur = '';
+      }
+      cur = cur ? `${cur}\n\n${p}` : p;
+    }
+  }
+  if (cur) chunks.push(cur);
+  return chunks;
 }

@@ -381,6 +381,17 @@ describe('diário e wiki da campanha', () => {
     expect(renamed.body.slug).toBe('bram-o-ferreiro');
     expect((await call('GET', `/campaigns/${camp.id}/wiki`, other)).status).toBe(404);
 
+    // Discord: só o mestre configura, só endereço de webhook do Discord, jogador não vê.
+    expect((await call('PUT', `/campaigns/${camp.id}/discord`, player, { webhookUrl: '' })).status).toBe(403);
+    expect((await call('PUT', `/campaigns/${camp.id}/discord`, gm, { webhookUrl: 'https://evil.com/x' })).status).toBe(400);
+    const hook = 'https://discord.com/api/webhooks/123/abc';
+    expect((await call('PUT', `/campaigns/${camp.id}/discord`, gm, { webhookUrl: hook })).body.webhookUrl).toBe(hook);
+    expect((await call('GET', `/campaigns/${camp.id}`, gm)).body.discordWebhook).toBe(hook);
+    expect((await call('GET', `/campaigns/${camp.id}`, player)).body.discordWebhook).toBeUndefined();
+    expect((await call('POST', `/campaigns/${camp.id}/sessions/${s2.id}/discord`, gm)).status).toBe(400); // não publicada
+    await call('PUT', `/campaigns/${camp.id}/discord`, gm, { webhookUrl: '' });
+    expect((await call('POST', `/campaigns/${camp.id}/discord/test`, gm)).status).toBe(400);
+
     // IA sem chave no servidor: desligada.
     expect((await call('GET', `/campaigns/${camp.id}/ai`, gm)).body.enabled).toBe(!!process.env.ANTHROPIC_API_KEY);
     if (!process.env.ANTHROPIC_API_KEY)

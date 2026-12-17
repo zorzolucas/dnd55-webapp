@@ -250,6 +250,10 @@ permissões ficam em tabelas normais.
   devolve o rascunho do recap e sugestões de páginas; nada é gravado até o mestre salvar.
   Cada chamada vai para `ai_usage`; `AI_MONTHLY_LIMIT_USD` (padrão 2) limita o gasto por
   campanha no mês.
+- Discord (`server/src/discord.ts`): `campaigns.discord_webhook` guarda um webhook validado
+  por `DISCORD_WEBHOOK_RE` (só `discord.com/api/webhooks/…`, para o servidor não fazer POST
+  em endereço livre). Ao publicar, o recap vai em embeds de até 4000 caracteres
+  (`recapForDiscord`), com `[[Nome]]` virando link da wiki e menções desligadas.
 
 ### Concorrência
 

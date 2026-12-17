@@ -1798,4 +1798,26 @@ export const EN: Record<string, string> = {
   'A IA não devolveu um recap válido. Tente de novo.': 'The AI did not return a valid recap. Try again.',
   'A IA está ocupada. Tente de novo em instantes.': 'The AI is busy. Try again shortly.',
   'Chave da API inválida no servidor.': 'Invalid API key on the server.',
+  // Discord
+  'Webhook salvo.': 'Webhook saved.',
+  'Discord desligado.': 'Discord turned off.',
+  'Mensagem de teste enviada. Confira o canal.': 'Test message sent. Check the channel.',
+  'Publicar no Discord': 'Post to Discord',
+  'ligado: cada recap publicado vai para o canal': 'on: each published recap goes to the channel',
+  desligado: 'off',
+  'No Discord: Configurações do canal → Integrações → Webhooks → Novo webhook → Copiar URL do webhook. Cole aqui; ao publicar um recap, ele aparece no canal com links para a wiki.':
+    'In Discord: Channel settings → Integrations → Webhooks → New webhook → Copy webhook URL. Paste it here; when you publish a recap, it shows up in the channel with links to the wiki.',
+  'Enviar teste': 'Send test',
+  'Recap publicado para os jogadores e enviado ao Discord.': 'Recap published to the players and sent to Discord.',
+  'Recap publicado, mas o Discord recusou a mensagem. Confira o webhook no diário.':
+    'Recap published, but Discord rejected the message. Check the webhook in the journal.',
+  'Recap enviado ao Discord.': 'Recap sent to Discord.',
+  'Enviando…': 'Sending…',
+  'Reenviar ao Discord': 'Resend to Discord',
+  'A campanha não tem webhook do Discord.': 'This campaign has no Discord webhook.',
+  'Publique o recap antes de enviar ao Discord.': 'Publish the recap before sending it to Discord.',
+  'O Discord recusou a mensagem.': 'Discord rejected the message.',
+  'Só o mestre muda o Discord da campanha.': 'Only the GM changes the campaign Discord.',
+  'Cole o endereço do webhook do Discord (https://discord.com/api/webhooks/…).':
+    'Paste the Discord webhook address (https://discord.com/api/webhooks/…).',
 };

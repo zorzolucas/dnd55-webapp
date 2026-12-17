@@ -1,4 +1,4 @@
-import { Router, type Request } from 'express';
+import { Router } from 'express';
 import {
   forgotPasswordSchema,
   loginSchema,
@@ -17,14 +17,7 @@ import {
 } from '../auth';
 import { passwordResetEmail, sendEmail } from '../email';
 import { newId, now, type Db } from '../db';
-
-// Endereço do app para o link do e-mail. Em produção vem de APP_URL ou do domínio de
-// produção da Vercel, nunca do cabeçalho Host (que quem faz o pedido controla).
-function appUrl(req: Request): string {
-  if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, '');
-  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
-  return req.get('origin') ?? `${req.protocol}://${req.get('host')}`;
-}
+import { appUrl } from '../appUrl';
 
 export function authRoutes(db: Db) {
   const r = Router();

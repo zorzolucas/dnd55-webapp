@@ -145,6 +145,8 @@ Um assistente passo a passo seguindo o Livro do Jogador:
   rolagens de 20 e 1 naturais desde a sessão anterior.
 - **Escrever com IA** (opcional, precisa da chave da API no servidor): rascunho do recap em
   prosa a partir das notas e do resumo, sem revelar segredos, e sugestões de páginas da wiki.
+- **Publicar no Discord**: com o webhook de um canal, cada recap publicado aparece lá, com
+  links para a wiki.
 - **Wiki**: PdMs, locais, facções, itens, missões e história, ligados por `[[Nome]]`, com
   "citada em", segredo do mestre e páginas escondidas dos jogadores.
 

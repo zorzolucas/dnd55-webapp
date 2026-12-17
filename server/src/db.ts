@@ -167,6 +167,10 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX ai_usage_campaign ON ai_usage(campaign_id, created_at)
   `,
+  // Webhook do Discord onde o diário publica os recaps (só o mestre vê e muda).
+  `
+  ALTER TABLE campaigns ADD COLUMN discord_webhook TEXT NOT NULL DEFAULT ''
+  `,
 ];
 
 async function migrate(db: Db) {

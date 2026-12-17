@@ -1,7 +1,8 @@
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import { z } from 'zod';
 import {
   buildSessionSummary,
+  discordWebhookSchema,
   encounterStateSchema,
   rollRecordSchema,
   sessionCreateSchema,
@@ -23,6 +24,8 @@ import {
 import { requireUser } from '../auth';
 import { campaignRole } from '../access';
 import { AiError, aiEnabled, aiMonthlyLimitUsd, campaignAiSpentUsd, writeRecap } from '../ai';
+import { appUrl } from '../appUrl';
+import { postRecapToDiscord, testDiscordWebhook } from '../discord';
 import { newId, now, type Db } from '../db';
 
 interface SessionRow {
@@ -80,8 +83,25 @@ export function journalRoutes(db: Db) {
   async function campaign(id: string, userId: string) {
     const role = await campaignRole(db, id, userId);
     if (!role) return null;
-    const c = (await db.get<{ name: string }>('SELECT name FROM campaigns WHERE id = ?', id))!;
-    return { role, name: c.name };
+    const c = (await db.get<{ name: string; discord_webhook: string }>(
+      'SELECT name, discord_webhook FROM campaigns WHERE id = ?',
+      id,
+    ))!;
+    return { role, name: c.name, webhook: c.discord_webhook };
+  }
+
+  // Publica o recap no Discord da campanha (se houver webhook).
+  async function toDiscord(req: Request, c: { name: string; webhook: string }, row: SessionRow): Promise<boolean> {
+    const base = `${appUrl(req)}/campanhas/${row.campaign_id}`;
+    const n = Number(row.number);
+    return postRecapToDiscord(c.webhook, {
+      campaignName: c.name,
+      title: row.title ? `Sessão ${n}: ${row.title}` : `Sessão ${n}`,
+      playedOn: row.played_on,
+      recap: row.recap,
+      sessionUrl: `${base}/diario/${row.id}`,
+      wikiBase: `${base}/wiki`,
+    });
   }
 
   // Combates e rolagens marcantes desde o resumo da sessão anterior.
@@ -117,14 +137,16 @@ export function journalRoutes(db: Db) {
     );
   }
 
-  async function sessionDto(row: SessionRow, role: 'gm' | 'player', campaignName: string): Promise<SessionDto> {
+  async function sessionDto(row: SessionRow, role: 'gm' | 'player', campaignName: string, webhook = ''): Promise<SessionDto> {
     return {
       ...toItem(row, role),
       campaignId: row.campaign_id,
       campaignName,
       role,
       version: Number(row.version),
-      ...(role === 'gm' ? { gmNotes: row.gm_notes, summary: JSON.parse(row.summary) as SessionSummary } : {}),
+      ...(role === 'gm'
+        ? { gmNotes: row.gm_notes, summary: JSON.parse(row.summary) as SessionSummary, hasDiscord: !!webhook }
+        : {}),
     };
   }
 
@@ -168,7 +190,7 @@ export function journalRoutes(db: Db) {
       at,
       at,
     );
-    res.status(201).json(await sessionDto((await getSession(req.params.id, id))!, 'gm', c.name));
+    res.status(201).json(await sessionDto((await getSession(req.params.id, id))!, 'gm', c.name, c.webhook));
   });
 
   r.get('/:id/sessions/:sid', async (req, res) => {
@@ -176,7 +198,7 @@ export function journalRoutes(db: Db) {
     const row = c && (await getSession(req.params.id, req.params.sid));
     if (!c || !row || (c.role !== 'gm' && !Number(row.published)))
       return void res.status(404).json({ error: 'Sessão não encontrada.' });
-    res.json(await sessionDto(row, c.role, c.name));
+    res.json(await sessionDto(row, c.role, c.name, c.webhook));
   });
 
   r.put('/:id/sessions/:sid', async (req, res) => {
@@ -197,9 +219,48 @@ export function journalRoutes(db: Db) {
       row.id,
       body.version,
     );
-    const current = await sessionDto((await getSession(req.params.id, row.id))!, 'gm', c.name);
+    const fresh = (await getSession(req.params.id, row.id))!;
+    const current = await sessionDto(fresh, 'gm', c.name, c.webhook);
     if (!changes) return void res.status(409).json({ error: 'A sessão foi alterada em outro lugar.', current });
+    // Acabou de publicar: avisa o canal do Discord.
+    if (body.published && !Number(row.published) && c.webhook && fresh.recap.trim())
+      current.discord = (await toDiscord(req, c, fresh)) ? 'sent' : 'failed';
     res.json(current);
+  });
+
+  // Reenvia um recap publicado ao Discord.
+  r.post('/:id/sessions/:sid/discord', async (req, res) => {
+    const c = await campaign(req.params.id, req.user!.id);
+    const row = c && (await getSession(req.params.id, req.params.sid));
+    if (!c || !row) return void res.status(404).json({ error: 'Sessão não encontrada.' });
+    if (c.role !== 'gm') return void res.status(403).json({ error: 'Só o mestre escreve o diário.' });
+    if (!c.webhook) return void res.status(400).json({ error: 'A campanha não tem webhook do Discord.' });
+    if (!Number(row.published) || !row.recap.trim())
+      return void res.status(400).json({ error: 'Publique o recap antes de enviar ao Discord.' });
+    if (!(await toDiscord(req, c, row))) return void res.status(502).json({ error: 'O Discord recusou a mensagem.' });
+    res.status(204).end();
+  });
+
+  // ---- Discord ----
+
+  r.put('/:id/discord', async (req, res) => {
+    const c = await campaign(req.params.id, req.user!.id);
+    if (!c) return void res.status(404).json({ error: 'Campanha não encontrada.' });
+    if (c.role !== 'gm') return void res.status(403).json({ error: 'Só o mestre muda o Discord da campanha.' });
+    const parsed = discordWebhookSchema.safeParse(req.body);
+    if (!parsed.success)
+      return void res.status(400).json({ error: 'Cole o endereço do webhook do Discord (https://discord.com/api/webhooks/…).' });
+    await db.run('UPDATE campaigns SET discord_webhook = ? WHERE id = ?', parsed.data.webhookUrl, req.params.id);
+    res.json({ webhookUrl: parsed.data.webhookUrl });
+  });
+
+  r.post('/:id/discord/test', async (req, res) => {
+    const c = await campaign(req.params.id, req.user!.id);
+    if (!c) return void res.status(404).json({ error: 'Campanha não encontrada.' });
+    if (c.role !== 'gm') return void res.status(403).json({ error: 'Só o mestre muda o Discord da campanha.' });
+    if (!c.webhook) return void res.status(400).json({ error: 'A campanha não tem webhook do Discord.' });
+    if (!(await testDiscordWebhook(c.webhook, c.name))) return void res.status(502).json({ error: 'O Discord recusou a mensagem.' });
+    res.status(204).end();
   });
 
   // Refaz o resumo automático (o mestre pode criar a entrada antes de jogar).
