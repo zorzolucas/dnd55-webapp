@@ -10,6 +10,18 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ## [Não lançado]
 
+### Adicionado
+
+- Campanhas: **diário e wiki da campanha**. O mestre cria uma entrada por sessão com notas
+  privadas e o recap para os jogadores; o app junta sozinho um **resumo automático** dos
+  combates (quem caiu, o que aconteceu) e das rolagens de 20 e 1 naturais desde a sessão
+  anterior. A **wiki** tem páginas de PdMs, locais, facções, itens, missões e história,
+  ligadas por `[[Nome]]`, com "citada em", segredo do mestre e páginas só do mestre. Os
+  jogadores leem o que foi publicado.
+- Diário: botão **Escrever com IA** (só com `ANTHROPIC_API_KEY` no servidor) que transforma
+  as notas e o resumo num rascunho de recap e sugere páginas para a wiki, com limite de
+  gasto por campanha no mês (`AI_MONTHLY_LIMIT_USD`, padrão US$ 2).
+
 ### Alterado
 
 - Idioma: em português, **tudo que tem nome sai traduzido**, mesmo sem tradução oficial:

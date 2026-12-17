@@ -122,6 +122,51 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX password_resets_user ON password_resets(user_id)
   `,
+  // Diário da campanha: uma linha por sessão jogada. gm_notes e summary (resumo
+  // automático dos combates e rolagens, JSON) são só do mestre; recap é o texto publicado.
+  `
+  CREATE TABLE campaign_sessions (
+    id TEXT PRIMARY KEY,
+    campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+    number INTEGER NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    played_on TEXT NOT NULL,
+    gm_notes TEXT NOT NULL DEFAULT '',
+    recap TEXT NOT NULL DEFAULT '',
+    summary TEXT NOT NULL,
+    published INTEGER NOT NULL DEFAULT 0,
+    version INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX campaign_sessions_campaign ON campaign_sessions(campaign_id, number);
+  CREATE TABLE wiki_pages (
+    id TEXT PRIMARY KEY,
+    campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+    slug TEXT NOT NULL,
+    title TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    body TEXT NOT NULL DEFAULT '',
+    gm_secret TEXT NOT NULL DEFAULT '',
+    gm_only INTEGER NOT NULL DEFAULT 0,
+    version INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (campaign_id, slug)
+  );
+  CREATE TABLE ai_usage (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    campaign_id TEXT REFERENCES campaigns(id) ON DELETE SET NULL,
+    feature TEXT NOT NULL,
+    model TEXT NOT NULL,
+    input_tokens INTEGER NOT NULL,
+    output_tokens INTEGER NOT NULL,
+    cost_micros INTEGER NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX ai_usage_campaign ON ai_usage(campaign_id, created_at)
+  `,
 ];
 
 async function migrate(db: Db) {
