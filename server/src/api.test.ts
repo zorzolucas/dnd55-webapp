@@ -381,10 +381,49 @@ describe('diário e wiki da campanha', () => {
     expect(renamed.body.slug).toBe('bram-o-ferreiro');
     expect((await call('GET', `/campaigns/${camp.id}/wiki`, other)).status).toBe(404);
 
+    // Discord: só o mestre configura, só endereço de webhook do Discord, jogador não vê.
+    expect((await call('PUT', `/campaigns/${camp.id}/discord`, player, { webhookUrl: '' })).status).toBe(403);
+    expect((await call('PUT', `/campaigns/${camp.id}/discord`, gm, { webhookUrl: 'https://evil.com/x' })).status).toBe(400);
+    const hook = 'https://discord.com/api/webhooks/123/abc';
+    expect((await call('PUT', `/campaigns/${camp.id}/discord`, gm, { webhookUrl: hook })).body.webhookUrl).toBe(hook);
+    expect((await call('GET', `/campaigns/${camp.id}`, gm)).body.discordWebhook).toBe(hook);
+    expect((await call('GET', `/campaigns/${camp.id}`, player)).body.discordWebhook).toBeUndefined();
+    expect((await call('POST', `/campaigns/${camp.id}/sessions/${s2.id}/discord`, gm)).status).toBe(400); // não publicada
+    await call('PUT', `/campaigns/${camp.id}/discord`, gm, { webhookUrl: '' });
+    expect((await call('POST', `/campaigns/${camp.id}/discord/test`, gm)).status).toBe(400);
+
     // IA sem chave no servidor: desligada.
     expect((await call('GET', `/campaigns/${camp.id}/ai`, gm)).body.enabled).toBe(!!process.env.ANTHROPIC_API_KEY);
     if (!process.env.ANTHROPIC_API_KEY)
       expect((await call('POST', `/campaigns/${camp.id}/sessions/${s2.id}/ai-recap`, gm, {})).status).toBe(503);
+  });
+});
+
+describe('mapas', () => {
+  it('dono e mestres da campanha editam; jogador e quem é de fora não veem', async () => {
+    const gm = await register('mestre');
+    const gm2 = await register('co-mestre');
+    const player = await register('jogador');
+    const camp = (await call('POST', '/campaigns', gm, { name: 'Masmorras' })).body;
+    await call('POST', '/campaigns/join', player, { inviteCode: camp.inviteCode });
+    const data = { schemaVersion: 1, kind: 'dungeon', seed: 'abc', notes: { '1': 'Entrada' } };
+
+    expect((await call('POST', '/maps', player, { name: 'X', campaignId: camp.id, data })).status).toBe(403);
+    const created = await call('POST', '/maps', gm, { name: 'Covil', campaignId: camp.id, data });
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({ name: 'Covil', kind: 'dungeon', campaignName: 'Masmorras' });
+    expect(created.body.data).toMatchObject({ size: 'medium', rooms: 8, notes: { '1': 'Entrada' } });
+
+    expect((await call('GET', `/maps/${created.body.id}`, player)).status).toBe(404);
+    expect((await call('GET', '/maps', player)).body).toEqual([]);
+    expect((await call('GET', `/maps/${created.body.id}`, gm2)).status).toBe(404);
+
+    const saved = await call('PUT', `/maps/${created.body.id}`, gm, { ...created.body, name: 'Covil do Klarg' });
+    expect(saved.body.version).toBe(2);
+    expect((await call('PUT', `/maps/${created.body.id}`, gm, { ...created.body })).status).toBe(409);
+    expect((await call('GET', '/maps', gm)).body.map((m: { name: string }) => m.name)).toEqual(['Covil do Klarg']);
+    expect((await call('POST', '/maps', gm, { name: 'Ruim', data: { ...data, seed: '' } })).status).toBe(400);
+    expect((await call('DELETE', `/maps/${created.body.id}`, gm)).status).toBe(204);
   });
 });
 

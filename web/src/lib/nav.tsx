@@ -5,18 +5,19 @@ import { useEdition } from './edition';
 import { t, tk } from './i18n';
 import { hasUnseenChanges } from '../pages/ChangelogPage';
 
-// Abas principais: Fichas, Campanhas, Bestiário e Tesouro. No computador ficam no topo; no
+// Abas principais: Fichas, Campanhas, Bestiário, Tesouro e Mapas. No computador ficam no topo; no
 // celular, numa barra fixa embaixo. Cada aba lembra a última ficha (ou campanha/combate)
 // aberta nesta edição: vindo de outra seção, a aba volta para ela; estando já na seção,
 // a aba leva à lista. No celular, Novidades sai do topo e vira a última aba.
 
-export type Section = 'fichas' | 'campanhas' | 'bestiario' | 'tesouro';
+export type Section = 'fichas' | 'campanhas' | 'bestiario' | 'tesouro' | 'mapas';
 
 export function sectionOf(path: string): Section | null {
   if (path === '/fichas' || path.startsWith('/personagens/')) return 'fichas';
   if (path === '/campanhas' || path.startsWith('/campanhas/') || path.startsWith('/combates/')) return 'campanhas';
   if (path.startsWith('/monstros') || path === '/encontros/gerar') return 'bestiario';
   if (path === '/tesouro/gerar') return 'tesouro';
+  if (path.startsWith('/mapas')) return 'mapas';
   return null;
 }
 
@@ -59,6 +60,7 @@ const TABS: { section: Section; list: string; label: string; icon: string }[] = 
   { section: 'campanhas', list: '/campanhas', label: tk('Campanhas'), icon: '🏰' },
   { section: 'bestiario', list: '/monstros', label: tk('Bestiário'), icon: '🐉' },
   { section: 'tesouro', list: '/tesouro/gerar', label: tk('Tesouro'), icon: '💰' },
+  { section: 'mapas', list: '/mapas', label: tk('Mapas'), icon: '🗺️' },
 ];
 
 export function MainTabs({ className }: { className: string }) {

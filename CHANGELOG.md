@@ -12,15 +12,13 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 
 ### Adicionado
 
-- Campanhas: **diário e wiki da campanha**. O mestre cria uma entrada por sessão com notas
-  privadas e o recap para os jogadores; o app junta sozinho um **resumo automático** dos
-  combates (quem caiu, o que aconteceu) e das rolagens de 20 e 1 naturais desde a sessão
-  anterior. A **wiki** tem páginas de PdMs, locais, facções, itens, missões e história,
-  ligadas por `[[Nome]]`, com "citada em", segredo do mestre e páginas só do mestre. Os
-  jogadores leem o que foi publicado.
-- Diário: botão **Escrever com IA** (só com `ANTHROPIC_API_KEY` no servidor) que transforma
-  as notas e o resumo num rascunho de recap e sugere páginas para a wiki, com limite de
-  gasto por campanha no mês (`AI_MONTHLY_LIMIT_USD`, padrão US$ 2).
+- Diário: **publicar no Discord**. O mestre cola o webhook de um canal (no próprio diário) e
+  cada recap publicado aparece lá, com os nomes `[[Nome]]` virando links para a wiki. Dá
+  para mandar um teste e reenviar um recap.
+- **Gerador de mapas** (aba Mapas): masmorra (salas, corredores e portas), caverna e ermos
+  (mata, pedras e riacho), em quadrados de 1,5 m, com áreas numeradas. A mesma semente gera
+  sempre o mesmo mapa. Versão do mestre com portas secretas e armadilhas e versão dos
+  jogadores sem elas; notas por área, ligação a uma campanha, baixar PNG e imprimir.
 
 ### Alterado
 
@@ -32,6 +30,20 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
   monstro continua no original.
 - Rolagens: **dano e cura mostram o ícone do dado** usado (d4, d6, d8, d10, d12) ao lado da
   fórmula, na ficha, nas magias e no bestiário. Os ícones de dados ficaram um pouco maiores.
+
+## 2026-12-17
+
+### Adicionado
+
+- Campanhas: **diário e wiki da campanha**. O mestre cria uma entrada por sessão com notas
+  privadas e o recap para os jogadores; o app junta sozinho um **resumo automático** dos
+  combates (quem caiu, o que aconteceu) e das rolagens de 20 e 1 naturais desde a sessão
+  anterior. A **wiki** tem páginas de PdMs, locais, facções, itens, missões e história,
+  ligadas por `[[Nome]]`, com "citada em", segredo do mestre e páginas só do mestre. Os
+  jogadores leem o que foi publicado.
+- Diário: botão **Escrever com IA** (só com `ANTHROPIC_API_KEY` no servidor) que transforma
+  as notas e o resumo num rascunho de recap e sugere páginas para a wiki, com limite de
+  gasto por campanha no mês (`AI_MONTHLY_LIMIT_USD`, padrão US$ 2).
 
 ## 2026-10-31
 

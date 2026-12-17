@@ -70,6 +70,7 @@ export interface CampaignDto {
   edition: Edition; // fichas, monstros e regras da campanha seguem esta edição
   role: 'gm' | 'player';
   inviteCode?: string; // só o mestre vê
+  discordWebhook?: string; // só o mestre vê; '' = sem Discord
   members: { userId: string; displayName: string; role: 'gm' | 'player' }[];
   characters: CharacterSummary[];
 }

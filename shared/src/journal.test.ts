@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { buildSessionSummary, parseWikiText, summaryText, wikiLinks, wikiSlug } from './journal';
+import {
+  DISCORD_WEBHOOK_RE,
+  buildSessionSummary,
+  parseWikiText,
+  recapForDiscord,
+  summaryText,
+  wikiLinks,
+  wikiSlug,
+} from './journal';
 import { newEncounterState } from './encounter';
 
 describe('wiki', () => {
@@ -68,5 +76,31 @@ describe('resumo da sessão', () => {
     expect(s.rolls).toEqual([{ source: 'Thorin', label: 'Ataque', total: 25, outcome: 'crit', userName: 'Ana' }]);
     expect(summaryText(s)).toContain('Combate "Emboscada" (3 rodadas)');
     expect(summaryText(s)).toContain('Thorin: Ataque = 25 (20 natural)');
+  });
+});
+
+describe('recap no Discord', () => {
+  it('troca [[links]] por links da wiki, ou só pelo texto', () => {
+    expect(recapForDiscord('O [[Velho Bram|ferreiro]] em [[Pedravila]].', 'https://app/campanhas/1/wiki')).toEqual([
+      'O [ferreiro](https://app/campanhas/1/wiki/velho-bram) em [Pedravila](https://app/campanhas/1/wiki/pedravila).',
+    ]);
+    expect(recapForDiscord('O [[Velho Bram|ferreiro]].')).toEqual(['O ferreiro.']);
+  });
+
+  it('corta em pedaços de até 4000 caracteres, entre parágrafos', () => {
+    const para = 'a'.repeat(2500);
+    const chunks = recapForDiscord([para, para, para].join('\n\n'));
+    expect(chunks).toHaveLength(3);
+    expect(chunks.every((c) => c.length <= 4000)).toBe(true);
+    const huge = recapForDiscord('b'.repeat(9000));
+    expect(huge.map((c) => c.length)).toEqual([4000, 4000, 1000]);
+  });
+
+  it('aceita só webhooks do Discord', () => {
+    expect(DISCORD_WEBHOOK_RE.test('https://discord.com/api/webhooks/123/abc-DEF_9')).toBe(true);
+    expect(DISCORD_WEBHOOK_RE.test('https://discordapp.com/api/webhooks/123/abc')).toBe(true);
+    expect(DISCORD_WEBHOOK_RE.test('https://evil.com/api/webhooks/123/abc')).toBe(false);
+    expect(DISCORD_WEBHOOK_RE.test('https://discord.com.evil.com/api/webhooks/1/a')).toBe(false);
+    expect(DISCORD_WEBHOOK_RE.test('http://discord.com/api/webhooks/1/a')).toBe(false);
   });
 });

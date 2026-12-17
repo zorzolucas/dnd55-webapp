@@ -8,6 +8,7 @@ import { catalogRoutes } from './routes/catalog';
 import { characterRoutes } from './routes/characters';
 import { encounterRoutes } from './routes/encounters';
 import { journalRoutes } from './routes/journal';
+import { mapRoutes } from './routes/maps';
 import { monsterRoutes } from './routes/monsters';
 import { rollRoutes } from './routes/rolls';
 
@@ -21,6 +22,7 @@ export function createApp(db: Db) {
   app.use('/api/campaigns', rollRoutes(db));
   app.use('/api/campaigns', journalRoutes(db));
   app.use('/api/monsters', monsterRoutes(db));
+  app.use('/api/maps', mapRoutes(db));
   app.use('/api/catalog', catalogRoutes());
   app.use('/api', characterRoutes(db));
   app.use('/api', (_req, res) => void res.status(404).json({ error: 'Rota não encontrada.' }));

@@ -25,10 +25,15 @@ export function JournalPage() {
   const [playedOn, setPlayedOn] = useState(today());
   const [title, setTitle] = useState('');
   const [error, setError] = useState('');
+  const [webhook, setWebhook] = useState('');
+  const [hookMsg, setHookMsg] = useState('');
 
   useEffect(() => {
     api<CampaignDto>('GET', `/campaigns/${id}`)
-      .then(setCampaign)
+      .then((c) => {
+        setCampaign(c);
+        setWebhook(c.discordWebhook ?? '');
+      })
       .catch((e) => setError(e.message));
     api<SessionSummaryItem[]>('GET', `/campaigns/${id}/sessions`)
       .then(setSessions)
@@ -44,6 +49,28 @@ export function JournalPage() {
     e.preventDefault();
     const s = await api<SessionDto>('POST', `/campaigns/${id}/sessions`, { title: title.trim(), playedOn });
     navigate(`/campanhas/${id}/diario/${s.id}`);
+  }
+
+  async function saveWebhook(e: React.FormEvent) {
+    e.preventDefault();
+    setHookMsg('');
+    try {
+      const r = await api<{ webhookUrl: string }>('PUT', `/campaigns/${id}/discord`, { webhookUrl: webhook.trim() });
+      setCampaign({ ...campaign!, discordWebhook: r.webhookUrl });
+      setHookMsg(r.webhookUrl ? t('Webhook salvo.') : t('Discord desligado.'));
+    } catch (err) {
+      setHookMsg((err as Error).message);
+    }
+  }
+
+  async function testWebhook() {
+    setHookMsg('');
+    try {
+      await api('POST', `/campaigns/${id}/discord/test`);
+      setHookMsg(t('Mensagem de teste enviada. Confira o canal.'));
+    } catch (err) {
+      setHookMsg((err as Error).message);
+    }
   }
 
   return (
@@ -84,6 +111,38 @@ export function JournalPage() {
             )}
           </p>
         </form>
+      )}
+      {isGm && (
+        <details className="card discord-box">
+          <summary>
+            <strong>{t('Publicar no Discord')}</strong>{' '}
+            <span className="muted small">
+              {campaign.discordWebhook ? t('ligado: cada recap publicado vai para o canal') : t('desligado')}
+            </span>
+          </summary>
+          <p className="muted small">
+            {t(
+              'No Discord: Configurações do canal → Integrações → Webhooks → Novo webhook → Copiar URL do webhook. Cole aqui; ao publicar um recap, ele aparece no canal com links para a wiki.',
+            )}
+          </p>
+          <form className="row wrap" onSubmit={saveWebhook}>
+            <input
+              className="grow"
+              value={webhook}
+              placeholder="https://discord.com/api/webhooks/…"
+              onChange={(e) => setWebhook(e.target.value)}
+            />
+            <button className="primary" disabled={webhook.trim() === (campaign.discordWebhook ?? '')}>
+              {t('Salvar')}
+            </button>
+            {campaign.discordWebhook && (
+              <button type="button" onClick={testWebhook}>
+                {t('Enviar teste')}
+              </button>
+            )}
+          </form>
+          {hookMsg && <p className="muted small">{hookMsg}</p>}
+        </details>
       )}
       {sessions.length ? (
         sessions.map((s) => (

@@ -145,6 +145,8 @@ Um assistente passo a passo seguindo o Livro do Jogador:
   rolagens de 20 e 1 naturais desde a sessão anterior.
 - **Escrever com IA** (opcional, precisa da chave da API no servidor): rascunho do recap em
   prosa a partir das notas e do resumo, sem revelar segredos, e sugestões de páginas da wiki.
+- **Publicar no Discord**: com o webhook de um canal, cada recap publicado aparece lá, com
+  links para a wiki.
 - **Wiki**: PdMs, locais, facções, itens, missões e história, ligados por `[[Nome]]`, com
   "citada em", segredo do mestre e páginas escondidas dos jogadores.
 
@@ -169,6 +171,18 @@ Um assistente passo a passo seguindo o Livro do Jogador:
   5.000 PO, 25 a 7.500 PO). Os itens vêm do catálogo do 5etools da edição em uso.
 - Cada linha pode ser sorteada de novo ou tirada; depois, **Dar à ficha** põe as moedas na
   bolsa e os itens no inventário (armas já viram ataque).
+
+## Gerador de mapas
+
+- Aba própria **Mapas** no topo (no celular, na barra de baixo) e link na campanha. Só o
+  mestre (o dono do mapa, ou o mestre da campanha ligada) abre os mapas; jogadores não os veem.
+- Três tipos: **masmorra** (salas ligadas por corredores, com portas), **caverna** (túneis
+  irregulares) e **ermos** (mata, pedras e um riacho). Tamanho pequeno, médio ou grande,
+  número de áreas numeradas e densidade.
+- A **semente** reproduz o mapa: a mesma semente e as mesmas opções geram sempre o mesmo
+  mapa, então só a semente e as opções são salvas. "Outro mapa" sorteia uma nova.
+- **Versão do mestre** mostra portas secretas e armadilhas; a dos jogadores troca a porta
+  secreta por parede e esconde as armadilhas. Notas por área, **Baixar PNG** e **Imprimir**.
 
 ## Dados 3D
 

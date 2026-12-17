@@ -91,13 +91,34 @@ export function SessionPage() {
       const s = await api<SessionDto>('PUT', `/campaigns/${id}/sessions/${sid}`, { ...form, published });
       setSession(s);
       setForm(toForm(s));
-      setMsg(published && !session!.published ? t('Recap publicado para os jogadores.') : t('Salvo.'));
+      setMsg(
+        published && !session!.published
+          ? s.discord === 'sent'
+            ? t('Recap publicado para os jogadores e enviado ao Discord.')
+            : s.discord === 'failed'
+              ? t('Recap publicado, mas o Discord recusou a mensagem. Confira o webhook no diário.')
+              : t('Recap publicado para os jogadores.')
+          : t('Salvo.'),
+      );
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) {
         setSession(e.body.current);
         setForm(toForm(e.body.current));
         setMsg(t('Esta sessão foi alterada em outro lugar. Recarreguei a versão mais nova; refaça a sua mudança.'));
       } else setMsg((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function resendDiscord() {
+    setBusy('discord');
+    setMsg('');
+    try {
+      await api('POST', `/campaigns/${id}/sessions/${sid}/discord`);
+      setMsg(t('Recap enviado ao Discord.'));
+    } catch (e) {
+      setMsg((e as Error).message);
     } finally {
       setBusy('');
     }
@@ -197,6 +218,11 @@ export function SessionPage() {
             ) : (
               <button disabled={!!busy} onClick={() => save(false)}>
                 {t('Despublicar')}
+              </button>
+            )}
+            {session.hasDiscord && session.published && (
+              <button className="link" disabled={!!busy || dirty} onClick={resendDiscord}>
+                {busy === 'discord' ? t('Enviando…') : t('Reenviar ao Discord')}
               </button>
             )}
             <span className={`tag ${form.published ? 'gold' : ''}`}>

@@ -16,8 +16,15 @@ export function campaignRoutes(db: Db) {
   async function load(id: string, userId: string): Promise<CampaignDto | null> {
     const role = await campaignRole(db, id, userId);
     if (!role) return null;
-    const c = (await db.get<{ id: string; name: string; description: string; edition: CampaignDto['edition']; invite_code: string }>(
-      'SELECT id, name, description, edition, invite_code FROM campaigns WHERE id = ?',
+    const c = (await db.get<{
+      id: string;
+      name: string;
+      description: string;
+      edition: CampaignDto['edition'];
+      invite_code: string;
+      discord_webhook: string;
+    }>(
+      'SELECT id, name, description, edition, invite_code, discord_webhook FROM campaigns WHERE id = ?',
       id,
     ))!;
     const members = await db.all<{ user_id: string; display_name: string; role: 'gm' | 'player' }>(
@@ -40,6 +47,7 @@ export function campaignRoutes(db: Db) {
       edition: c.edition,
       role,
       inviteCode: role === 'gm' ? c.invite_code : undefined,
+      discordWebhook: role === 'gm' ? c.discord_webhook : undefined,
       members: members.map((m) => ({ userId: m.user_id, displayName: m.display_name, role: m.role })),
       characters: await Promise.all(
         charIds.map(async ({ character_id }) =>
