@@ -15,6 +15,10 @@ data do merge; só as entradas com data contam para o aviso de novidade no app.
 - Diário: **publicar no Discord**. O mestre cola o webhook de um canal (no próprio diário) e
   cada recap publicado aparece lá, com os nomes `[[Nome]]` virando links para a wiki. Dá
   para mandar um teste e reenviar um recap.
+- **Gerador de mapas** (aba Mapas): masmorra (salas, corredores e portas), caverna e ermos
+  (mata, pedras e riacho), em quadrados de 1,5 m, com áreas numeradas. A mesma semente gera
+  sempre o mesmo mapa. Versão do mestre com portas secretas e armadilhas e versão dos
+  jogadores sem elas; notas por área, ligação a uma campanha, baixar PNG e imprimir.
 
 ### Alterado
 

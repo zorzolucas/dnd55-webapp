@@ -105,6 +105,7 @@ permissões ficam em tabelas normais.
 | `campaign_rolls` | histórico de rolagens da mesa |
 | `campaign_sessions` | diário: uma sessão jogada, com notas do mestre, recap, resumo automático (JSON) e `published` |
 | `wiki_pages` | wiki da campanha: `slug` único por campanha, tipo, texto, segredo do mestre, `gm_only` |
+| `maps` | mapa gerado: dono, campanha opcional, nome, documento JSON (tipo, semente, opções, notas), `version` |
 | `ai_usage` | cada chamada à IA: tokens e custo, para o limite mensal por campanha |
 | `campaign_rolls` | histórico de rolagens da mesa: quem rolou, `gm_only` e a rolagem em JSON (últimas 200 por campanha) |
 
@@ -254,6 +255,16 @@ permissões ficam em tabelas normais.
   por `DISCORD_WEBHOOK_RE` (só `discord.com/api/webhooks/…`, para o servidor não fazer POST
   em endereço livre). Ao publicar, o recap vai em embeds de até 4000 caracteres
   (`recapForDiscord`), com `[[Nome]]` virando link da wiki e menções desligadas.
+
+### Gerador de mapas
+
+- Gerador em `shared/src/mapGenerator.ts`, determinístico pela semente (mulberry32):
+  masmorra com salas sorteadas, corredores por árvore geradora mínima mais alguns extras e
+  portas; caverna por autômato celular, mantendo a maior região; ermos com bosques, pedras
+  e riacho. O servidor só guarda a semente e as opções (`maps.data`), e a tela gera de novo.
+- `playerView` troca porta secreta por parede e tira as armadilhas. Rotas em
+  `server/src/routes/maps.ts` (`/api/maps`): dono ou mestre da campanha ligada; excluir só o
+  dono. Desenho em SVG (`web/src/components/MapSvg.tsx`), PNG via canvas.
 
 ### Concorrência
 

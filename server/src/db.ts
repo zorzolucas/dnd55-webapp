@@ -171,6 +171,22 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE campaigns ADD COLUMN discord_webhook TEXT NOT NULL DEFAULT ''
   `,
+  // Mapas gerados: documento JSON com tipo, semente, opções e notas das áreas (a grade sai
+  // da semente). Do mestre que criou; se ligado a uma campanha, os mestres dela também editam.
+  `
+  CREATE TABLE maps (
+    id TEXT PRIMARY KEY,
+    owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    campaign_id TEXT REFERENCES campaigns(id) ON DELETE SET NULL,
+    name TEXT NOT NULL,
+    data TEXT NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX maps_owner ON maps(owner_id);
+  CREATE INDEX maps_campaign ON maps(campaign_id)
+  `,
 ];
 
 async function migrate(db: Db) {

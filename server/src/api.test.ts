@@ -399,6 +399,34 @@ describe('diário e wiki da campanha', () => {
   });
 });
 
+describe('mapas', () => {
+  it('dono e mestres da campanha editam; jogador e quem é de fora não veem', async () => {
+    const gm = await register('mestre');
+    const gm2 = await register('co-mestre');
+    const player = await register('jogador');
+    const camp = (await call('POST', '/campaigns', gm, { name: 'Masmorras' })).body;
+    await call('POST', '/campaigns/join', player, { inviteCode: camp.inviteCode });
+    const data = { schemaVersion: 1, kind: 'dungeon', seed: 'abc', notes: { '1': 'Entrada' } };
+
+    expect((await call('POST', '/maps', player, { name: 'X', campaignId: camp.id, data })).status).toBe(403);
+    const created = await call('POST', '/maps', gm, { name: 'Covil', campaignId: camp.id, data });
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({ name: 'Covil', kind: 'dungeon', campaignName: 'Masmorras' });
+    expect(created.body.data).toMatchObject({ size: 'medium', rooms: 8, notes: { '1': 'Entrada' } });
+
+    expect((await call('GET', `/maps/${created.body.id}`, player)).status).toBe(404);
+    expect((await call('GET', '/maps', player)).body).toEqual([]);
+    expect((await call('GET', `/maps/${created.body.id}`, gm2)).status).toBe(404);
+
+    const saved = await call('PUT', `/maps/${created.body.id}`, gm, { ...created.body, name: 'Covil do Klarg' });
+    expect(saved.body.version).toBe(2);
+    expect((await call('PUT', `/maps/${created.body.id}`, gm, { ...created.body })).status).toBe(409);
+    expect((await call('GET', '/maps', gm)).body.map((m: { name: string }) => m.name)).toEqual(['Covil do Klarg']);
+    expect((await call('POST', '/maps', gm, { name: 'Ruim', data: { ...data, seed: '' } })).status).toBe(400);
+    expect((await call('DELETE', `/maps/${created.body.id}`, gm)).status).toBe(204);
+  });
+});
+
 describe('recuperação de senha', () => {
   it('gera link, troca a senha uma vez só e derruba as sessões antigas', async () => {
     const email = `esqueci-${Date.now()}@x.com`;

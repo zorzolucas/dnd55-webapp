@@ -17,6 +17,7 @@ import { SessionPage } from './pages/SessionPage';
 import { WikiIndexPage, WikiPageView } from './pages/WikiPage';
 import { LoginPage } from './pages/LoginPage';
 import { LootGeneratorPage } from './pages/LootGeneratorPage';
+import { MapRoute, MapsPage } from './pages/MapPage';
 import { MarketPage } from './pages/MarketPage';
 import { EditCharacterPage } from './pages/EditCharacterPage';
 import { MonsterCatalogPage } from './pages/MonsterCatalogPage';
@@ -45,6 +46,8 @@ function crumb(path: string): string | null {
   if (path.startsWith('/combates/')) return t('Combate');
   if (path === '/encontros/gerar') return t('Gerar encontro');
   if (path === '/tesouro/gerar') return t('Gerar tesouro');
+  if (path === '/mapas') return t('Mapas');
+  if (path.startsWith('/mapas/')) return t('Mapa');
   if (path.startsWith('/s/')) return t('Ficha compartilhada');
   if (path === '/novidades') return t('Novidades');
   return null;
@@ -118,6 +121,8 @@ export function App() {
               <Route path="/combates/:id" element={<EncounterPage />} />
               <Route path="/encontros/gerar" element={<EncounterGeneratorPage />} />
               <Route path="/tesouro/gerar" element={<LootGeneratorPage />} />
+              <Route path="/mapas" element={<MapsPage />} />
+              <Route path="/mapas/:id" element={<MapRoute />} />
               <Route path="/monstros" element={<MonstersPage />} />
               <Route path="/monstros/importar" element={<ImportMonstersPage />} />
               <Route path="/monstros/catalogo" element={<MonsterCatalogPage />} />
